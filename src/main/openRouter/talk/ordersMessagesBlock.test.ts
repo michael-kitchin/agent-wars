@@ -11,12 +11,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, type AiSeatId } from '../../../shared/seatIds';
 import { SIDE_MESSAGE_THREAD_PROMPT_LINES } from '../../../shared/aiConsultationLimits';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import { strategicStep } from '../../../shared/matchRecording';
 import { dbRun, getScenarioHomeRegionHexes, listScenarioHomeRegions, upsertTurnLossNote, upsertTurnStrategyNote } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
+import { persistSideAgreementOptions } from '../../gameDb/sideAgreementOptionsConfig';
 import { insertSideAgreement } from '../../gameDb/sideAgreementStore';
 import { writeHoldAutomaticFireAgainstSeatIds } from '../../gameDb/holdAutomaticFireAgainstMemory';
 import { insertSentSideMessage, listUnseenInboundSideMessages, markSideMessagesSeen, upsertSideStance } from '../../gameDb/sideMessageStore';
@@ -221,6 +223,34 @@ test('both battle prompts show the agreements and the last beat, and talk off dr
       }
       process.env.AGENT_WARS_DISABLE_TALK = '1';
       assert.equal((buildOrdersMessagesBlock({ seatId: lead, inBattle: true, includeAgreements: false }).text ?? '').includes('Last beat'), false);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
+    else process.env.AGENT_WARS_DISABLE_TALK = previous;
+  }
+});
+
+test('with every kind off, both battle prompts keep the last beat and show no agreement', () => {
+  const previous = process.env.AGENT_WARS_DISABLE_TALK;
+  try {
+    delete process.env.AGENT_WARS_DISABLE_TALK;
+    withTwoAiBattle('aw-battle-no-kinds-prompts-', (started) => {
+      const lead = started.leadPartyId as AiSeatId;
+      persistSideAgreementOptions(gameDbOps, {
+        ...DEFAULT_SIDE_AGREEMENT_OPTIONS,
+        non_aggression: 'off', ceasefire_in_place: 'off', no_entry_zone: 'off', joint_action: 'off', information_sharing: 'off',
+      });
+      const battle = { ...started, lastBeatActivity: { beatNumber: 1, leadShots: 2, opposingShots: 0, meleeFought: false } };
+      setActiveTacticalBattleSnapshotRef(battle);
+      const talkInput = readTalkPromptInput({ seatId: lead, turnNumber: battle.strategicTurnNumber, battle }).input;
+      assert.equal(talkInput.battle?.agreementsShown, false);
+      const orders = buildOrdersMessagesBlock({ seatId: lead, inBattle: true, includeAgreements: false }).text ?? '';
+      const talk = buildTalkSituationText(talkInput);
+      assert.ok(talk.includes('## Last beat'), talk);
+      for (const text of [orders, talk]) {
+        assert.match(text, /a2 fired 0 attack shots, and you fired 2 attack shots\. There was no melee\./);
+        assert.equal(text.toLowerCase().includes('agreement'), false, text);
+      }
     });
   } finally {
     if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;

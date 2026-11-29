@@ -9,6 +9,7 @@
 
 import type { AiOnlyBattleMode } from '../aiOnlyBattles';
 import type { BonusLevel } from '../bonusLevel';
+import type { SideAgreementOptions } from '../sideAgreementOptions';
 import type { VictoryRule } from '../victoryRules';
 
 /**
@@ -101,6 +102,15 @@ export interface MatchOptionsUpdate {
    * Exceptions: None.
    */
   readonly weatherBonusLevel: BonusLevel;
+  /**
+   * How freely each kind of agreement may be used.
+   *
+   * Contract: One allowance for each of the five kinds.
+   * When to use: The five Agreements dropdowns.
+   * Expected outcome: Stored as the `side_agreement_options` row.
+   * Exceptions: None.
+   */
+  readonly sideAgreementOptions: SideAgreementOptions;
 }
 
 /**

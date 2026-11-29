@@ -11,13 +11,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID, type SeatId } from '../../../shared/seatIds';
 import { strategicStep } from '../../../shared/matchRecording';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { listSentSideMessages, listSideStances } from '../../gameDb/sideMessageStore';
 import { advanceMatchGeneration, getMatchGeneration } from '../../matchGeneration';
 import { decodeRecordPayload } from '../../recorder/matchRecordCodec';
 import { withSeatedTempGameDb } from '../../testSupport/withSeatedTempGameDb';
+import { readSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
+import { persistSideAgreementOptions } from '../../gameDb/sideAgreementOptionsConfig';
 import { listSideAgreementsForSeat } from '../../gameDb/sideAgreementStore';
+import * as sideAgreementAvailability from '../../sideAgreements/sideAgreementAvailability';
 import type { TalkSeatResult } from './requestTalk';
 import type { TalkReplyAgreement } from './sideAgreementReply';
 import { persistTalkRound } from './talkRoundPersistence';
@@ -171,5 +175,39 @@ test('a failed agreement insert rolls back the messages of the round', () => {
     const stored = persistTalkRound(step, results, getMatchGeneration());
     assert.equal(stored.size, 0);
     assert.equal(listSentSideMessages(gameDbOps).length, 0);
+  });
+});
+
+test('a reply saved while the limits cannot be read is stored without a cap, and its old note is removed', (t) => {
+  withAgreementMatch(() => {
+    persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive' });
+    const generation = getMatchGeneration();
+    const both = [agreementEntry(), { ...agreementEntry(), withSeatId: HUMAN_SEAT_ID }];
+    persistTalkRound(step, new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'two', false, both)]]), generation);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0])?.entries.length, 1);
+
+    // The reader answers null for a closed database or a read error, which the open test match cannot produce on its own.
+    t.mock.method(sideAgreementAvailability, 'readSideAgreementAvailability', () => null);
+    const more = [{ ...agreementEntry(), withSeatId: HUMAN_SEAT_ID, terms: 'No strikes on cities.' }];
+    persistTalkRound(strategicStep(5), new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'again', false, more)]]), generation);
+    assert.equal(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).length, 2);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
+  });
+});
+
+test('a round notes what the limits left out, keeps the note while the seat is silent, and clears it on its next reply', () => {
+  withAgreementMatch(() => {
+    persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive' });
+    const generation = getMatchGeneration();
+    const both = [agreementEntry(), { ...agreementEntry(), withSeatId: HUMAN_SEAT_ID }];
+    persistTalkRound(step, new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'two', false, both)]]), generation);
+    assert.equal(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).length, 1);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0])?.entries.length, 1);
+
+    persistTalkRound(strategicStep(5), new Map([[AI_SEAT_IDS[1], spoke(HUMAN_SEAT_ID, 'other seat', false)]]), generation);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0])?.turnNumber, 4);
+
+    persistTalkRound(strategicStep(6), new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'quiet', false)]]), generation);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
   });
 });

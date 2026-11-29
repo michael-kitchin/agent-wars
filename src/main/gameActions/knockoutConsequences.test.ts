@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { NewGameSeatInput } from '../../shared/ipc/ordersTypes';
-import { AI_SEAT_IDS, NEUTRAL_OWNER_ID } from '../../shared/seatIds';
+import { AI_SEAT_IDS, HUMAN_SEAT_ID, NEUTRAL_OWNER_ID } from '../../shared/seatIds';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, SIDE_AGREEMENT_ENDED_BY_GAME_REASON } from '../../shared/sideAgreementOptions';
 import { ready } from '../gameActions';
 import {
   dbGetAll,
@@ -17,6 +18,11 @@ import {
   getSeatRoster,
   setHexController,
 } from '../gameDb';
+import { gameDbOps } from '../gameDb/dbConnection';
+import { readSideAgreementLimitNote, writeSideAgreementLimitNote } from '../gameDb/sideAgreementLimitNotes';
+import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfig';
+import { getSideAgreement, insertSideAgreement } from '../gameDb/sideAgreementStore';
+import { writeSeatKnockout } from '../gameDb/seatRosterStore';
 import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
@@ -210,6 +216,34 @@ test('a knocked-out missile becomes Neutral and holds', (t) => {
     );
     assert.equal(order?.playerId, NEUTRAL_OWNER_ID);
     assert.equal(order?.orderType, 'hold_fire');
+  });
+});
+
+test('a knockout ends the agreements the smaller match no longer allows, and clears every limit note', (t) => {
+  const map = threeGroupMap();
+  if (!map) {
+    t.skip('no regional map with three side groups is listed');
+    return;
+  }
+  withSeatedTempGameDb('aw-knockout-agreements-', { gameMapId: map.id, seats: threeSeats(map.sideGroupIds) }, () => {
+    // Exclusive allows one side while two others play, and none once only one is left.
+    persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive' });
+    const row = insertSideAgreement(gameDbOps, {
+      seatId: AI_SEAT_IDS[0], counterpartSeatId: HUMAN_SEAT_ID, kind: 'non_aggression', terms: 'No strikes.', zoneH3: [],
+      againstSeatId: null, startTurn: 1, endTurn: 9, status: 'active', intent: 'keep', reason: 'Quiet.',
+    });
+    // A surviving commander's note was written under the larger match's limits.
+    writeSideAgreementLimitNote(gameDbOps, AI_SEAT_IDS[0], {
+      turnNumber: 1,
+      entries: [{ cause: 'over_limit', kind: 'non_aggression', counterpartSeatId: AI_SEAT_IDS[1], cap: 1 }],
+    });
+    const hexes = dbGetAll<{ h3_index: string }>('SELECT h3_index FROM hexes').map((hex) => hex.h3_index);
+    // The end-of-turn outcome marks the seat out before its consequences are applied.
+    writeSeatKnockout(gameDbOps, { seatId: AI_SEAT_IDS[1], outTurn: 1, outBy: null, outReasons: ['no_city_hexes'], place: 3 });
+    applyKnockout(AI_SEAT_IDS[1], buildLatLngCoordinateMap(hexes));
+    const after = getSideAgreement(gameDbOps, row.agreementId);
+    assert.deepEqual([after?.status, after?.reason], ['ended', SIDE_AGREEMENT_ENDED_BY_GAME_REASON]);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
   });
 });
 

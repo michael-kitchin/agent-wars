@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="replayChrome.css" />
   <link rel="stylesheet" href="feedbackChrome.css" />
   <link rel="stylesheet" href="newGameChrome.css" />
+  <link rel="stylesheet" href="newGameAgreements.css" />
   <link rel="stylesheet" href="overlayChrome.css" />
   <link rel="stylesheet" href="stackCalloutChrome.css" />
 </head>
@@ -167,7 +168,7 @@
           <li class="new-game-unit"><span class="new-game-unit-token"><img src="units/air.svg" alt="Air" /></span><span id="new-game-size-cap-air" class="new-game-unit-cap">12</span><span class="new-game-unit-dot" aria-hidden="true">·</span><span id="new-game-cost-air" class="new-game-unit-cost">$60</span></li>
           <li class="new-game-unit"><span class="new-game-unit-token"><img src="units/missile.svg" alt="Missile" /></span><span id="new-game-size-cap-missile" class="new-game-unit-cap">4</span><span class="new-game-unit-dot" aria-hidden="true">·</span><span id="new-game-cost-missile" class="new-game-unit-cost">$200</span></li>
         </ul>
-        <button type="button" id="new-game-options-btn" class="new-game-options-btn" data-control-tooltip="Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, fog of war, Sight cues, and Auto-start AI.">Game Options</button>
+        <button type="button" id="new-game-options-btn" class="new-game-options-btn" data-control-tooltip="Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, and Auto-start AI.">Game Options</button>
       </section>
     </div>
     <div id="new-game-panel-footer" class="new-game-panel-footer">
@@ -478,6 +479,23 @@
           <option value="low" selected>Default</option>
           <option value="high">High</option>
         </select>
+      </div>
+    </section>
+    <section class="new-game-section" aria-labelledby="new-game-section-agreements">
+      <h2 id="new-game-section-agreements" class="new-game-section-title">Agreements</h2>
+      <div class="new-game-rules new-game-agreements">
+        <label for="new-game-agreement-non-aggression-select">Non-aggression</label>
+        <select id="new-game-agreement-non-aggression-select" data-control-tooltip="How many other sides an AI commander may hold a non-aggression agreement with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left."><option value="off">Off</option><option value="exclusive">Exclusive</option><option value="limited">Limited</option><option value="default" selected>Default</option></select>
+        <label for="new-game-agreement-ceasefire-in-place-select">Ceasefire in place</label>
+        <select id="new-game-agreement-ceasefire-in-place-select" data-control-tooltip="How many other sides an AI commander may hold a ceasefire in place with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left."><option value="off">Off</option><option value="exclusive">Exclusive</option><option value="limited">Limited</option><option value="default" selected>Default</option></select>
+        <label for="new-game-agreement-no-entry-zone-select">No-entry zone</label>
+        <select id="new-game-agreement-no-entry-zone-select" data-control-tooltip="How many other sides an AI commander may hold a no-entry zone with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left."><option value="off">Off</option><option value="exclusive">Exclusive</option><option value="limited">Limited</option><option value="default" selected>Default</option></select>
+        <label for="new-game-agreement-joint-action-select">Joint action</label>
+        <select id="new-game-agreement-joint-action-select" data-control-tooltip="How many other sides an AI commander may hold a joint action with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left. A joint action always needs a third side to act against."><option value="off">Off</option><option value="exclusive">Exclusive</option><option value="limited">Limited</option><option value="default" selected>Default</option></select>
+        <div class="new-game-agreements-last">
+          <label for="new-game-agreement-information-sharing-select">Information sharing</label>
+          <select id="new-game-agreement-information-sharing-select" data-control-tooltip="How many other sides an AI commander may share information with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left."><option value="off">Off</option><option value="exclusive">Exclusive</option><option value="limited">Limited</option><option value="default" selected>Default</option></select>
+        </div>
       </div>
     </section>
     <section class="new-game-section" aria-labelledby="new-game-section-other">

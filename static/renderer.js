@@ -29100,6 +29100,46 @@ ${bonuses}`;
     return unitType ? UNIT_TYPE_LABELS[unitType] ?? "?" : "?";
   }
 
+  // src/shared/sideAgreements.ts
+  var SIDE_AGREEMENT_KINDS = ["non_aggression", "ceasefire_in_place", "no_entry_zone", "joint_action", "information_sharing"];
+  var SIDE_AGREEMENT_KIND_LABELS = {
+    non_aggression: "Non-aggression",
+    ceasefire_in_place: "Ceasefire in place",
+    no_entry_zone: "No-entry zone",
+    joint_action: "Joint action",
+    information_sharing: "Information sharing"
+  };
+  var SIDE_AGREEMENT_INTENT_LABELS = {
+    keep: "keep",
+    opportunistic: "opportunistic",
+    plan_to_break: "plan to break"
+  };
+  function isSideAgreementKind(value) {
+    return typeof value === "string" && SIDE_AGREEMENT_KINDS.includes(value);
+  }
+  function sideAgreementStanding(args) {
+    const { status, endTurn, currentTurn, counterpartActive } = args;
+    if (status !== "proposed" && status !== "active") return status;
+    if (!counterpartActive) return "lapsed";
+    if (endTurn < currentTurn) return "expired";
+    return status;
+  }
+
+  // src/shared/sideAgreementOptions.ts
+  var SIDE_AGREEMENT_ALLOWANCES = ["off", "exclusive", "limited", "default"];
+  var DEFAULT_SIDE_AGREEMENT_OPTIONS = Object.freeze(sideAgreementOptionsForRequest(void 0));
+  function isSideAgreementAllowance(value) {
+    return SIDE_AGREEMENT_ALLOWANCES.includes(value);
+  }
+  function sideAgreementOptionsForRequest(value) {
+    const record = typeof value === "object" && value !== null ? value : {};
+    const entries = SIDE_AGREEMENT_KINDS.map((kind) => {
+      const named = record[kind];
+      return [kind, isSideAgreementAllowance(named) ? named : "default"];
+    });
+    return Object.fromEntries(entries);
+  }
+
   // src/shared/sightCuesFogRule.ts
   var SIGHT_CUES_FOG_OFF_TOOLTIP = "Sight cues need Fog of war. Check Fog of war to use them.";
   function sightCuesAfterFogChange(args) {
@@ -29163,6 +29203,13 @@ ${bonuses}`;
     weatherBonusLevel: "new-game-weather-bonus-select",
     techBonusLevel: "new-game-tech-bonus-select"
   };
+  var NEW_GAME_AGREEMENT_SELECT_IDS = {
+    non_aggression: "new-game-agreement-non-aggression-select",
+    ceasefire_in_place: "new-game-agreement-ceasefire-in-place-select",
+    no_entry_zone: "new-game-agreement-no-entry-zone-select",
+    joint_action: "new-game-agreement-joint-action-select",
+    information_sharing: "new-game-agreement-information-sharing-select"
+  };
   var NEW_GAME_START_MONTH_ID = "new-game-start-month";
   function fogCheckbox() {
     return document.getElementById(NEW_GAME_FOG_CHECKBOX_ID);
@@ -29180,8 +29227,19 @@ ${bonuses}`;
       originBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.originBonusLevel),
       terrainBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.terrainBonusLevel),
       weatherBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.weatherBonusLevel),
-      techBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.techBonusLevel)
+      techBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.techBonusLevel),
+      sideAgreementOptions: readNewGameSideAgreementOptions()
     };
+  }
+  function readNewGameSideAgreementOptions() {
+    const entries = SIDE_AGREEMENT_KINDS.map((kind) => [kind, optionSelect(NEW_GAME_AGREEMENT_SELECT_IDS[kind])?.value]);
+    return sideAgreementOptionsForRequest(Object.fromEntries(entries));
+  }
+  function setNewGameSideAgreementOptions(options) {
+    for (const kind of SIDE_AGREEMENT_KINDS) {
+      const select = optionSelect(NEW_GAME_AGREEMENT_SELECT_IDS[kind]);
+      if (select) select.value = options[kind];
+    }
   }
   function readNewGameStartMonth() {
     return parseStartMonth(optionSelect(NEW_GAME_START_MONTH_ID)?.value);
@@ -29200,6 +29258,7 @@ ${bonuses}`;
       const select = optionSelect(id);
       if (select) select.value = DEFAULT_BONUS_LEVEL;
     }
+    setNewGameSideAgreementOptions(DEFAULT_SIDE_AGREEMENT_OPTIONS);
     syncNewGameSightCuesWithFog();
   }
 
@@ -47804,31 +47863,6 @@ ${bonuses}`;
     entry.handle.update(lineChartData(snapshot3, entry.definition.id, chosenUnitType(entry)));
   }
 
-  // src/shared/sideAgreements.ts
-  var SIDE_AGREEMENT_KINDS = ["non_aggression", "ceasefire_in_place", "no_entry_zone", "joint_action", "information_sharing"];
-  var SIDE_AGREEMENT_KIND_LABELS = {
-    non_aggression: "Non-aggression",
-    ceasefire_in_place: "Ceasefire in place",
-    no_entry_zone: "No-entry zone",
-    joint_action: "Joint action",
-    information_sharing: "Information sharing"
-  };
-  var SIDE_AGREEMENT_INTENT_LABELS = {
-    keep: "keep",
-    opportunistic: "opportunistic",
-    plan_to_break: "plan to break"
-  };
-  function isSideAgreementKind(value) {
-    return typeof value === "string" && SIDE_AGREEMENT_KINDS.includes(value);
-  }
-  function sideAgreementStanding(args) {
-    const { status, endTurn, currentTurn, counterpartActive } = args;
-    if (status !== "proposed" && status !== "active") return status;
-    if (!counterpartActive) return "lapsed";
-    if (endTurn < currentTurn) return "expired";
-    return status;
-  }
-
   // src/shared/agreementStrip.ts
   var AGREEMENT_FILTER_ALL = "all";
   function attackKey(turn, bySeatId, fromSeatId) {
@@ -51196,6 +51230,7 @@ ${bonuses}`;
     setSelectValue("new-game-terrain-bonus-select", bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
     setSelectValue("new-game-weather-bonus-select", weatherBonusLevelOf(live));
     setSelectValue("new-game-tech-bonus-select", techBonusLevelOf(originBonusSettingsFromSnapshot(live)));
+    setNewGameSideAgreementOptions(live.sideAgreementOptions ?? DEFAULT_SIDE_AGREEMENT_OPTIONS);
     setChecked("new-game-fog-checkbox", live.fogOfWarEnabled !== false);
     setChecked("new-game-auto-start-checkbox", runButtonOn);
     const nickname = inputById("new-game-human-nickname");
@@ -51217,6 +51252,10 @@ ${bonuses}`;
       const control = document.getElementById(id);
       if (control instanceof HTMLSelectElement || control instanceof HTMLInputElement) control.disabled = false;
     }
+    for (const id of Object.values(NEW_GAME_AGREEMENT_SELECT_IDS)) {
+      const select = selectById(id);
+      if (select) select.disabled = false;
+    }
     const victory = selectById(VICTORY_SELECT_ID);
     const limit = selectById(TURN_LIMIT_SELECT_ID);
     const shownLimit = limit && limit.value !== "" && Number.isFinite(Number(limit.value)) ? Number(limit.value) : null;
@@ -51236,7 +51275,7 @@ ${bonuses}`;
   }
   function readMatchOptionsUpdate() {
     const { victoryRule, turnLimit } = readNewGameVictory();
-    const { originBonusLevel, techBonusLevel, terrainBonusLevel, weatherBonusLevel } = readNewGameOptionChoices();
+    const { originBonusLevel, techBonusLevel, terrainBonusLevel, weatherBonusLevel, sideAgreementOptions } = readNewGameOptionChoices();
     return {
       victoryRule,
       turnLimit: victoryRule === CITY_HEXES_RULE ? turnLimit : null,
@@ -51246,7 +51285,8 @@ ${bonuses}`;
       originBonusLevel,
       techBonusLevel,
       terrainBonusLevel,
-      weatherBonusLevel
+      weatherBonusLevel,
+      sideAgreementOptions
     };
   }
 

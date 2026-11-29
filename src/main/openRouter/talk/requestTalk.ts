@@ -26,10 +26,11 @@ import { logPromptPreview } from '../requestOrdersFlowSupport';
 import type { RequestOrdersUsageTotals } from '../requestOrdersToolLoop';
 import { aiIndexForSeatId, type AiSeatId } from '../../../shared/seatIds';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
-import { buildTalkSituationText, buildTalkSystemText } from './talkPrompt';
+import { buildTalkSituationText } from './talkPrompt';
 import { readTalkPromptInput } from './talkPromptInput';
 import { parseTalkReply, type ParsedTalkReply } from './talkReply';
 import { buildTalkReplyResponseFormat } from './talkReplySchema';
+import { buildTalkSystemText } from './talkSystemText';
 
 /**
  * Why a commander sent nothing.
@@ -176,13 +177,19 @@ export async function requestTalk(
       usage,
     });
     const useSchema = profile.structuredOutputs && !isStructuredOutputsRejectedForModel(args.modelId);
+    const agreementsOffered = args.battle === null && prepared.input.agreementKinds?.length !== 0;
     const settings: OrdersChatRequestSettings = {
       profile,
-      responseFormat: useSchema ? buildTalkReplyResponseFormat(prepared.sideCodes, { includeAgreements: args.battle === null }) : null,
+      responseFormat: useSchema
+        ? buildTalkReplyResponseFormat(prepared.sideCodes, { includeAgreements: agreementsOffered, agreementKinds: prepared.input.agreementKinds })
+        : null,
       telemetry,
     };
     const systemText = buildTalkSystemText(prepared.input.ownSideLabel, args.battle ? 'tactical' : 'strategic', {
       standings: Boolean(prepared.input.standingsText),
+      agreementKinds: prepared.input.agreementKinds,
+      agreementLimits: Boolean(prepared.input.agreementLimitsText),
+      battleAgreements: prepared.input.battle?.agreementsShown,
     });
     const situationText = buildTalkSituationText(prepared.input);
     const aiIndex = aiIndexForSeatId(args.seatId) ?? 1;
@@ -221,7 +228,7 @@ export async function requestTalk(
           replyText,
           ownSeatId: args.seatId,
           addressableSeatIds: prepared.addressableSeatIds,
-          allowAgreements: args.battle === null,
+          allowAgreements: agreementsOffered,
         })
       : null;
     if (!reply) {

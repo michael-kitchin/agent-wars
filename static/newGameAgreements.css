@@ -1,0 +1,16 @@
+/* ---------- Agreements ---------- */
+/* The fifth agreement kind sits alone on the third row, centered under the two columns. */
+.new-game-agreements-last {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.new-game-agreements-last > label {
+  white-space: nowrap;
+}
+.new-game-agreements-last > select {
+  width: 120px;
+  min-width: 0;
+}

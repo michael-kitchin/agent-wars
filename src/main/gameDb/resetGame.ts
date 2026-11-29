@@ -19,6 +19,9 @@ import { DEFAULT_PROVIDER_SORT } from '../../shared/openRouterProviderSort';
 import { AI_SEAT_KIND, DEFAULT_DOCTRINE, DOCTRINES, HUMAN_SEAT_KIND, type Doctrine, type SeatCommander, type SeatRecord } from '../../shared/seatRoster';
 import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitForRequest, aiOnlyBeatLimitToStored, type AiOnlyBeatLimit } from '../../shared/aiOnlyBeatLimit';
 import { aiOnlyBattlesForRequest, type AiOnlyBattleMode } from '../../shared/aiOnlyBattles';
+import { sideAgreementOptionsForRequest } from '../../shared/sideAgreementOptions';
+import { persistSideAgreementOptions } from './sideAgreementOptionsConfig';
+import { clearSideAgreementLimitNotes } from './sideAgreementLimitNotes';
 import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY, sightCuesForRequest } from '../../shared/sightCueSettings';
 import { CAMPAIGN_OBJECTIVES_CONFIG_KEY } from './campaignObjectiveMemory';
 import { OPERATION_EVENTS_CONFIG_KEY, OPERATION_NOTES_CONFIG_KEY, OPERATION_OFFERS_CONFIG_KEY, OPERATIONS_CONFIG_KEY } from './operationMemory';
@@ -211,6 +214,15 @@ export interface ResetGameForNewMatchOptions {
    * Exceptions: None.
    */
   readonly aiOnlyBattles?: AiOnlyBattleMode;
+  /**
+   * Requested choice for each kind of agreement.
+   *
+   * Contract: Omitted or malformed stores Default for every kind.
+   * When to use: The new-game dialog's Agreements controls, only when Start succeeds.
+   * Expected outcome: Stored as `side_agreement_options`.
+   * Exceptions: None.
+   */
+  readonly sideAgreementOptions?: unknown;
   /**
    * Requested cap on an AI-only battle.
    *
@@ -448,6 +460,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   });
   clearAttackMixOnNewGame();
   const aiOnlyBattles = aiOnlyBattlesForRequest(options?.aiOnlyBattles);
+  const sideAgreementOptions = sideAgreementOptionsForRequest(options?.sideAgreementOptions);
   const aiOnlyBeatLimit = aiOnlyBeatLimitForRequest(options?.aiOnlyBeatLimit);
   const sightCues = sightCuesForRequest(options?.sightCues);
   logDebug('gameDb resetGameForNewMatch', {
@@ -458,6 +471,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
     aiOnlyBattles,
     aiOnlyBeatLimit,
     sightCues,
+    sideAgreementOptions,
   });
   if (!deps.hasDb()) return;
   const mapId = requireGameMapId(options?.gameMapId);
@@ -491,6 +505,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
     upsertGameConfigValue({ run }, 'turn_limit', String(victory.turnLimit));
   }
   upsertGameConfigValue({ run }, 'ai_only_battles', aiOnlyBattles);
+  persistSideAgreementOptions({ run }, sideAgreementOptions);
   upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(aiOnlyBeatLimit));
   upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, sightCues ? '1' : '0');
   persistGameSize({ run, hasDb: deps.hasDb }, gameSize);
@@ -532,6 +547,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   run('DELETE FROM ai_loss_events_since_consultation');
   run("DELETE FROM game_config WHERE key LIKE 'ai_last_consultation_turn_%'");
   run("DELETE FROM game_config WHERE key LIKE 'fog_new_contacts_%'");
+  clearSideAgreementLimitNotes({ run });
   deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
   deleteGameConfigRow({ run }, QUEUE_PAUSED_HEXES_CONFIG_KEY);
   deleteGameConfigRow({ run }, CAMPAIGN_OBJECTIVES_CONFIG_KEY);

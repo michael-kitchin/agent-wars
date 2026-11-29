@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SideAgreementView } from '../../sideAgreements/sideAgreementLedger';
+import type { SideAgreementGameCloseCause } from '../../../shared/sideAgreementOptions';
 import type { SideAgreementStanding } from '../../../shared/sideAgreements';
 import { formatSideAgreementLines } from './sideAgreementPromptLines';
 
@@ -36,6 +37,7 @@ function view(overrides: Partial<SideAgreementView> = {}): SideAgreementView {
     endTurn: 8,
     standing: 'active',
     closedTurn: null,
+    gameCloseCause: null,
     intent: 'opportunistic',
     decision: { turnNumber: 5, decision: 'keep', reason: 'Still useful.' },
     evidence: 'Record, turns 3 to 5: no losses either way.',
@@ -95,4 +97,15 @@ test('zone and against print in order, quotes are softened, and a missing reason
   ]);
   assert.ok(line.includes(`Terms: "Keep 'out' of D4." Zone: D4, DO. Against: Northern France (a2). Your decision on turn 6: break.`));
   assert.equal(line.includes('\n'), false);
+});
+
+test('an agreement the game ended says why', () => {
+  const expected: Array<[SideAgreementGameCloseCause, string]> = [
+    ['not_allowed', 'ended by the game on turn 9 because the match no longer allows it.'],
+    ['replaced', 'ended by the game on turn 9 because a newer agreement with this side replaced it.'],
+  ];
+  for (const [gameCloseCause, words] of expected) {
+    const text = formatSideAgreementLines([view({ standing: 'ended', closedTurn: 9, gameCloseCause, evidence: null })]);
+    assert.ok(text.includes(words), text);
+  }
 });

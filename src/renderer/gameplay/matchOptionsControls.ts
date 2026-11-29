@@ -12,6 +12,7 @@ import type { MatchOptionsUpdate } from '../../shared/ipc/matchOptionsTypes';
 import { aiOnlyBeatLimitToStored } from '../../shared/aiOnlyBeatLimit';
 import { bonusLevelOf } from '../../shared/bonusLevel';
 import { originBonusSettingsFromSnapshot } from '../../shared/originBonusRules';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 import { isHumanSeatId } from '../../shared/seatIds';
 import { HUMAN_NICKNAME_DEFAULT, sideDisplayName } from '../../shared/sideNicknames';
 import { techBonusLevelOf } from '../../shared/techBonusRules';
@@ -19,7 +20,7 @@ import { matchTurnLimitChoice, type MatchTurnLimitChoice } from '../../shared/ma
 import { DEFAULT_VICTORY_RULE } from '../../shared/victoryRules';
 import { weatherBonusLevelOf } from '../../shared/weatherBonusRules';
 import { readNewGameAiOnlyBeatLimit } from './newGameBeatLimitUi';
-import { readNewGameOptionChoices } from './newGameOptionsUi';
+import { NEW_GAME_AGREEMENT_SELECT_IDS, readNewGameOptionChoices, setNewGameSideAgreementOptions } from './newGameOptionsUi';
 import { lockSightCuesWhenFogOff } from './newGameSightCuesUi';
 import { readNewGameAiOnlyBattles, readNewGameSightCues, readNewGameVictory, renderNewGameVictory } from './newGameVictoryUi';
 
@@ -36,7 +37,7 @@ const ALWAYS_LOCKED_CONTROL_IDS = ['new-game-human-nickname', 'new-game-fog-chec
 /**
  * Ids of the controls the dialog can change while the player plans a turn.
  *
- * Purpose: The same set the main process accepts in a `MatchOptionsUpdate`.
+ * Purpose: With the agreement dropdowns, which `lockOptionControls` enables from `NEW_GAME_AGREEMENT_SELECT_IDS`, this is the set the main process accepts in a `MatchOptionsUpdate`.
  * When to use: `lockOptionControls` when the dialog is editable.
  * Expected outcome: Matches the ids in `static/index.html`.
  * Exceptions: None.
@@ -281,7 +282,7 @@ export function restoreOptionControls(memo: OptionControlsMemo): void {
  *
  * Purpose: The dialog always shows the settings in force, including the locked ones.
  * When to use: When the dialog opens, after `captureOptionControls`, with a snapshot read from the main process.
- * Expected outcome: The rule and AI-only values are set and the limit selects are rebuilt for them, then the turn limit, beat limit (missing is Unlimited), Sight cues (missing is on), the four bonus levels, Fog of war, the human seat's name, and Auto-start AI (`runButtonOn`) follow.
+ * Expected outcome: The rule and AI-only values are set and the limit selects are rebuilt for them, then the turn limit, beat limit (missing is Unlimited), Sight cues (missing is on), the four bonus levels, the five agreement choices (missing is Default), Fog of war, the human seat's name, and Auto-start AI (`runButtonOn`) follow.
  * Exceptions: None.
  */
 export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn: boolean): void {
@@ -296,6 +297,7 @@ export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn
   setSelectValue('new-game-terrain-bonus-select', bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
   setSelectValue('new-game-weather-bonus-select', weatherBonusLevelOf(live));
   setSelectValue('new-game-tech-bonus-select', techBonusLevelOf(originBonusSettingsFromSnapshot(live)));
+  setNewGameSideAgreementOptions(live.sideAgreementOptions ?? DEFAULT_SIDE_AGREEMENT_OPTIONS);
   setChecked('new-game-fog-checkbox', live.fogOfWarEnabled !== false);
   setChecked('new-game-auto-start-checkbox', runButtonOn);
   const nickname = inputById('new-game-human-nickname');
@@ -325,6 +327,10 @@ export function lockOptionControls(editable: boolean, currentTurn: number): void
   for (const id of EDITABLE_CONTROL_IDS) {
     const control = document.getElementById(id);
     if (control instanceof HTMLSelectElement || control instanceof HTMLInputElement) control.disabled = false;
+  }
+  for (const id of Object.values(NEW_GAME_AGREEMENT_SELECT_IDS)) {
+    const select = selectById(id);
+    if (select) select.disabled = false;
   }
   const victory = selectById(VICTORY_SELECT_ID);
   const limit = selectById(TURN_LIMIT_SELECT_ID);
@@ -363,7 +369,7 @@ function lockTurnLimit(limit: HTMLSelectElement, cityHexes: boolean, choice: Mat
  */
 export function readMatchOptionsUpdate(): MatchOptionsUpdate {
   const { victoryRule, turnLimit } = readNewGameVictory();
-  const { originBonusLevel, techBonusLevel, terrainBonusLevel, weatherBonusLevel } = readNewGameOptionChoices();
+  const { originBonusLevel, techBonusLevel, terrainBonusLevel, weatherBonusLevel, sideAgreementOptions } = readNewGameOptionChoices();
   return {
     victoryRule,
     turnLimit: victoryRule === CITY_HEXES_RULE ? turnLimit : null,
@@ -374,5 +380,6 @@ export function readMatchOptionsUpdate(): MatchOptionsUpdate {
     techBonusLevel,
     terrainBonusLevel,
     weatherBonusLevel,
+    sideAgreementOptions,
   };
 }

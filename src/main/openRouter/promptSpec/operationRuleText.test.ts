@@ -43,3 +43,13 @@ test('the engine-launch paragraph names pact partners only with agreements on', 
   assert.equal(buildOperationRuleBlock(true, true, false), plain);
   assert.ok(buildOperationRuleBlock(true, true, true).includes(`It never launches a land row. ${sentence}`));
 });
+
+test('the pact sentence follows the pact kinds the match offers', () => {
+  assert.ok(buildOperationRuleBlock(true, true, true).includes('non_aggression or ceasefire_in_place agreement'));
+  const one = buildOperationRuleBlock(true, true, true, ['ceasefire_in_place']);
+  assert.ok(one.includes('active ceasefire_in_place agreement'));
+  assert.equal(one.includes('non_aggression'), false);
+  const none = buildOperationRuleBlock(true, true, true, []);
+  assert.equal(none.includes('agreement'), false);
+  assert.equal(none, buildOperationRuleBlock(true, true, false));
+});

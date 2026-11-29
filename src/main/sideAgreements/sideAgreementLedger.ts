@@ -22,6 +22,7 @@ import {
   type SideAgreementKind,
   type SideAgreementStanding,
 } from '../../shared/sideAgreements';
+import { sideAgreementGameCloseCause, type SideAgreementGameCloseCause } from '../../shared/sideAgreementOptions';
 import { isSeatId, type AiSeatId } from '../../shared/seatIds';
 import { isSeatActive, sortSeatsByOrder, type SeatRecord } from '../../shared/seatRoster';
 import { playerIdCodeFor } from '../../shared/unitIds';
@@ -194,6 +195,15 @@ export interface SideAgreementView {
    */
   readonly closedTurn: number | null;
   /**
+   * Why the game ended the agreement, when the game did and neither side.
+   *
+   * Contract: Set only for an ended agreement that carries one of the game's reasons.
+   * When to use: Wording the standing.
+   * Expected outcome: Null for every agreement a commander closed.
+   * Exceptions: None.
+   */
+  readonly gameCloseCause: SideAgreementGameCloseCause | null;
+  /**
    * The commander's private plan.
    *
    * Contract: A `SideAgreementIntent`.
@@ -318,6 +328,7 @@ export function buildSideAgreementViews(args: BuildSideAgreementViewsArgs): Side
       endTurn: row.endTurn,
       standing,
       closedTurn: standing === 'ended' || standing === 'broken_by_them' || standing === 'broken_by_me' ? row.updatedTurn : null,
+      gameCloseCause: standing === 'ended' ? sideAgreementGameCloseCause(row.reason) : null,
       intent: row.intent,
       decision:
         row.decision !== null && row.decisionReason !== null && row.decisionTurn !== null

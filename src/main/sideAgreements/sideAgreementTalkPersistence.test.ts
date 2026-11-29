@@ -11,6 +11,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strategicStep, tacticalStep } from '../../shared/matchRecording';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
+import { sideAgreementCaps, sideAgreementOnePerSideKinds, type SideAgreementLimits } from '../../shared/sideAgreementCapRules';
+import {
+  DEFAULT_SIDE_AGREEMENT_OPTIONS,
+  SIDE_AGREEMENT_REPLACED_BY_GAME_REASON,
+  type SideAgreementOptions,
+} from '../../shared/sideAgreementOptions';
+import { SIDE_AGREEMENT_MAX_OPEN_PER_SIDE } from '../../shared/sideAgreements';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { getSideAgreement, insertSideAgreement, listSideAgreementsForSeat } from '../gameDb/sideAgreementStore';
@@ -27,6 +34,20 @@ const FAKE_ZONES: ZoneCodeTranslator = {
   codeToH3: (code) => (code === 'D4' ? 'h-d4' : null),
   h3ToCode: () => null,
 };
+const EXCLUSIVE_PACTS = limitsFor({ non_aggression: 'exclusive' });
+
+/**
+ * The limits of this file's match for the given choices.
+ *
+ * Purpose: A commander here has two other sides.
+ * When to use: The limit cases.
+ * Expected outcome: Default for every kind not named.
+ * Exceptions: None.
+ */
+function limitsFor(overrides: Partial<SideAgreementOptions>): SideAgreementLimits {
+  const options = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, ...overrides };
+  return { caps: sideAgreementCaps(options, 2), onePerSideKinds: sideAgreementOnePerSideKinds(options) };
+}
 
 /**
  * The largest listed home regions.
@@ -113,7 +134,46 @@ function recordedPayloads(): Array<{ previousStatus: string | null; status: stri
  * Exceptions: Propagates a SQLite error.
  */
 function persist(agreements: TalkReplyAgreement[]): { storedCount: number; droppedCount: number } {
-  return persistTalkAgreements({ seatId: OWN, step: strategicStep(5), agreements, activeSeatIds: ACTIVE, zoneTranslator: FAKE_ZONES });
+  const { storedCount, droppedCount } = persistTalkAgreements({ seatId: OWN, step: strategicStep(5), agreements, activeSeatIds: ACTIVE, zoneTranslator: FAKE_ZONES });
+  return { storedCount, droppedCount };
+}
+
+/**
+ * Stores entries for the commander on turn 5 with limits in force.
+ *
+ * Purpose: The limit cases also read what was not recorded.
+ * When to use: The limit cases.
+ * Expected outcome: The whole result. The draw defaults to the first choice.
+ * Exceptions: Propagates a SQLite error.
+ */
+function persistWithLimits(agreements: TalkReplyAgreement[], limits: SideAgreementLimits, draw = 0): ReturnType<typeof persistTalkAgreements> {
+  return persistTalkAgreements({
+    seatId: OWN, step: strategicStep(5), agreements, activeSeatIds: ACTIVE, zoneTranslator: FAKE_ZONES, limits, random: () => draw,
+  });
+}
+
+/**
+ * The commander's agreements as short facts.
+ *
+ * Purpose: The limit cases check which agreements were stored and which were ended.
+ * When to use: After a persist call.
+ * Expected outcome: One `kind side status` line per row, in id order.
+ * Exceptions: None.
+ */
+function storedLines(): string[] {
+  return listSideAgreementsForSeat(gameDbOps, OWN).map((row) => `${row.kind} ${row.counterpartSeatId} ${row.status}`);
+}
+
+/**
+ * Builds entries that differ only in their terms.
+ *
+ * Purpose: A case fills the room with one side without sending any entry twice.
+ * When to use: The per-side limit cases.
+ * Expected outcome: `count` entries with the other AI seat.
+ * Exceptions: None.
+ */
+function distinctEntries(count: number): TalkReplyAgreement[] {
+  return Array.from({ length: count }, (_unused, index) => entry({ terms: `Term ${index + 1}.` }));
 }
 
 test('a new active agreement is stored from the step turn and recorded as new', () => {
@@ -135,18 +195,19 @@ test('a new agreement that starts closed, with a side that left, or with a bad z
       activeSeatIds: new Set([OWN, OTHER]),
       zoneTranslator: FAKE_ZONES,
     });
-    assert.deepEqual(out, { storedCount: 0, droppedCount: 3 });
+    assert.deepEqual(out, { storedCount: 0, droppedCount: 3, notRecorded: [] });
     const zone = persist([entry({ kind: 'no_entry_zone', zoneCodes: ['D4'] })]);
     assert.equal(zone.storedCount, 1);
     assert.deepEqual(listSideAgreementsForSeat(gameDbOps, OWN)[0]?.zoneH3, ['h-d4']);
   });
 });
 
-test('a fourth open agreement with one side is dropped, counting those stored earlier', () => {
+test('an open agreement past the per-side limit is dropped, counting those stored earlier', () => {
   withMatch(() => {
-    assert.deepEqual(persist([entry(), entry({ terms: 'Two.' })]), { storedCount: 2, droppedCount: 0 });
-    assert.deepEqual(persist([entry({ terms: 'Three.' }), entry({ terms: 'Four.' })]), { storedCount: 1, droppedCount: 1 });
-    assert.equal(listSideAgreementsForSeat(gameDbOps, OWN).length, 3);
+    const first = SIDE_AGREEMENT_MAX_OPEN_PER_SIDE - 1;
+    assert.deepEqual(persist(distinctEntries(first)), { storedCount: first, droppedCount: 0 });
+    assert.deepEqual(persist([entry({ terms: 'Last.' }), entry({ terms: 'Over.' })]), { storedCount: 1, droppedCount: 1 });
+    assert.equal(listSideAgreementsForSeat(gameDbOps, OWN).length, SIDE_AGREEMENT_MAX_OPEN_PER_SIDE);
   });
 });
 
@@ -186,12 +247,13 @@ test('a proposal repeated as active is upgraded once, and an active deal sent by
 
 test('a repeat is still applied at the open limit, and not when its other side has left', () => {
   withMatch(() => {
-    persist([entry(), entry({ terms: 'Two.' }), entry({ terms: 'Three.' })]);
-    assert.deepEqual(persist([entry({ terms: 'Two.', reason: 'Still.' })]), { storedCount: 1, droppedCount: 0 });
-    assert.equal(listSideAgreementsForSeat(gameDbOps, OWN).length, 3);
+    persist(distinctEntries(SIDE_AGREEMENT_MAX_OPEN_PER_SIDE));
+    assert.deepEqual(persist([entry({ terms: 'Term 2.', reason: 'Still.' })]), { storedCount: 1, droppedCount: 0 });
+    assert.equal(listSideAgreementsForSeat(gameDbOps, OWN).length, SIDE_AGREEMENT_MAX_OPEN_PER_SIDE);
     const without = new Set<string>([HUMAN_SEAT_ID, OWN]);
-    const result = persistTalkAgreements({ seatId: OWN, step: strategicStep(5), agreements: [entry()], activeSeatIds: without, zoneTranslator: FAKE_ZONES });
-    assert.deepEqual(result, { storedCount: 0, droppedCount: 1 });
+    const repeat = [entry({ terms: 'Term 1.' })];
+    const result = persistTalkAgreements({ seatId: OWN, step: strategicStep(5), agreements: repeat, activeSeatIds: without, zoneTranslator: FAKE_ZONES });
+    assert.deepEqual(result, { storedCount: 0, droppedCount: 1, notRecorded: [] });
   });
 });
 
@@ -255,7 +317,146 @@ test('a change naming another side, another kind, another seat, or a closed agre
 test('a tactical step stores nothing', () => {
   withMatch(() => {
     const out = persistTalkAgreements({ seatId: OWN, step: tacticalStep(5, 'b1', 1), agreements: [entry()], activeSeatIds: ACTIVE, zoneTranslator: FAKE_ZONES });
-    assert.deepEqual(out, { storedCount: 0, droppedCount: 0 });
+    assert.deepEqual(out, { storedCount: 0, droppedCount: 0, notRecorded: [] });
     assert.equal(listSideAgreementsForSeat(gameDbOps, OWN).length, 0);
+  });
+});
+
+test('past the cap one new side is picked, and the other is reported', () => {
+  withMatch(() => {
+    const result = persistWithLimits([entry({ withSeatId: HUMAN_SEAT_ID }), entry()], EXCLUSIVE_PACTS);
+    assert.deepEqual([result.storedCount, result.droppedCount], [1, 1]);
+    const [row, ...others] = listSideAgreementsForSeat(gameDbOps, OWN);
+    assert.equal(others.length, 0);
+    assert.equal(result.notRecorded.length, 1);
+    const [refused] = result.notRecorded;
+    assert.deepEqual([refused?.cause, refused?.kind, refused?.cap], ['over_limit', 'non_aggression', 1]);
+    assert.notEqual(row?.counterpartSeatId, refused?.counterpartSeatId);
+  });
+});
+
+test('under exclusive a newer agreement with the same side replaces the older', () => {
+  withMatch(() => {
+    persist([entry()]);
+    persistWithLimits([entry({ terms: 'No strikes on cities.' })], EXCLUSIVE_PACTS);
+    const [older, newer] = listSideAgreementsForSeat(gameDbOps, OWN);
+    assert.deepEqual([older?.status, older?.reason], ['ended', SIDE_AGREEMENT_REPLACED_BY_GAME_REASON]);
+    assert.deepEqual([newer?.status, newer?.terms], ['active', 'No strikes on cities.']);
+  });
+});
+
+test('under exclusive a new side is refused while the slot is taken', () => {
+  withMatch(() => {
+    persist([entry()]);
+    const result = persistWithLimits([entry({ withSeatId: HUMAN_SEAT_ID })], EXCLUSIVE_PACTS);
+    assert.deepEqual(result.notRecorded.map((refused) => refused.cause), ['over_limit']);
+    assert.deepEqual(storedLines(), [`non_aggression ${OTHER} active`]);
+  });
+});
+
+/**
+ * Fills the room with one side using agreements of another kind.
+ *
+ * Purpose: The per-side limit can refuse an entry that its kind still allows.
+ * When to use: The cases about which refusals are reported.
+ * Expected outcome: `SIDE_AGREEMENT_MAX_OPEN_PER_SIDE` open information-sharing agreements with the side.
+ * Exceptions: Propagates a persist error.
+ */
+function fillRoomWith(withSeatId: TalkReplyAgreement['withSeatId']): void {
+  persist(Array.from({ length: SIDE_AGREEMENT_MAX_OPEN_PER_SIDE }, (_unused, index) =>
+    entry({ withSeatId, kind: 'information_sharing', terms: `Share ${index + 1}.` })
+  ));
+}
+
+test('an entry refused only for room with a side is not reported as a kind limit', () => {
+  withMatch(() => {
+    fillRoomWith(OTHER);
+    fillRoomWith(HUMAN_SEAT_ID);
+    const result = persistWithLimits([entry(), entry({ withSeatId: HUMAN_SEAT_ID })], EXCLUSIVE_PACTS);
+    assert.deepEqual([result.storedCount, result.droppedCount, result.notRecorded], [0, 2, []]);
+  });
+});
+
+test('an entry whose kind is full is reported even when its side has no room either', () => {
+  withMatch(() => {
+    persist([entry()]);
+    fillRoomWith(HUMAN_SEAT_ID);
+    const result = persistWithLimits([entry({ withSeatId: HUMAN_SEAT_ID })], EXCLUSIVE_PACTS);
+    assert.deepEqual(result.notRecorded, [{ cause: 'over_limit', kind: 'non_aggression', counterpartSeatId: HUMAN_SEAT_ID, cap: 1 }]);
+  });
+});
+
+test('under default two agreements with one side both stay open', () => {
+  withMatch(() => {
+    persist([entry()]);
+    persistWithLimits([entry({ terms: 'Other terms.' })], limitsFor({}));
+    assert.deepEqual(storedLines(), [`non_aggression ${OTHER} active`, `non_aggression ${OTHER} active`]);
+  });
+});
+
+test('a replacement fits at the per-side limit', () => {
+  withMatch(() => {
+    const others = Array.from({ length: SIDE_AGREEMENT_MAX_OPEN_PER_SIDE - 1 }, (_unused, index) =>
+      entry({ kind: 'information_sharing', terms: `Share ${index + 1}.` })
+    );
+    persist([entry(), ...others]);
+    const result = persistWithLimits([entry({ terms: 'Newer pact.' })], EXCLUSIVE_PACTS);
+    assert.deepEqual([result.storedCount, result.droppedCount], [1, 0]);
+    const open = listSideAgreementsForSeat(gameDbOps, OWN).filter((row) => row.status === 'active');
+    assert.equal(open.length, SIDE_AGREEMENT_MAX_OPEN_PER_SIDE);
+    assert.equal(listSideAgreementsForSeat(gameDbOps, OWN)[0]?.status, 'ended');
+  });
+});
+
+test('the reply records as many agreements as the limits allow, whatever the draw', () => {
+  for (const draw of [0, 0.99]) {
+    withMatch(() => {
+      persist(Array.from({ length: SIDE_AGREEMENT_MAX_OPEN_PER_SIDE - 1 }, (_unused, index) =>
+        entry({ kind: 'information_sharing', terms: `Share ${index + 1}.` })
+      ));
+      const reply = [entry({ kind: 'information_sharing', terms: 'Last.' }), entry(), entry({ withSeatId: HUMAN_SEAT_ID })];
+      const result = persistWithLimits(reply, EXCLUSIVE_PACTS, draw);
+      assert.deepEqual(result.notRecorded.map((refused) => [refused.kind, refused.counterpartSeatId]), [['non_aggression', OTHER]]);
+      assert.deepEqual(storedLines().slice(-2), [`information_sharing ${OTHER} active`, `non_aggression ${HUMAN_SEAT_ID} active`]);
+    });
+  }
+});
+
+test('a new entry of a kind that is off is dropped as unavailable', () => {
+  withMatch(() => {
+    const joint = entry({ kind: 'joint_action', againstSeatId: HUMAN_SEAT_ID });
+    const result = persistWithLimits([joint], limitsFor({ joint_action: 'off' }));
+    assert.deepEqual(result.notRecorded, [{ cause: 'kind_unavailable', kind: 'joint_action', counterpartSeatId: OTHER, cap: 0 }]);
+    assert.deepEqual(storedLines(), []);
+  });
+});
+
+test('ending an agreement frees its slot for a new one in the same reply', () => {
+  withMatch(() => {
+    persist([entry()]);
+    const id = listSideAgreementsForSeat(gameDbOps, OWN)[0]?.agreementId ?? 0;
+    const reply = [entry({ withSeatId: HUMAN_SEAT_ID }), entry({ agreementId: id, status: 'ended' })];
+    assert.deepEqual(persistWithLimits(reply, EXCLUSIVE_PACTS).notRecorded, []);
+    assert.deepEqual(storedLines(), [`non_aggression ${OTHER} ended`, `non_aggression ${HUMAN_SEAT_ID} active`]);
+  });
+});
+
+test('an entry that would be dropped anyway does not take the slot', () => {
+  for (const draw of [0, 0.99]) {
+    withMatch(() => {
+      const reply = [entry({ withSeatId: HUMAN_SEAT_ID, status: 'ended' }), entry()];
+      const result = persistWithLimits(reply, EXCLUSIVE_PACTS, draw);
+      assert.deepEqual([result.storedCount, result.droppedCount, result.notRecorded], [1, 1, []]);
+      assert.deepEqual(storedLines(), [`non_aggression ${OTHER} active`]);
+    });
+  }
+});
+
+test('without limits there is no cap and no replacement', () => {
+  withMatch(() => {
+    const result = persistTalkAgreements({
+      seatId: OWN, step: strategicStep(5), agreements: [entry({ withSeatId: HUMAN_SEAT_ID }), entry()], activeSeatIds: ACTIVE, zoneTranslator: FAKE_ZONES,
+    });
+    assert.deepEqual(result, { storedCount: 2, droppedCount: 0, notRecorded: [] });
   });
 });

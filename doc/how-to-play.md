@@ -72,6 +72,7 @@ In the first opponent's settings, **Copy from Last Game** fills it from the one 
 | Victory | **Deathmatch** (the default) has no turn limit. **Most city hexes at turn limit** lasts 20, 30, 40, or 50 turns (30 unless you pick another). |
 | AI-only battles and Beat limit | How battles between two AI sides play out while you're watching. See [Agent-Only Games](#agent-only-games). |
 | Origin, tech, terrain, and weather bonuses | Off, Default, or High. See [Bonuses and Weather](#bonuses-and-weather). |
+| Agreements | For each kind of [agreement](#agreements), how many other sides an AI commander may hold it with at once. **Off** means none, **Exclusive** one, **Limited** all but one, and **Default** all of them. Exclusive and Limited also keep only one deal of that kind with each side, and act as Off while only one other side is left. A joint action always needs two other sides. |
 | Fog of war | On by default. With it off, everyone sees everything. |
 | Sight cues | Lines showing what each AI commander could see when it planned. Only while you're watching. |
 | Auto-start AI | Turns opponent planning on when the match starts. Uncheck it to start with planning off. |
@@ -80,7 +81,7 @@ Click **Start game**. If no opponent has a model, the game asks whether to start
 
 ### Changing Settings Mid-Match
 
-The **Settings** button on the top bar shows the match's options. While you plan a turn on the world map, you can change the victory rule, the turn limit (no earlier than the current turn), AI-only battles, Beat limit, Sight cues, and the four bonuses. The change takes effect from the next turn's resolution. Nickname, Fog of war, and Auto-start AI stay as they are. To change a commander's model mid-match, use the [Command tab](#managing-commanders).
+The **Settings** button on the top bar shows the match's options. While you plan a turn on the world map, you can change the victory rule, the turn limit (no earlier than the current turn), AI-only battles, Beat limit, Sight cues, the four bonuses, and the five agreement choices. The change takes effect from the next turn's resolution. A change to an agreement choice takes effect at once: the game ends the deals it no longer allows. Nickname, Fog of war, and Auto-start AI stay as they are. To change a commander's model mid-match, use the [Command tab](#managing-commanders).
 
 ## The Screen
 
@@ -338,7 +339,8 @@ Commanders can also make deals, with each other or with you. When a commander be
 
 - **Five kinds:** non-aggression, a ceasefire in place, a no-entry zone (up to 6 hexes), joint action against a third side, and information sharing.
 - **No handshake:** each commander records a deal as proposed or active as it sees fit, so two sides' records can disagree. One side may think there's a ceasefire while the other thinks there isn't.
-- **Short-lived:** a deal lasts at most 10 turns, and a commander keeps at most 3 open with any one side. A deal with a side that's been knocked out lapses.
+- **Short-lived:** a deal lasts at most 10 turns, and a commander keeps at most 5 open with any one side. A deal with a side that's been knocked out lapses.
+- **Limits:** a match can limit or turn off each kind in [Game Options](#game-options). Under Exclusive and Limited, a newer deal of a kind with a side replaces the older one. A commander is told its limits, and which deals they left out. The game ends the deals a changed setting or a knockout no longer allows. It checks again when you open or load a match still being played.
 - **Keep or break:** whenever a commander plans its orders, it can decide to keep or break each active deal. It sees the game's record of losses both ways since the deal began, so a side that says one thing and does another gets noticed.
 - **Never enforced:** no order is blocked or changed because of an agreement. A commander is told when its units share a hex with a partner in an active non-aggression or ceasefire deal, and the game won't aim its own campaigns or operations at that partner. A deal doesn't hold fire by itself: a commander that wants its units to stop firing on their own at a side has to say so in its orders.
 - **Made on the world map:** battles don't make or change agreements. In a battle between two AI commanders, each can read its own deals with the other.

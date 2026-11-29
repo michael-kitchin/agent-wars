@@ -8,6 +8,7 @@ import type { WeatherState } from '../weatherBonusTypes';
 import type { GameMapProfile } from '../gameMapTypes';
 import type { SeatSnapshot } from '../seatRoster';
 import type { AiOnlyBattleMode } from '../aiOnlyBattles';
+import type { SideAgreementOptions } from '../sideAgreementOptions';
 import type { GameEndReason, VictorySettings } from '../victoryRules';
 import type { MercenaryEconomySnapshot } from './mercenaryTypes';
 
@@ -407,6 +408,15 @@ aiOnlyBattles?: AiOnlyBattleMode;
    * Exceptions: Absent on a snapshot built before this field existed. Readers treat that as unlimited.
    */
 aiOnlyBeatLimit?: number | null;
+  /**
+   * How freely each kind of agreement may be used in this match.
+   *
+   * Contract: One allowance per kind. A missing stored row reads as Default for every kind.
+   * When to use: The Agreements dropdowns of the in-match Game Options dialog.
+   * Expected outcome: The stored choices.
+   * Exceptions: Absent only on a snapshot built before a match exists. Readers treat that as Default for every kind.
+   */
+  sideAgreementOptions?: SideAgreementOptions;
     /**
    * Whether observed playback opens with the AI commanders' sight lines.
    *

@@ -9,6 +9,7 @@
 
 import { logTrace } from '../../logger';
 import type { SideAgreementView } from '../../sideAgreements/sideAgreementLedger';
+import type { SideAgreementGameCloseCause } from '../../../shared/sideAgreementOptions';
 import type { SideAgreementStanding } from '../../../shared/sideAgreements';
 
 /**
@@ -37,12 +38,25 @@ function withClosedTurn(text: string, closedTurn: number | null): string {
 }
 
 /**
+ * What the line says after "ended by the game on turn N", for each cause.
+ *
+ * Purpose: A replaced agreement and one the match no longer allows read differently.
+ * When to use: `standingText`, for an agreement the game ended.
+ * Expected outcome: The clause that gives the reason.
+ * Exceptions: None.
+ */
+const GAME_CLOSE_CLAUSES: Readonly<Record<SideAgreementGameCloseCause, string>> = {
+  not_allowed: 'because the match no longer allows it',
+  replaced: 'because a newer agreement with this side replaced it',
+};
+
+/**
  * Words the standing of one agreement.
  *
  * Purpose: Closed and expired agreements say how and when they ended.
  * When to use: The head of a line.
  * Expected outcome: The text from the standing table of the prompt, with the closing turn after an ended or broken
- *   standing.
+ *   standing. An agreement the game ended says so and why.
  * Exceptions: None.
  */
 function standingText(standing: SideAgreementStanding, view: SideAgreementView): string {
@@ -52,6 +66,9 @@ function standingText(standing: SideAgreementStanding, view: SideAgreementView):
     case 'lapsed':
       return `lapsed because ${view.counterpartCode} is out of the match`;
     case 'ended':
+      if (view.gameCloseCause !== null && view.closedTurn !== null) {
+        return `ended by the game on turn ${view.closedTurn} ${GAME_CLOSE_CLAUSES[view.gameCloseCause]}`;
+      }
       return withClosedTurn('ended', view.closedTurn);
     case 'broken_by_them':
       return withClosedTurn(`broken by ${view.counterpartCode}`, view.closedTurn);

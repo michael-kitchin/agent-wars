@@ -41,6 +41,7 @@ import {
   startTacticalBattleForEnclosingHex,
 } from './tacticalBattle/tacticalBattleSession';
 import { restorePersistedTacticalBattleSession } from './tacticalBattle/tacticalBattleSession';
+import { enforceSideAgreementLimits } from './sideAgreements/sideAgreementLimitEnforcement';
 import { normalizeSubmitOrdersPayload } from './submitOrdersPayload';
 import {
   parseGroupedTargetPayload,
@@ -493,6 +494,8 @@ if (!isPrimaryInstance) {
     protocol.handle('agentwars-basemap', (request) => handleBasemapProtocol(request));
     await initDatabase();
     restorePersistedTacticalBattleSession();
+    // The match left open by an earlier version can hold agreements its limits do not allow.
+    enforceSideAgreementLimits({ cause: 'match_opened' });
     rememberCurrentAutoSaveTurnKey();
     registerIpcHandlers();
     createWindow();

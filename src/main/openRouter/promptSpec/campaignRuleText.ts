@@ -7,6 +7,7 @@
  * Exceptions: None.
  */
 
+import { SIDE_AGREEMENT_PACT_KINDS, type SideAgreementKind } from '../../../shared/sideAgreements';
 import { logTrace } from '../../logger';
 import {
   CAMPAIGN_CONTACT_RADIUS,
@@ -28,10 +29,14 @@ import { SECTION_TITLE_CAMPAIGN, subHeading } from './sectionHeadings';
  *
  * Purpose: The model needs the phase, how many units stay home, the advance rows, how a campaign lift carries units to a target across the water, and how a new target is chosen.
  * When to use: After the strategic context block when `campaignEnabled` is true.
- * Expected outcome: The heading plus the paragraphs below, with the radii, the land and sea step limits, and the lift ratio and waits filled from the campaign constants. The menu sentence is present only when `operationsEnabled` is true. When `agreementsEnabled` is true, the last paragraph also says the engine never picks a pact partner's city and how to attack one.
+ * Expected outcome: The heading plus the paragraphs below, with the radii, the land and sea step limits, and the lift ratio and waits filled from the campaign constants. The menu sentence is present only when `operationsEnabled` is true. When `agreementsEnabled` is true and `pactKinds` is not empty, the last paragraph also says the engine never picks a pact partner's city and how to attack one, naming only `pactKinds`.
  * Exceptions: None.
  */
-export function buildCampaignRuleBlock(operationsEnabled = false, agreementsEnabled = false): string {
+export function buildCampaignRuleBlock(
+  operationsEnabled = false,
+  agreementsEnabled = false,
+  pactKinds: readonly SideAgreementKind[] = SIDE_AGREEMENT_PACT_KINDS
+): string {
   logTrace('promptSpec buildCampaignRuleBlock', {
     massRadius: CAMPAIGN_MASS_RADIUS,
     homeDefenseRadius: CAMPAIGN_HOME_DEFENSE_RADIUS,
@@ -39,8 +44,8 @@ export function buildCampaignRuleBlock(operationsEnabled = false, agreementsEnab
     operationsEnabled,
     agreementsEnabled,
   });
-  const pactSentences = agreementsEnabled
-    ? ' The engine never picks a city held by a side you have an active non_aggression or ceasefire_in_place agreement with, and it drops a target it picked itself once you record one with that city\'s holder. To attack such a side, name its city in "campaignTarget".'
+  const pactSentences = agreementsEnabled && pactKinds.length > 0
+    ? ` The engine never picks a city held by a side you have an active ${pactKinds.join(' or ')} agreement with, and it drops a target it picked itself once you record one with that city's holder. To attack such a side, name its city in "campaignTarget".`
     : '';
   const paragraphs = [
     'The engine picks one enemy city for your ground units to take: the campaign target. The Campaign Objective section of the briefing names it, a staging hex near it, and the phase.',

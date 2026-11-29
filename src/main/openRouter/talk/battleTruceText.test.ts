@@ -38,6 +38,7 @@ const view: SideAgreementView = {
   endTurn: 6,
   standing: 'active',
   closedTurn: null,
+  gameCloseCause: null,
   intent: 'keep',
   decision: null,
   evidence: null,

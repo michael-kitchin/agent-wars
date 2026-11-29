@@ -28,7 +28,7 @@ import {
  *
  * Purpose: Battle prompts keep a single engage priority instead of the five strategic goals.
  * When to use: `buildContextCoaching` in tactical mode.
- * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while `sideAgreementsShownInBattle` is true.
+ * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while the talk stage is enabled, and leaves the agreement text out of them unless `sideAgreementsShownInBattle` is true.
  * Exceptions: None.
  */
 export function buildTacticalContextCoaching(gates: CoachingGates): string {
@@ -39,7 +39,8 @@ export function buildTacticalContextCoaching(gates: CoachingGates): string {
 ${buildStrategyBlock('tactical')}${doctrineLine}
 ${sideMessageRuleBlock({
     talkStageEnabled: isTalkStageEnabled(),
-    battleTruce: gates.includeExitBattle === true && sideAgreementsShownInBattle(),
+    battleTruce: gates.includeExitBattle === true && isTalkStageEnabled(),
+    battleAgreements: sideAgreementsShownInBattle(),
   })}`;
 }
 

@@ -7,7 +7,7 @@
  * Exceptions: None. A failed read is logged and treated as no pacts.
  */
 
-import { sideAgreementStanding, type SideAgreementKind } from '../../shared/sideAgreements';
+import { SIDE_AGREEMENT_PACT_KINDS, sideAgreementStanding, type SideAgreementKind } from '../../shared/sideAgreements';
 import type { GameStateSnapshot } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { listSideAgreementsForSeat, type SideAgreementRow } from '../gameDb/sideAgreementStore';
@@ -23,7 +23,7 @@ import { sideAgreementsEnabled } from './sideAgreementGate';
  * Expected outcome: `non_aggression` and `ceasefire_in_place`.
  * Exceptions: None.
  */
-export const CAMPAIGN_PACT_KINDS: readonly SideAgreementKind[] = ['non_aggression', 'ceasefire_in_place'];
+export const CAMPAIGN_PACT_KINDS: readonly SideAgreementKind[] = SIDE_AGREEMENT_PACT_KINDS;
 
 /**
  * Seats the commander has an active pact with, from agreement rows already read.

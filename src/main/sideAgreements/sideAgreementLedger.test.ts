@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import type { SeatRecord } from '../../shared/seatRoster';
+import { SIDE_AGREEMENT_ENDED_BY_GAME_REASON, SIDE_AGREEMENT_REPLACED_BY_GAME_REASON } from '../../shared/sideAgreementOptions';
 import type { SideAgreementRow } from '../gameDb/sideAgreementStore';
 import { buildSideAgreementViews } from './sideAgreementLedger';
 
@@ -127,6 +128,15 @@ test('a broken agreement carries the turn it closed, and an open or expired one 
   assert.equal(viewsOf([row({ status: 'broken_by_me', updatedTurn: 5, endTurn: 8 })], rosterWith())[0]?.closedTurn, 5);
   assert.equal(viewsOf([row()], rosterWith())[0]?.closedTurn, null);
   assert.equal(viewsOf([row({ status: 'proposed', endTurn: 5, updatedTurn: 5 })], rosterWith())[0]?.closedTurn, null);
+});
+
+test('only an ended agreement with a game reason says why the game ended it', () => {
+  const closed = (reason: string, status: SideAgreementRow['status'] = 'ended') =>
+    viewsOf([row({ status, reason, updatedTurn: 5, endTurn: 5 })], rosterWith())[0]?.gameCloseCause;
+  assert.equal(closed(SIDE_AGREEMENT_ENDED_BY_GAME_REASON), 'not_allowed');
+  assert.equal(closed(SIDE_AGREEMENT_REPLACED_BY_GAME_REASON), 'replaced');
+  assert.equal(closed('We agreed to stop.'), null);
+  assert.equal(closed(SIDE_AGREEMENT_ENDED_BY_GAME_REASON, 'broken_by_me'), null);
 });
 
 test('views follow the other side seat order, then the id', () => {

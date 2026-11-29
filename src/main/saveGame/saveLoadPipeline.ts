@@ -18,6 +18,7 @@ import { deleteGameConfigRow, selectGameConfigValue } from '../gameDb/gameConfig
 import { PLAYTHROUGH_ID_CONFIG_KEY, storeNewPlaythroughId } from '../gameDb/gameConfigKv';
 import { readTurnStateRow } from '../gameDb/turnStateReads';
 import { logDebug, logError } from '../logger';
+import { enforceSideAgreementLimits } from '../sideAgreements/sideAgreementLimitEnforcement';
 import { deleteSqliteFileSet } from './sqliteFileSet';
 import { getActiveTacticalBattleSnapshot } from '../tacticalBattle/tacticalBattleSession';
 import { rememberCurrentAutoSaveTurnKey } from './autoSave';
@@ -222,7 +223,7 @@ async function saveBody(deps: SaveLoadDeps): Promise<SaveGameResult> {
 /**
  * The load steps after the in-progress flag is held.
  *
- * Purpose: The dialog is the only await. The swap, the memory reset, and the remembered automatic-save key stay synchronous. A loaded match that is still being played starts a new playthrough. A loaded finished match keeps its playthrough id, because it cannot be played on and its recording already names that id.
+ * Purpose: The dialog is the only await. The swap, the memory reset, the agreement re-check, and the remembered automatic-save key stay synchronous. A loaded match that is still being played starts a new playthrough and ends the agreements its limits do not allow. A loaded finished match keeps its playthrough id, because it cannot be played on and its recording already names that id.
  * When to use: `runLoadGame` only.
  * Expected outcome: A finished match is exported before its database is replaced. The result is the same result `runLoadGame` returns.
  * Exceptions: None.
@@ -254,6 +255,8 @@ async function loadBody(deps: SaveLoadDeps, stagingPath: string): Promise<LoadGa
     return failedLoad(LOAD_FAILED_MESSAGE);
   }
   resetMatchMemoryAfterDatabaseReplace();
+  // A save from an earlier version can hold agreements this match's limits do not allow.
+  enforceSideAgreementLimits({ cause: 'match_opened' });
   if (selectGameConfigValue(gameDbOps, 'game_over') === '1') {
     logDebug('saveLoadPipeline kept the finished match playthrough', {});
   } else {

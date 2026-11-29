@@ -329,5 +329,17 @@ Gate: the active battle has `leadPartyId`. A human-versus-AI battle and every st
 | user | The quoted field list includes `exitBattle` in that same place. |
 | tools | unchanged |
 | envelope | `exitBattle` is a required boolean. Missing or non-boolean parses as false and does not drop the orders on that beat. |
-| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. With `AGENT_WARS_DISABLE_TALK` set, the sentence leaves out the agreement reason (`exitBattleBullet`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While `sideAgreementsShownInBattle()` is true, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS` and `# Messages` carries `buildBattleTruceText`. |
+| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. With `AGENT_WARS_DISABLE_TALK` set, the sentence leaves out the agreement reason (`exitBattleBullet`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While the talk stage is on, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS`, or `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `sideAgreementsShownInBattle()` is false (section 12), and `# Messages` carries `buildBattleTruceText`. |
 | empty-state | unchanged |
+
+## 12. No agreement kind in use
+
+Gate: `sideAgreementKindsOffered()` is false, because the match's agreement choices and the sides still in it leave no kind available. When the choices or the seats cannot be read, it is true. With some kinds available, prompts name only those kinds (`readSideAgreementAvailability`, and `offeredPactKinds` for the pact sentences); the talk side of that is in [talk-prompt.md](talk-prompt.md).
+
+| Surface | Contract |
+| --- | --- |
+| system | Strategic orders drop the agreement message-rule bullets and the pact sentences of the Campaign and Operations blocks. Battle orders carry `BATTLE_LAST_BEAT_ORDERS_BULLETS`. The `holdAutomaticFireAgainst` paragraph names only a promise. The strategic talk text has a `Holding automatic fire:` block in place of `Agreements:`. The battle talk text has a `Last beat:` block. |
+| user | No `Your agreements` list or section and no contact lines. A battle shows the last beat's shot counts under `## Last beat` in the talk prompt, and without an agreement part in `# Messages`. |
+| tools | unchanged |
+| envelope | No `agreementDecisions` field in orders and no `agreements` list in the talk reply, in the contract, the schema, and the parser. |
+| empty-state | A battle with no last-beat count has no truce text. |

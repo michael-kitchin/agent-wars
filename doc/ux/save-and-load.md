@@ -64,7 +64,7 @@ A file does not contain this machine's API keys, the remembered commanders, or t
 - New-game screen over a live match: Save game… is disabled until the screen closes. Load game… still asks, because the match underneath is still being played.
 - Resolving: both controls are disabled until the turn or beat finishes.
 - Game over: Save game… writes a file, with the match's result and history. Load game… opens a file without asking.
-- After load: the window reloads into the match the file holds. A battle that was open in the file is open again. In-flight commander work does not resume. The AI activity log and the Reports tab start empty. The result matches quitting and launching again with that file on disk.
+- After load: the window reloads into the match the file holds. A battle that was open in the file is open again. In a match still being played, the agreements it no longer allows have been ended (see [commander-messages.md](../commander-messages.md)). In-flight commander work does not resume. The AI activity log and the Reports tab start empty. The result matches quitting and launching again with that file on disk.
 
 ## Invariants
 

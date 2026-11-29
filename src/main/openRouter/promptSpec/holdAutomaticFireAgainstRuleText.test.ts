@@ -40,3 +40,13 @@ test('the field paragraph ties a listing to an agreement and says what it costs'
   ));
   assert.ok(paragraph.includes('Take a side off the list when that agreement ends or the side attacks you.'));
 });
+
+test('with no agreement kind the field paragraph ties a listing to a promise only', () => {
+  const promiseOnly = buildHoldAutomaticFireAgainstParagraph('turn', false);
+  assert.ok(promiseOnly.includes('List a side only to keep a promise to hold fire toward it.'));
+  assert.ok(promiseOnly.includes('Take a side off the list when that promise ends or the side attacks you.'));
+  assert.equal(promiseOnly.includes('agreement'), false);
+  const withAgreements = buildHoldAutomaticFireAgainstParagraph('turn');
+  assert.equal(withAgreements, buildHoldAutomaticFireAgainstParagraph('turn', true));
+  assert.ok(withAgreements.includes('an agreement or a promise'));
+});

@@ -12,6 +12,7 @@ import { gameDbOps } from '../../gameDb/dbConnection';
 import { isFogOfWarEnabled } from '../../gameDb/fogState';
 import { readVictorySettings } from '../../gameDb/gameConfigKv';
 import { knockoutStatusForSeat, type KnockoutStatusForSeat } from '../../gameActions/knockoutStatus';
+import { readSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
 import { listSideMessageThread, listSideStances } from '../../gameDb/sideMessageStore';
 import { readSeatRoster } from '../../gameDb/seatRosterStore';
 import { getRecentTurnNotes } from '../../gameDb/turnNotesHistory';
@@ -28,10 +29,14 @@ import type { VictorySettings } from '../../../shared/victoryRules';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { readSideAgreementViews } from '../../sideAgreements/sideAgreementLedger';
+import { readSideAgreementAvailability } from '../../sideAgreements/sideAgreementAvailability';
+import { readSideAgreementLimitRows } from '../../sideAgreements/sideAgreementLimitRows';
 import { readHoldAutomaticFireAgainstListedTurns } from '../../gameDb/holdAutomaticFireAgainstMemory';
 import { buildCityHexStandingsBody } from '../cityHexStandingsText';
 import { buildBattleTruceText } from './battleTruceText';
 import { buildHoldAutomaticFireAgainstText, type HoldAutomaticFireAgainstSide } from './holdAutomaticFireAgainstText';
+import { formatSideAgreementLimits } from './sideAgreementLimitText';
+import { sideAgreementsShownInBattle } from '../sideAgreementGate';
 import type { TalkPromptInput, TalkPromptSide, TalkPromptThread } from './talkPrompt';
 
 /**
@@ -159,9 +164,9 @@ export function readTalkSides(seatId: AiSeatId): TalkPromptSide[] {
 /**
  * The truce text of one commander in a battle.
  *
- * Purpose: A commander in a battle between two commanders sees its agreements with the opponent and last beat's fire, the same in its talk prompt and its orders prompt.
+ * Purpose: A commander in a battle between two commanders sees its agreements with the opponent and last beat's fire, the same in its talk prompt and its orders prompt. With no agreement kind offered it sees only the fire.
  * When to use: `readTalkPromptInput` and `buildOrdersMessagesBlock`, in a battle, while the talk stage is on.
- * Expected outcome: Null unless the battle has a lead party and an opponent is given. Otherwise the text from `buildBattleTruceText`, with only the agreements with that opponent.
+ * Expected outcome: Null unless the battle has a lead party and an opponent is given. Otherwise the text from `buildBattleTruceText`, with only the agreements with that opponent, and no agreement part when `sideAgreementsShownInBattle` is false.
  * Exceptions: Propagates a SQLite error from the agreement ledger.
  */
 export function readBattleTruceText(args: {
@@ -176,7 +181,9 @@ export function readBattleTruceText(args: {
   return buildBattleTruceText({
     opponentLabel: opponent.homeRegion,
     opponentCode: playerIdCodeFor(opponent.seatId),
-    agreementViews: readSideAgreementViews(args.seatId, args.turnNumber).filter((view) => view.counterpartSeatId === opponent.seatId),
+    agreementViews: sideAgreementsShownInBattle()
+      ? readSideAgreementViews(args.seatId, args.turnNumber).filter((view) => view.counterpartSeatId === opponent.seatId)
+      : null,
     activity: battle.lastBeatActivity ?? null,
     ownIsLead: battle.leadPartyId === args.seatId,
   });
@@ -318,11 +325,35 @@ export function readHoldAutomaticFireAgainstText(args: {
 }
 
 /**
+ * The agreement limits one commander is shown.
+ *
+ * Purpose: The table and the dropped entries name the same sides the reply may name.
+ * When to use: `readTalkPromptInput`, on the world map.
+ * Expected outcome: The text from `formatSideAgreementLimits`, or null when the limits could not be read.
+ * Exceptions: None. Both readers report their own failures as null.
+ */
+function readAgreementLimitsText(args: {
+  readonly seatId: AiSeatId;
+  readonly turnNumber: number;
+  readonly otherSeatIds: readonly SeatId[];
+  readonly sides: readonly TalkPromptSide[];
+}): string | null {
+  const rows = readSideAgreementLimitRows(args.seatId, args.turnNumber);
+  logTrace('talkPromptInput readAgreementLimitsText', { seatId: args.seatId, rowCount: rows?.length ?? null });
+  if (rows === null) return null;
+  const otherSides = args.otherSeatIds.map((seatId) => {
+    const code = playerIdCodeFor(seatId);
+    return { seatId, code, label: args.sides.find((side) => side.code === code)?.label ?? code };
+  });
+  return formatSideAgreementLimits({ rows, otherSides, note: readSideAgreementLimitNote(args.seatId) });
+}
+
+/**
  * Reads one talk prompt's inputs from the open match.
  *
  * Purpose: `requestTalk` does not assemble SQL itself. In a battle, only the two sides fighting talk to each other, so a beat does not flood the sides that are not in it.
  * When to use: Once per talk call, before the model is called.
- * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. The input carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
+ * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. On the world map the input also carries the kinds of agreement the match offers and the commander's limits text. When the match offers no kind, the views and the limits text are null and neither is read. The input carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
  * Exceptions: Propagates a SQLite error.
  */
 export function readTalkPromptInput(args: {
@@ -340,6 +371,8 @@ export function readTalkPromptInput(args: {
   );
   const sideCodes = addressableSeatIds.map((seatId) => playerIdCodeFor(seatId));
   const scope = args.battle ? 'tactical' as const : 'strategic' as const;
+  const availability = args.battle ? null : readSideAgreementAvailability();
+  const agreementsHidden = args.battle !== null || availability?.kinds.length === 0;
   const battleId = args.battle?.battleId ?? '';
   const noteTurn = args.battle ? args.battle.tacticalTurnNumber : args.turnNumber;
   const notes = getRecentTurnNotes(gameDbOps, args.seatId, scope, battleId, noteTurn);
@@ -372,13 +405,18 @@ export function readTalkPromptInput(args: {
           opponentLabel: opponent?.homeRegion ?? null,
           opponentCode: opponent && addressableSeatIds.includes(opponent.seatId) ? playerIdCodeFor(opponent.seatId) : null,
           truceText: readBattleTruceText({ seatId: args.seatId, turnNumber: args.turnNumber, battle: args.battle, opponent }),
+          agreementsShown: sideAgreementsShownInBattle(),
         }
         : null,
       sides,
       lastStrategy,
       recentTurnsSection,
       threads: readSideMessageThreads(args.seatId),
-      agreements: args.battle ? null : readSideAgreementViews(args.seatId, args.turnNumber),
+      agreements: agreementsHidden ? null : readSideAgreementViews(args.seatId, args.turnNumber),
+      agreementKinds: availability?.kinds,
+      agreementLimitsText: agreementsHidden
+        ? (args.battle ? undefined : null)
+        : readAgreementLimitsText({ seatId: args.seatId, turnNumber: args.turnNumber, otherSeatIds: addressableSeatIds, sides }),
       standingsText: args.battle ? null : readCityHexStandingsText({ seatId: args.seatId, turnNumber: args.turnNumber }),
       holdAutomaticFireAgainstText: readHoldAutomaticFireAgainstText({ seatId: args.seatId, sides, turnNumber: args.turnNumber, battle: args.battle }),
     },

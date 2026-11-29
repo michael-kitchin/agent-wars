@@ -1,7 +1,7 @@
 /**
  * Manual save and load through the pipeline, with fake dialogs.
  *
- * Purpose: Proves a saved match comes back, a finished match comes back finished with its history and playthrough, Ready in flight blocks both calls, and a text file is refused.
+ * Purpose: Proves a saved match comes back with its agreement limits applied, a finished match comes back finished with its history and playthrough, Ready in flight blocks both calls, and a text file is refused.
  * When to use: `npm test`.
  * Expected outcome: The open match matches the case, and no staging file remains.
  * Exceptions: None.
@@ -16,6 +16,10 @@ import { dbGetAll, dbGetOne, dbRun, resetGameForNewMatch } from '../gameDb';
 import { gameDbOps, getDbHandle } from '../gameDb/dbConnection';
 import { readPlaythroughId, setGameOutcomeWithOps } from '../gameDb/gameConfigKv';
 import { strategicStep } from '../../shared/matchRecording';
+import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, SIDE_AGREEMENT_ENDED_BY_GAME_REASON } from '../../shared/sideAgreementOptions';
+import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfig';
+import { getSideAgreement, insertSideAgreement } from '../gameDb/sideAgreementStore';
 import { countMatchRecords } from '../recorder/matchRecordStore';
 import { recordStepBoundary } from '../recorder/matchRecorder';
 import { withSeatedTempGameDbAsync } from '../testSupport/withSeatedTempGameDb';
@@ -136,6 +140,31 @@ test('a finished match loads over a new match with its result, its history, and 
       assert.equal(dbGetOne<{ value: string }>('SELECT value FROM game_config WHERE key = ?', ['winner'])?.value, savedWinner);
       assert.equal(countMatchRecords(gameDbOps), savedRecordCount);
       assert.equal(readPlaythroughId(gameDbOps), savedPlaythrough);
+    });
+  } finally {
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('a loaded match that is still being played ends the agreements its choices do not allow', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-pipeline-agreements-'));
+  try {
+    await withSeatedTempGameDbAsync('aw-pipeline-agreements-', { gameMapId: 'global', fogOfWarEnabled: false, gameSeed: 1 }, async () => {
+      const canonicalDbPath = getDbHandle()?.name;
+      assert.ok(canonicalDbPath);
+      // Written directly, as an older version that had no choices to apply would have left it.
+      persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'off' });
+      const pact = insertSideAgreement(gameDbOps, {
+        seatId: AI_SEAT_IDS[0], counterpartSeatId: HUMAN_SEAT_ID, kind: 'non_aggression', terms: 'No strikes.', zoneH3: [],
+        againstSeatId: null, startTurn: 1, endTurn: 9, status: 'active', intent: 'keep', reason: 'Quiet.',
+      });
+      const savePath = path.join(userDataDir, 'pact.agentwars');
+      const calls = { saveCalls: { count: 0 }, openCalls: { count: 0 } };
+      const deps = depsFor({ userDataDir, canonicalDbPath, savePath, openPath: savePath, ready: false, ...calls });
+      assert.equal((await runSaveGame(deps)).status, 'saved');
+      assert.equal((await runLoadGame(deps)).status, 'loaded');
+      const after = getSideAgreement(gameDbOps, pact.agreementId);
+      assert.deepEqual([after?.status, after?.reason], ['ended', SIDE_AGREEMENT_ENDED_BY_GAME_REASON]);
     });
   } finally {
     fs.rmSync(userDataDir, { recursive: true, force: true });

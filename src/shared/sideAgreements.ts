@@ -94,6 +94,16 @@ export const SIDE_AGREEMENT_KIND_LABELS: Readonly<Record<SideAgreementKind, stri
 };
 
 /**
+ * The kinds that mean two sides are not fighting.
+ *
+ * Purpose: The engine's own target choices leave a partner in one of these alone.
+ * When to use: Finding pact partners and naming these kinds in rule text.
+ * Expected outcome: `non_aggression` and `ceasefire_in_place`.
+ * Exceptions: None.
+ */
+export const SIDE_AGREEMENT_PACT_KINDS: readonly SideAgreementKind[] = ['non_aggression', 'ceasefire_in_place'];
+
+/**
  * The readable name of each agreement intent.
  *
  * Purpose: Screens that show a commander's private plan print these words instead of the stored value.
@@ -152,10 +162,10 @@ export const SIDE_AGREEMENT_MAX_TURNS = 10;
  *
  * Purpose: Stops one pair from piling up overlapping records.
  * When to use: Checking a new entry and writing prompt text.
- * Expected outcome: 3.
+ * Expected outcome: 5.
  * Exceptions: None.
  */
-export const SIDE_AGREEMENT_MAX_OPEN_PER_SIDE = 3;
+export const SIDE_AGREEMENT_MAX_OPEN_PER_SIDE = 5;
 
 /**
  * The longest agreement terms stored, in characters.
@@ -180,12 +190,12 @@ export const SIDE_AGREEMENT_ZONE_MAX_HEXES = 6;
 /**
  * The most keep-or-break decisions read from one orders reply.
  *
- * Purpose: Bounds the work a single reply can cause.
+ * Purpose: Bounds the work a single reply can cause, while still covering every agreement a commander can hold: `SIDE_AGREEMENT_MAX_OPEN_PER_SIDE` with each of three other sides.
  * When to use: Parsing the orders reply.
- * Expected outcome: 12.
+ * Expected outcome: 15.
  * Exceptions: None.
  */
-export const SIDE_AGREEMENT_MAX_DECISIONS = 12;
+export const SIDE_AGREEMENT_MAX_DECISIONS = 15;
 
 /**
  * How many turns a closed agreement stays in the ledger.

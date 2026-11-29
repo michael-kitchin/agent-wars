@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SIDE_AGREEMENT_MAX_OPEN_PER_SIDE, SIDE_AGREEMENT_MAX_TURNS } from '../../../shared/sideAgreements';
+import { SIDE_AGREEMENT_KINDS, SIDE_AGREEMENT_MAX_OPEN_PER_SIDE, SIDE_AGREEMENT_MAX_TURNS } from '../../../shared/sideAgreements';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../../shared/seatIds';
 import { SIDE_STANCES } from '../../../shared/sideMessages';
 import { buildCityHexStandingsBody } from '../cityHexStandingsText';
@@ -23,7 +23,9 @@ import {
 import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET } from '../promptSpec/holdAutomaticFireAgainstRuleText';
 import { sideStatusWithCityHexes } from '../../testSupport/knockoutStatusFixtures';
 import { assertHeadingsNest, assertNoTripleBlankLines, headingOutline } from '../../testSupport/promptOutlineHelpers';
-import { buildTalkSituationText, buildTalkSystemText, type TalkPromptInput, type TalkPromptSide } from './talkPrompt';
+import { buildTalkSituationText, type TalkPromptInput, type TalkPromptSide } from './talkPrompt';
+import { formatSideAgreementLimits } from './sideAgreementLimitText';
+import { buildTalkSystemText } from './talkSystemText';
 
 const own: TalkPromptSide = {
   code: 'a1',
@@ -257,4 +259,82 @@ test('without standings text the situation text is what it was without the field
   const without = buildTalkSituationText(input({ agreements: [] }));
   assert.equal(buildTalkSituationText(input({ agreements: [], standingsText: null })), without);
   assert.equal(without.includes('## Standings'), false);
+});
+
+test('all five kinds and no limits is the default system text', () => {
+  assert.equal(
+    buildTalkSystemText('Iberia', 'strategic', { agreementKinds: [...SIDE_AGREEMENT_KINDS], agreementLimits: false }),
+    buildTalkSystemText('Iberia', 'strategic')
+  );
+});
+
+test('the system text offers only the kinds in use', () => {
+  const text = buildTalkSystemText('Iberia', 'strategic', { agreementKinds: ['non_aggression', 'information_sharing'] });
+  assert.ok(text.includes('<non_aggression|information_sharing>'), text);
+  assert.equal(text.includes('joint_action'), false);
+});
+
+test('the limits bullets are lines of the Agreements block and leave its layout intact', () => {
+  const text = buildTalkSystemText('Iberia', 'strategic', { agreementLimits: true });
+  for (const bullet of sideAgreementTalkBullets(SIDE_AGREEMENT_KINDS, true)) assert.ok(text.includes(`\n- ${bullet}\n`), bullet);
+  assert.ok(text.includes('\n\nAgreements:\n'), text);
+  assert.ok(text.includes('\n\nReply with one JSON object'), text);
+  assertNoTripleBlankLines(text);
+});
+
+test('the limits table and the dropped list sit inside the Your agreements section', () => {
+  const agreementLimitsText = formatSideAgreementLimits({
+    rows: [{ kind: 'non_aggression', cap: 1, partnerSeatIds: [HUMAN_SEAT_ID], freeCount: 0, onePerSide: true }],
+    otherSides: [{ seatId: HUMAN_SEAT_ID, label: 'France', code: 'h1' }],
+    note: { turnNumber: 3, entries: [{ cause: 'over_limit', kind: 'non_aggression', counterpartSeatId: HUMAN_SEAT_ID, cap: 1 }] },
+  });
+  const text = buildTalkSituationText(input({ agreements: [], agreementLimitsText }));
+  assert.ok(text.includes('## Your agreements\n- None.\n\n### Agreement limits\nYou have'), text);
+  const outline = headingOutline(text);
+  const positions = ['## Your agreements', '### Agreement limits', '### Not recorded in your last diplomacy step', '## Your last plan'].map((heading) => outline.indexOf(heading));
+  assert.ok(positions.every((position, index) => position !== -1 && (index === 0 || position > positions[index - 1]!)), outline.join('\n'));
+  assertHeadingsNest(outline);
+  assertNoTripleBlankLines(text);
+  const lines = text.split('\n');
+  assert.equal(lines[lines.indexOf('## Your last plan') - 1], '');
+});
+
+test('without limits text the situation text is what it was without the field', () => {
+  assert.equal(buildTalkSituationText(input({ agreements: [], agreementLimitsText: null })), buildTalkSituationText(input({ agreements: [] })));
+});
+
+test('with no kind offered the strategic system text says nothing about agreements', () => {
+  const text = buildTalkSystemText('Iberia', 'strategic', { agreementKinds: [], agreementLimits: true });
+  assert.ok(text.includes('Holding automatic fire:'), text);
+  assert.ok(text.includes('the same messages.'), text);
+  assert.equal(text.toLowerCase().includes('agreement'), false, text);
+  const lines = text.split('\n');
+  const label = lines.indexOf('Holding automatic fire:');
+  assert.equal(lines[label - 1], '');
+  assert.ok(lines[label + 1]!.startsWith('- '));
+  assert.equal(lines[lines.indexOf('Reply with one JSON object and nothing else:') - 1], '');
+  assertNoTripleBlankLines(text);
+});
+
+test('a battle with no agreement kind explains the last beat only', () => {
+  const text = buildTalkSystemText('Iberia', 'tactical', { battleAgreements: false });
+  assert.ok(text.includes('Last beat:'), text);
+  assert.equal(text.toLowerCase().includes('agreement'), false, text);
+  assert.equal(text.includes('count of the attack shots'), true);
+  const lines = text.split('\n');
+  const label = lines.indexOf('Last beat:');
+  assert.equal(lines[label - 1], '');
+  assert.ok(lines[label + 1]!.startsWith('- '));
+  assertNoTripleBlankLines(text);
+});
+
+test('a battle with no agreement kind heads its truce text Last beat', () => {
+  const battle = { beatNumber: 2, opponentLabel: 'France', opponentCode: 'a2', truceText: 'X', agreementsShown: false };
+  const text = buildTalkSituationText(input({ battle, agreements: null }));
+  assert.ok(text.includes('## Last beat\nX'), text);
+  assert.equal(text.includes('## Agreements and last beat'), false);
+  const lines = text.split('\n');
+  assert.equal(lines[lines.indexOf('## Last beat') - 1], '');
+  assertHeadingsNest(headingOutline(text));
+  assertNoTripleBlankLines(text);
 });

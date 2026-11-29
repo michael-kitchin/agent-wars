@@ -1,4 +1,6 @@
 import { DEFAULT_BONUS_LEVEL, parseBonusLevel, type BonusLevel } from '../../shared/bonusLevel';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, sideAgreementOptionsForRequest, type SideAgreementOptions } from '../../shared/sideAgreementOptions';
+import { SIDE_AGREEMENT_KINDS, type SideAgreementKind } from '../../shared/sideAgreements';
 import { parseStartMonth } from '../../shared/weatherBonusRules';
 import { syncNewGameSightCuesWithFog } from './newGameSightCuesUi';
 
@@ -38,6 +40,22 @@ const NEW_GAME_BONUS_LEVEL_SELECT_IDS = {
 } as const;
 
 /**
+ * DOM ids of the agreement dropdowns, keyed by the kind each one sets.
+ *
+ * Purpose: One table serves reading, setting, and locking, so a new dropdown cannot be read but never locked.
+ * When to use: Querying the five Agreements dropdowns.
+ * Expected outcome: Matches the `id` attributes in `static/index.html`; option values match `SideAgreementAllowance`.
+ * Exceptions: None.
+ */
+export const NEW_GAME_AGREEMENT_SELECT_IDS: Readonly<Record<SideAgreementKind, string>> = {
+  non_aggression: 'new-game-agreement-non-aggression-select',
+  ceasefire_in_place: 'new-game-agreement-ceasefire-in-place-select',
+  no_entry_zone: 'new-game-agreement-no-entry-zone-select',
+  joint_action: 'new-game-agreement-joint-action-select',
+  information_sharing: 'new-game-agreement-information-sharing-select',
+};
+
+/**
  * Id of the start-month control.
  *
  * Purpose: The dialog draws a month when it opens, and the randomize button draws another.
@@ -50,13 +68,13 @@ const NEW_GAME_START_MONTH_ID = 'new-game-start-month';
 /**
  * The choices the new-game option controls contribute to the `newGame` payload.
  *
- * Contract: Fog is a flag; each bonus is a level.
+ * Contract: Fog is a flag; each bonus is a level; the agreement options name every kind.
  * When to use: Spread into the `newGame` IPC payload.
  * Expected outcome: See `readNewGameOptionChoices`.
  * Exceptions: None.
  */
 export type NewGameOptionChoices = Readonly<
-  { fogOfWarEnabled: boolean } & Record<keyof typeof NEW_GAME_BONUS_LEVEL_SELECT_IDS, BonusLevel>
+  { fogOfWarEnabled: boolean; sideAgreementOptions: SideAgreementOptions } & Record<keyof typeof NEW_GAME_BONUS_LEVEL_SELECT_IDS, BonusLevel>
 >;
 
 /**
@@ -101,7 +119,8 @@ function optionSelect(id: string): HTMLSelectElement | null {
  * Purpose: Start-game IPC needs the player's choices in one object.
  * When to use: When the Start game button is clicked.
  * Expected outcome: Fog is on unless its box is present and unchecked (the historical default). Each bonus is
- * the dropdown's level; a missing dropdown or an unexpected value is `off`.
+ * the dropdown's level; a missing dropdown or an unexpected value is `off`. The agreement options come from
+ * `readNewGameSideAgreementOptions`.
  * Exceptions: None.
  */
 export function readNewGameOptionChoices(): NewGameOptionChoices {
@@ -112,7 +131,36 @@ export function readNewGameOptionChoices(): NewGameOptionChoices {
     terrainBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.terrainBonusLevel),
     weatherBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.weatherBonusLevel),
     techBonusLevel: levelOf(NEW_GAME_BONUS_LEVEL_SELECT_IDS.techBonusLevel),
+    sideAgreementOptions: readNewGameSideAgreementOptions(),
   };
+}
+
+/**
+ * Reads the five agreement dropdowns.
+ *
+ * Purpose: Starting a match and changing its options send one complete choice.
+ * When to use: Building the `newGame` payload and a match options update.
+ * Expected outcome: One allowance per kind. A missing dropdown or an unexpected value is Default.
+ * Exceptions: None.
+ */
+export function readNewGameSideAgreementOptions(): SideAgreementOptions {
+  const entries = SIDE_AGREEMENT_KINDS.map((kind) => [kind, optionSelect(NEW_GAME_AGREEMENT_SELECT_IDS[kind])?.value] as const);
+  return sideAgreementOptionsForRequest(Object.fromEntries(entries));
+}
+
+/**
+ * Shows a choice in the five agreement dropdowns.
+ *
+ * Purpose: Resetting the new-game screen and filling the in-match dialog set the same controls.
+ * When to use: When the overlay is shown, and when the dialog opens.
+ * Expected outcome: Each present dropdown shows its kind's allowance. A missing dropdown is skipped.
+ * Exceptions: None.
+ */
+export function setNewGameSideAgreementOptions(options: SideAgreementOptions): void {
+  for (const kind of SIDE_AGREEMENT_KINDS) {
+    const select = optionSelect(NEW_GAME_AGREEMENT_SELECT_IDS[kind]);
+    if (select) select.value = options[kind];
+  }
 }
 
 /**
@@ -142,12 +190,12 @@ export function randomizeNewGameStartMonth(): void {
 }
 
 /**
- * Restores Fog of war, Auto-start AI, and the bonus dropdowns.
+ * Restores Fog of war, Auto-start AI, the bonus dropdowns, and the agreement dropdowns.
  *
- * Purpose: Each refresh while the overlay is showing turns both checkboxes on and sets every bonus to the default level.
+ * Purpose: Each refresh while the overlay is showing turns both checkboxes on and sets every bonus and agreement choice to Default.
  * The starting month is drawn when the dialog opens, and a refresh leaves that draw in place.
  * When to use: Whenever the overlay is shown, including a refresh that does not reopen it.
- * Expected outcome: Fog and Auto-start AI are checked, and each present bonus dropdown shows Default. The stored value stays `low`. The month control is unchanged. Sight cues follow Fog, so with Fog checked the box is enabled with its remembered choice. Missing controls are skipped.
+ * Expected outcome: Fog and Auto-start AI are checked, and each present bonus dropdown shows Default. The stored value stays `low`. Each agreement dropdown shows Default. The month control is unchanged. Sight cues follow Fog, so with Fog checked the box is enabled with its remembered choice. Missing controls are skipped.
  * Exceptions: None.
  */
 export function resetNewGameOptionControls(): void {
@@ -159,5 +207,6 @@ export function resetNewGameOptionControls(): void {
     const select = optionSelect(id);
     if (select) select.value = DEFAULT_BONUS_LEVEL;
   }
+  setNewGameSideAgreementOptions(DEFAULT_SIDE_AGREEMENT_OPTIONS);
   syncNewGameSightCuesWithFog();
 }

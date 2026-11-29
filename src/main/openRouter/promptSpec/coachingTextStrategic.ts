@@ -12,7 +12,7 @@ import { PRODUCTION_CAP_QUEUE_GUIDANCE } from '../../productionCaps';
 import { PRODUCTION_EXPOSED_RADIUS } from '../productionExposure';
 import { logTrace } from '../../logger';
 import { isTalkStageEnabled } from '../commanderPoolRounds';
-import { sideAgreementsEnabled } from '../sideAgreementGate';
+import { offeredPactKinds, sideAgreementsEnabled } from '../sideAgreementGate';
 import { missileRangeHexes } from '../../../shared/gameRules';
 import { AIR_STRIKE_RANGE_HEXES } from '../../../shared/tacticalRanges';
 import { AIRLIFT_INFANTRY_CAPACITY } from '../../../shared/carrierCargoRules';
@@ -64,8 +64,9 @@ export function buildStrategicContextCoaching(gates: CoachingGates): string {
   const message = `${buildStrategicGoalsBlock(gates)}
 ${buildStrategyBlock('strategic')}${toolsLine}${doctrineLine}
 ${sideMessageRuleBlock({ talkStageEnabled: isTalkStageEnabled(), includeAgreements: sideAgreementsEnabled('strategic') })}`;
-  const withCampaign = gates.campaignEnabled === true ? `${message}\n\n${buildCampaignRuleBlock(gates.operationsEnabled === true, sideAgreementsEnabled('strategic'))}` : message;
-  const withOperations = gates.operationsEnabled === true ? `${withCampaign}\n\n${buildOperationRuleBlock(gates.operationsEnabled === true, gates.campaignEnabled === true, sideAgreementsEnabled('strategic'))}` : withCampaign;
+  const pactKinds = offeredPactKinds();
+  const withCampaign = gates.campaignEnabled === true ? `${message}\n\n${buildCampaignRuleBlock(gates.operationsEnabled === true, sideAgreementsEnabled('strategic'), pactKinds)}` : message;
+  const withOperations = gates.operationsEnabled === true ? `${withCampaign}\n\n${buildOperationRuleBlock(gates.operationsEnabled === true, gates.campaignEnabled === true, sideAgreementsEnabled('strategic'), pactKinds)}` : withCampaign;
   return gates.postureEnabled === true ? `${withOperations}\n\n${buildPostureRuleBlock(gates.campaignEnabled === true)}` : withOperations;
 }
 

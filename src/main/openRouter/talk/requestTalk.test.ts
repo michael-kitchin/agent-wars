@@ -1,7 +1,7 @@
 /**
  * One talk call against a fake chat transport.
  *
- * Purpose: The call sends two messages and no tools, keeps other sides' private messages out, limits a battle to the side being fought, and records a talk consult only on the match it started on.
+ * Purpose: The call sends two messages and no tools, keeps other sides' private messages out, limits a battle to the side being fought, offers only the agreement kinds the match allows, and records a talk consult only on the match it started on.
  * When to use: `npm run build:main`, then `node dist/main/openRouter/talk/requestTalk.test.js`.
  * Expected outcome: The cases below. The generation case is last because it moves the process-wide match generation.
  * Exceptions: None. The temporary match is closed afterward.
@@ -13,19 +13,23 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, NEUTRAL_OWNER_ID, type AiSeatId } from '../../../shared/seatIds';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { strategicStep } from '../../../shared/matchRecording';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
+import { persistSideAgreementOptions } from '../../gameDb/sideAgreementOptionsConfig';
 import { insertSentSideMessage } from '../../gameDb/sideMessageStore';
-import { advanceMatchGeneration } from '../../matchGeneration';
+import { listSideAgreementsForSeat } from '../../gameDb/sideAgreementStore';
+import { advanceMatchGeneration, getMatchGeneration } from '../../matchGeneration';
 import { decodeRecordPayload } from '../../recorder/matchRecordCodec';
 import { withSeatedTempGameDbAsync } from '../../testSupport/withSeatedTempGameDb';
 import type { OpenRouterChatTransport, OpenRouterChatTransportPayload } from '../openRouterChatTransport';
 import { beginModelCall } from '../modelCallControl';
 import { BASELINE_ORDERS_REQUEST_PROFILE } from '../ordersRequestProfile';
 import { requestTalk, sentMessagesLogLine, type RequestTalkDeps } from './requestTalk';
+import { persistTalkRound } from './talkRoundPersistence';
 
 test('one sent message is singular', () => {
   assert.equal(sentMessagesLogLine(0), 'Sent no messages.');
@@ -297,6 +301,71 @@ test('the world map sends the agreement text and schema, and a battle sends neit
     assert.ok(schemaOf(bodies[0]).includes('"agreements"'));
     assert.equal(systemOf(bodies[1]).includes('Agreements:'), false);
     assert.equal(schemaOf(bodies[1]).includes('"agreements"'), false);
+  });
+});
+
+test('with every kind off, the world map offers no agreement text, field, or section', async () => {
+  await withThreeAi(async () => {
+    persistSideAgreementOptions(gameDbOps, {
+      ...DEFAULT_SIDE_AGREEMENT_OPTIONS,
+      non_aggression: 'off', ceasefire_in_place: 'off', no_entry_zone: 'off', joint_action: 'off', information_sharing: 'off',
+    });
+    const bodies: Array<Record<string, unknown>> = [];
+    const reply = JSON.stringify({
+      messages: [], stances: [],
+      agreements: [{ id: 0, with: 'a2', kind: 'non_aggression', terms: 'No strikes.', zone: [], against: 'none', endTurn: 4, status: 'active', intent: 'keep', reason: '' }],
+    });
+    const result = await requestTalk(
+      { seatId: AI_SEAT_IDS[0], modelId: 'test-model', turnNumber: 1, battle: null },
+      deps(replyingPost(reply, 0.01, (payload) => { bodies.push(payload.body); }))
+    );
+    assert.equal(result.kind, 'spoke');
+    if (result.kind === 'spoke') assert.deepEqual(result.reply.agreements, []);
+    const sent = JSON.stringify(bodies[0]?.messages ?? []) + JSON.stringify(bodies[0]?.response_format ?? null);
+    assert.equal(sent.toLowerCase().includes('agreement'), false, sent);
+  });
+});
+
+test('with some kinds restricted, one reply is offered, stored, and reported under those limits', async () => {
+  await withThreeAi(async () => {
+    persistSideAgreementOptions(gameDbOps, {
+      ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive', ceasefire_in_place: 'off', no_entry_zone: 'off',
+    });
+    const proposal = (withCode: string, kind: string) => (
+      { id: 0, with: withCode, kind, terms: 'No strikes.', zone: [], against: 'none', endTurn: 4, status: 'active', intent: 'keep', reason: '' }
+    );
+    const reply = JSON.stringify({
+      messages: [], stances: [],
+      agreements: [proposal('a2', 'non_aggression'), proposal('a3', 'non_aggression'), proposal('a2', 'ceasefire_in_place')],
+    });
+    const bodies: Array<Record<string, unknown>> = [];
+    const schemaDeps: RequestTalkDeps = {
+      ...deps(replyingPost(reply, 0.01, (payload) => { bodies.push(payload.body); })),
+      resolveOrdersRequestProfile: () => ({ ...BASELINE_ORDERS_REQUEST_PROFILE, structuredOutputs: true }),
+    };
+    const call = { seatId: AI_SEAT_IDS[0], modelId: 'test-model', turnNumber: 1, battle: null };
+    const result = await requestTalk(call, schemaDeps);
+    const [system, user] = (bodies[0]?.messages as readonly { content: string }[]).map((message) => message.content);
+    for (const kind of ['non_aggression', 'joint_action', 'information_sharing']) assert.ok(system?.includes(kind), kind);
+    for (const kind of ['ceasefire_in_place', 'no_entry_zone']) assert.equal(`${system}${user}`.includes(kind), false, kind);
+    const format = bodies[0]?.response_format as {
+      json_schema: { schema: { properties: { agreements: { items: { properties: { kind: { enum: string[] } } } } } } };
+    };
+    assert.deepEqual(
+      format.json_schema.schema.properties.agreements.items.properties.kind.enum,
+      ['non_aggression', 'joint_action', 'information_sharing']
+    );
+    assert.match(user ?? '', /### Agreement limits/);
+    assert.match(user ?? '', /\|\s*non_aggression\s*\|\s*1\s*\|/);
+    assert.equal(result.kind, 'spoke');
+
+    persistTalkRound(strategicStep(1), new Map([[AI_SEAT_IDS[0], result]]), getMatchGeneration());
+    assert.deepEqual(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).map((row) => row.kind), ['non_aggression']);
+    await requestTalk({ ...call, turnNumber: 2 }, schemaDeps);
+    const next = (bodies[1]?.messages as readonly { content: string }[])[1]?.content ?? '';
+    assert.match(next, /### Not recorded in your last diplomacy step/);
+    assert.match(next, /You may hold non_aggression with at most 1 side at one time\./);
+    assert.match(next, /because its kind cannot be used in this match\./);
   });
 });
 

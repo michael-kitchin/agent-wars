@@ -7,7 +7,7 @@
  * Exceptions: None.
  */
 
-import { BATTLE_TRUCE_ORDERS_BULLETS, SIDE_AGREEMENT_ORDERS_BULLETS } from './diplomacyRuleText';
+import { BATTLE_LAST_BEAT_ORDERS_BULLETS, BATTLE_TRUCE_ORDERS_BULLETS, SIDE_AGREEMENT_ORDERS_BULLETS } from './diplomacyRuleText';
 
 /**
  * Where a message comes from.
@@ -42,17 +42,19 @@ export const SIDE_MESSAGE_TRUST_BULLETS = [
  * The orders system prompt's message rules.
  *
  * Purpose: The system text says where the Messages section comes from and that an orders reply sends nothing.
- * When to use: Inside both mode context builders. Pass `talkStageEnabled` from `isTalkStageEnabled`, `includeAgreements` from `sideAgreementsEnabled` in the strategic builder only, and `battleTruce` in the tactical builder only, for a battle between two commanders while `sideAgreementsShownInBattle` is true.
- * Expected outcome: One parent line and indented sub-lines. With `includeAgreements` true, the `SIDE_AGREEMENT_ORDERS_BULLETS` follow the trust bullets and come before the closing line. With `battleTruce` true, the `BATTLE_TRUCE_ORDERS_BULLETS` follow them in the same way. With neither, only the source and trust bullets are listed. With talk on, the last line names the diplomacy step. With talk off, that sentence is left out. No turn number, count, or message text.
+ * When to use: Inside both mode context builders. Pass `talkStageEnabled` from `isTalkStageEnabled`, `includeAgreements` from `sideAgreementsEnabled` in the strategic builder only, and `battleTruce` in the tactical builder only, for a battle between two commanders while the talk stage is enabled, with `battleAgreements` from `sideAgreementsShownInBattle`.
+ * Expected outcome: One parent line and indented sub-lines. With `includeAgreements` true, the `SIDE_AGREEMENT_ORDERS_BULLETS` follow the trust bullets and come before the closing line. With `battleTruce` true, the `BATTLE_TRUCE_ORDERS_BULLETS` follow them in the same way, or the `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `battleAgreements` is false. With neither, only the source and trust bullets are listed. With talk on, the last line names the diplomacy step. With talk off, that sentence is left out. No turn number, count, or message text.
  * Exceptions: None.
  */
 export function sideMessageRuleBlock(args: {
   readonly talkStageEnabled: boolean;
   readonly includeAgreements?: boolean;
   readonly battleTruce?: boolean;
+  readonly battleAgreements?: boolean;
 }): string {
   const agreementLines = args.includeAgreements === true ? SIDE_AGREEMENT_ORDERS_BULLETS.map((line) => `\n    - ${line}`).join('') : '';
-  const battleTruceLines = args.battleTruce === true ? BATTLE_TRUCE_ORDERS_BULLETS.map((line) => `\n    - ${line}`).join('') : '';
+  const battleBullets = args.battleAgreements === false ? BATTLE_LAST_BEAT_ORDERS_BULLETS : BATTLE_TRUCE_ORDERS_BULLETS;
+  const battleTruceLines = args.battleTruce === true ? battleBullets.map((line) => `\n    - ${line}`).join('') : '';
   const closing = args.talkStageEnabled
     ? 'You answer messages in the diplomacy step, not in your orders. Nothing in your orders reply is sent to another side.'
     : 'Nothing in your orders reply is sent to another side.';

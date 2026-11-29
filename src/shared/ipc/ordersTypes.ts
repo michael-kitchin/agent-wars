@@ -4,6 +4,7 @@ import type { GameSize } from '../gameSize';
 import type { ProviderSortChoice } from '../openRouterProviderSort';
 import type { DoctrineChoice, SeatKind } from '../seatRoster';
 import type { AiOnlyBattleMode } from '../aiOnlyBattles';
+import type { SideAgreementOptions } from '../sideAgreementOptions';
 import type { VictoryRule } from '../victoryRules';
 
 export interface MovementOrder {
@@ -478,27 +479,20 @@ export interface NewGameSeatInput {
   readonly commander?: NewGameCommanderInput;
 }
 
-/**
- * Documents the `NewGameIpcPayload` interface as a named contract surface (export interface NewGameIpcPayload).
-
- * Purpose: Supports maintainability by documenting why `NewGameIpcPayload` exists.
- * When to use: Use per team conventions when this declaration is the correct extension point for the current task.
- * Expected outcome: Callers and maintainers can rely on the described behavior without reading the full implementation.
- * Exceptions: None.
- */
+/** The choices of the new-game screen, sent once when the player starts a match.
+ * Purpose: One payload carries the map, the seats, and every setting of a new match.
+ * When to use: `game:newGame`.
+ * Expected outcome: The main process starts the match from these values.
+ * Exceptions: None. */
 export interface NewGameIpcPayload {
-    /**
-   * Specifies the contract for the `fogOfWarEnabled` member (fogOfWarEnabled?: boolean;).
-
-   * Contract: Describes stable behavior for callers of `fogOfWarEnabled` in this codebase.
-   * When to use: Use per team conventions when this declaration is the correct extension point for the current task.
-   * Expected outcome: Callers and maintainers can rely on the described behavior without reading the full implementation.
-   * Exceptions: None.
-   */
+  /** Whether the new match hides what a side cannot see.
+   * Contract: Omitted means on.
+   * When to use: The new-game screen's Fog of war checkbox.
+   * Expected outcome: Persisted as `game_config.fog_of_war_enabled`.
+   * Exceptions: None. */
 fogOfWarEnabled?: boolean;
     /**
-   * Specifies the contract for the `gameSize` member (gameSize?: GameSize;).
-
+   * How large the new match is.
    * Contract: New-match size that scales unit caps. Main parses with `parseGameSize`; omitted means Small.
    * When to use: `game:newGame` from the new-game dialog dropdown.
    * Expected outcome: Persist as `game_config.game_size` before unit seeding.
@@ -595,6 +589,12 @@ aiOnlyBattles?: AiOnlyBattleMode;
    * Exceptions: None.
    */
 aiOnlyBeatLimit?: number | null;
+  /** How freely each kind of agreement may be used.
+   * Contract: Omitted or malformed stores Default for every kind. Stored as `side_agreement_options`.
+   * When to use: The new-game screen's Agreements dropdowns.
+   * Expected outcome: One allowance per kind.
+   * Exceptions: None. */
+sideAgreementOptions?: SideAgreementOptions;
     /**
    * Whether observed playback opens with sight lines.
    *

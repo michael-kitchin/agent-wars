@@ -4,13 +4,18 @@
  * Purpose: A change is allowed only while the live match is planning on the world map, so a write cannot race a turn's resolution or a battle.
  * When to use: `npm run build:main`, then `node dist/main/ipc/matchOptionsIpcHandler.test.js`.
  * Expected outcome: Each blocked state is refused without a write, a valid request is written once, and a failed write returns the fixed reason.
- * Exceptions: None. The cases use fakes and no database.
+ * Exceptions: None. The cases use fakes and no database, except the last, which drives the registered channel on a temporary match.
  */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MatchOptionsUpdate } from '../../shared/ipc/matchOptionsTypes';
-import { handleSetMatchOptions, type MatchOptionsDeps } from './matchOptionsIpcHandler';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, SIDE_AGREEMENT_ENDED_BY_GAME_REASON } from '../../shared/sideAgreementOptions';
+import { AI_SEAT_IDS } from '../../shared/seatIds';
+import { gameDbOps } from '../gameDb/dbConnection';
+import { getSideAgreement, insertSideAgreement } from '../gameDb/sideAgreementStore';
+import { withFourSideMatch } from '../testSupport/withFourSideMatch';
+import { handleSetMatchOptions, registerMatchOptionsIpcHandler, type MatchOptionsDeps } from './matchOptionsIpcHandler';
 
 /**
  * A request the validator accepts at turn 5.
@@ -30,6 +35,7 @@ const VALID_UPDATE: MatchOptionsUpdate = {
   techBonusLevel: 'off',
   terrainBonusLevel: 'off',
   weatherBonusLevel: 'high',
+  sideAgreementOptions: DEFAULT_SIDE_AGREEMENT_OPTIONS,
 };
 
 /**
@@ -94,4 +100,22 @@ test('a failed write returns the fixed reason', () => {
     },
   });
   assert.deepEqual(handleSetMatchOptions(VALID_UPDATE, deps), { ok: false, reason: 'The settings could not be saved.' });
+});
+
+test('the registered channel stores a change and ends the agreements it no longer allows', () => {
+  withFourSideMatch('aw-match-options-agreements-', () => {
+    const [own, second, third] = AI_SEAT_IDS;
+    const [older, newer] = [second, third].map((counterpartSeatId) => insertSideAgreement(gameDbOps, {
+      seatId: own, counterpartSeatId, kind: 'non_aggression', terms: 'No strikes.', zoneH3: [], againstSeatId: null,
+      startTurn: 1, endTurn: 9, status: 'active', intent: 'keep', reason: 'Quiet.',
+    }));
+    const channels: ((event: unknown, payload: unknown) => unknown)[] = [];
+    const ipcMain = { handle: (_channel: string, listener: (event: unknown, payload: unknown) => unknown) => channels.push(listener) };
+    registerMatchOptionsIpcHandler(ipcMain as unknown as Parameters<typeof registerMatchOptionsIpcHandler>[0]);
+    const sideAgreementOptions = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive' as const };
+    assert.deepEqual(channels[0]!(null, { ...VALID_UPDATE, sideAgreementOptions }), { ok: true });
+    const ended = getSideAgreement(gameDbOps, older!.agreementId);
+    assert.deepEqual([ended?.status, ended?.reason], ['ended', SIDE_AGREEMENT_ENDED_BY_GAME_REASON]);
+    assert.equal(getSideAgreement(gameDbOps, newer!.agreementId)?.status, 'active');
+  });
 });

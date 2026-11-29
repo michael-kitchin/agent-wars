@@ -22,6 +22,8 @@ In the Rules section the player picks:
 - Weather bonus dropdown (Off, Default, or High; starts at Default; rules in [combat-rules-v3.md](combat-rules-v3.md) §4.9, "Weather bonus")
 - Tech bonus dropdown (Off, Default, or High; starts at Default; rules in [combat-rules-v3.md](combat-rules-v3.md) §4.9, "Tech bonus")
 
+In Agreements, between Rules and Other, the player sets how many other sides an AI commander may hold each kind of agreement with; the dropdowns are in [new-game-dialog.md](ux/new-game-dialog.md).
+
 In Other, inside Game Options, the player picks:
 
 - Fog of war, Sight cues, and Auto-start AI, in that order, in three equal columns. All three are checked when the dialog opens. Sight cues applies only while observing, and it is unchecked and disabled while Fog of war is unchecked. What Auto-start AI does when the match starts is in [new-game-dialog.md](ux/new-game-dialog.md). The engine does not store Auto-start AI.

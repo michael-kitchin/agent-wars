@@ -1,27 +1,16 @@
 /**
- * The texts sent to the model for a talk call.
+ * The situation text sent to the model for a talk call, and the pieces it shares with other prompts.
  *
- * Purpose: Diplomacy is one system text and one situation text, built from plain inputs.
+ * Purpose: The user message of diplomacy is built from plain inputs. The system text is in `talkSystemText.ts`.
  * When to use: `requestTalk`, and the orders prompt, which reuses `formatSideMessageThreads`.
  * Expected outcome: Markdown. The system text has no turn facts. This module does not read the database.
  * Exceptions: None.
  */
 
 import { logTrace } from '../../logger';
-import { RELATIONSHIP_SCALE_MAX, SIDE_MESSAGE_MAX_CHARS, SIDE_STANCES, type SideStance } from '../../../shared/sideMessages';
+import type { SideStance } from '../../../shared/sideMessages';
+import type { SideAgreementKind } from '../../../shared/sideAgreements';
 import type { SideAgreementView } from '../../sideAgreements/sideAgreementLedger';
-import {
-  BATTLE_TRUCE_TALK_BULLETS,
-  DIPLOMACY_PURPOSE_BULLETS,
-  SIDE_AGREEMENT_REPLY_RULES,
-  sideAgreementReplyShape,
-  sideAgreementTalkBullets,
-  STANDINGS_TALK_BULLET,
-} from '../promptSpec/diplomacyRuleText';
-import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET } from '../promptSpec/holdAutomaticFireAgainstRuleText';
-import { SIDE_MESSAGE_SOURCE_BULLETS, SIDE_MESSAGE_TRUST_BULLETS } from '../promptSpec/sideMessageRuleText';
-import { SECTION_TITLE_RECENT_TURN_NOTES } from '../promptSpec/sectionHeadings';
-import { SECTION_TITLE_RECENT_BEAT_NOTES } from '../../briefing/recentTurnNotesSection';
 import { STANDINGS_SECTION_TITLE } from '../cityHexStandingsText';
 import { formatSideAgreementLines } from './sideAgreementPromptLines';
 
@@ -250,6 +239,15 @@ export interface TalkPromptInput {
      * Exceptions: None.
      */
     readonly truceText?: string | null;
+    /**
+     * Whether the battle shows the commander's agreements.
+     *
+     * Contract: Omitted means true.
+     * When to use: The heading of the truce text, and the battle system text.
+     * Expected outcome: False heads the section "Last beat".
+     * Exceptions: None.
+     */
+    readonly agreementsShown?: boolean;
   } | null;
   /**
    * The sides table, including this commander's own side.
@@ -296,6 +294,24 @@ export interface TalkPromptInput {
    * Exceptions: None.
    */
   readonly agreements: readonly SideAgreementView[] | null;
+  /**
+   * The kinds of agreement the match offers.
+   *
+   * Contract: Omitted means all five. Set only for a strategic call whose limits could be read.
+   * When to use: The system text and the reply schema.
+   * Expected outcome: Only these kinds are named.
+   * Exceptions: None.
+   */
+  readonly agreementKinds?: readonly SideAgreementKind[];
+  /**
+   * The commander's agreement limits.
+   *
+   * Contract: Text from `formatSideAgreementLimits`, or null when the limits could not be read. Absent in a battle.
+   * When to use: The end of the Your agreements section.
+   * Expected outcome: The text, or nothing added.
+   * Exceptions: None.
+   */
+  readonly agreementLimitsText?: string | null;
   /**
    * Where each side stands by city hexes.
    *
@@ -369,78 +385,11 @@ export function formatStanceScores(trust: number | null, threat: number | null):
 }
 
 /**
- * The system text for one talk call.
- *
- * Purpose: The cached system text tells the commander what this step is for, where messages come from, and how far to trust them.
- * When to use: The system message of a talk call. Do not put a turn number, a count, or a message in it.
- * Expected outcome: The diplomacy instructions, with `{ownSide}` replaced by `ownSideLabel`. The character limit and the stance list come from the shared constants. Both scopes carry the "Why diplomacy matters" block. Only `'strategic'` adds the Agreements block, the `agreements` list in the reply shape, and its rules line, and ends the purpose block with `STANDINGS_TALK_BULLET` when `options.standings` is true. Only `'tactical'` adds the "Agreements and last beat" block. Each of those two blocks ends with the automatic-fire bullet. The text depends only on the arguments, so it stays the same from turn to turn while the situation text keeps or lacks its Standings section.
- * Exceptions: None.
- */
-export function buildTalkSystemText(
-  ownSideLabel: string,
-  scope: 'strategic' | 'tactical',
-  options: {
-    /**
-     * Whether the situation text has a Standings section.
-     *
-     * Contract: True only when `TalkPromptInput.standingsText` is not empty. Ignored for `'tactical'`. Defaults to false.
-     * When to use: The strategic talk call.
-     * Expected outcome: The bullet that says what the section is, so the text never names a section the commander cannot see.
-     * Exceptions: None.
-     */
-    readonly standings?: boolean;
-  } = {}
-): string {
-  logTrace('talkPrompt buildTalkSystemText', { labelLength: ownSideLabel.length, scope, standings: options.standings === true });
-  const strategic = scope === 'strategic';
-  const purposeBullets = strategic && options.standings === true
-    ? [...DIPLOMACY_PURPOSE_BULLETS, STANDINGS_TALK_BULLET]
-    : DIPLOMACY_PURPOSE_BULLETS;
-  const purpose = purposeBullets.map((line) => `- ${line}`).join('\n');
-  const agreementBullets = sideAgreementTalkBullets().map((line) => `- ${line}`).join('\n');
-  const battleTruceBullets = BATTLE_TRUCE_TALK_BULLETS.map((line) => `- ${line}`).join('\n');
-  const holdAutomaticFireAgainstBullet = `- ${HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET}`;
-  const agreementsBlock = strategic
-    ? `\nAgreements:\n${agreementBullets}\n${holdAutomaticFireAgainstBullet}\n`
-    : `\nAgreements and last beat:\n${battleTruceBullets}\n${holdAutomaticFireAgainstBullet}\n`;
-  const sameMessages = strategic ? 'the same messages and your agreements' : 'the same messages';
-  const notesTitle = strategic ? SECTION_TITLE_RECENT_TURN_NOTES : SECTION_TITLE_RECENT_BEAT_NOTES;
-  const replyRules = strategic ? SIDE_AGREEMENT_REPLY_RULES : 'Use the side codes from the Sides table. Either list may be empty.';
-  const source = SIDE_MESSAGE_SOURCE_BULLETS.map((line) => `- ${line}`).join('\n');
-  const trust = SIDE_MESSAGE_TRUST_BULLETS.map((line) => `- ${line}`).join('\n');
-  const stances = SIDE_STANCES.join(', ');
-  const stanceEnum = SIDE_STANCES.join('|');
-  const max = RELATIONSHIP_SCALE_MAX;
-  const baseShape = `"messages":[{"to":"<side code>","text":"<message>"}],"stances":[{"toward":"<side code>","stance":"<${stanceEnum}>","trust":<0-${max}>,"threat":<0-${max}>,"reason":"<one sentence>"}]`;
-  const replyShape = strategic ? `{${baseShape},${sideAgreementReplyShape()}}` : `{${baseShape}}`;
-  return `You are the commander of ${ownSideLabel} in a turn-based war game. This step is for diplomacy only. You give no orders here. Your orders come in a separate step, right after this one, and that step will show you ${sameMessages}.
-
-Why diplomacy matters:
-${purpose}
-
-Where messages come from:
-${source}
-
-How far to trust a message:
-${trust}
-
-What you may do in this step:
-- Send one short message to each other side. A message is one or two sentences, at most ${SIDE_MESSAGE_MAX_CHARS} characters. Longer text is cut off.
-- You may threaten, bargain, propose, bluff, or lie. Nothing you say binds you, and nothing another commander says binds them.
-- Send nothing when you have nothing worth saying. Silence costs nothing.
-- Set how you regard each side. A stance is your private view of one side: ${stances}. With each stance give trust, from 0 to ${max}, for how far you believe what that side tells you, and threat, from 0 to ${max}, for how dangerous that side is to you now. No other commander is told your stance, trust, or threat. Base all three on what a side has done to you, as the loss lines in ${notesTitle} and the Record column show, more than on what it says. Give a stance only for a side whose stance you want to set or change, with a reason of one short sentence.
-${agreementsBlock}
-Reply with one JSON object and nothing else:
-${replyShape}
-${replyRules}`;
-}
-
-/**
  * The situation text for one talk call.
  *
  * Purpose: The user message carries the turn, the sides, the last plan, and the messages this commander may see.
  * When to use: The user message of a talk call.
- * Expected outcome: The diplomacy heading, the sides table, the Standings section when there is standings text, the Your agreements section when `input.agreements` is not null, the Agreements and last beat section when a battle has truce text, the Holding automatic fire section when there is automatic-fire text, the last plan, the recent-turns section when it is not empty, and the message threads.
+ * Expected outcome: The diplomacy heading, the sides table, the Standings section when there is standings text, the Your agreements section when `input.agreements` is not null, ending with the limits text when there is one, the Agreements and last beat section when a battle has truce text, headed Last beat when `input.battle.agreementsShown` is false, the Holding automatic fire section when there is automatic-fire text, the last plan, the recent-turns section when it is not empty, and the message threads.
  * Exceptions: None.
  */
 export function buildTalkSituationText(input: TalkPromptInput): string {
@@ -463,8 +412,14 @@ export function buildTalkSituationText(input: TalkPromptInput): string {
   }
   blocks.push(`## Sides\n${sidesTable(input.sides)}`);
   if (input.standingsText) blocks.push(`## ${STANDINGS_SECTION_TITLE}\n${input.standingsText}`);
-  if (input.agreements !== null) blocks.push(`## Your agreements\n${formatSideAgreementLines(input.agreements)}`);
-  if (input.battle?.truceText) blocks.push(`## Agreements and last beat\n${input.battle.truceText}`);
+  if (input.agreements !== null) {
+    const limits = input.agreementLimitsText ? `\n\n${input.agreementLimitsText}` : '';
+    blocks.push(`## Your agreements\n${formatSideAgreementLines(input.agreements)}${limits}`);
+  }
+  if (input.battle?.truceText) {
+    const heading = input.battle.agreementsShown === false ? 'Last beat' : 'Agreements and last beat';
+    blocks.push(`## ${heading}\n${input.battle.truceText}`);
+  }
   if (input.holdAutomaticFireAgainstText) blocks.push(`## Holding automatic fire\n${input.holdAutomaticFireAgainstText}`);
   blocks.push(`## Your last plan\n${input.lastStrategy ?? '(none yet)'}`);
   if (input.recentTurnsSection.trim().length > 0) blocks.push(input.recentTurnsSection.trim());

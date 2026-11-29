@@ -15,12 +15,16 @@ import { bonusLevelOf } from '../../shared/bonusLevel';
 import { originBonusSettingsFromSnapshot } from '../../shared/originBonusRules';
 import { techBonusLevelOf } from '../../shared/techBonusRules';
 import { weatherBonusLevelOf } from '../../shared/weatherBonusRules';
+import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY } from '../../shared/sightCueSettings';
 import { dbGetAll, dbRun, getGameState, getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { gameDbOps } from './dbConnection';
 import { selectGameConfigValue, upsertGameConfigValue } from './gameConfigRows';
 import { validateMatchOptionsUpdate, writeMatchOptions } from './matchOptionsWrite';
+import { readSideAgreementLimitNote, writeSideAgreementLimitNote } from './sideAgreementLimitNotes';
+import { readSideAgreementOptions } from './sideAgreementOptionsConfig';
 import { ORIGIN_BONUS_CONFIG_KEY, TECH_BONUS_CONFIG_KEY, TERRAIN_BONUS_CONFIG_KEY, WEATHER_BONUS_CONFIG_KEY } from './originBonusConfig';
 
 /**
@@ -41,7 +45,11 @@ const BASE_UPDATE: MatchOptionsUpdate = {
   techBonusLevel: 'off',
   terrainBonusLevel: 'off',
   weatherBonusLevel: 'off',
+  sideAgreementOptions: DEFAULT_SIDE_AGREEMENT_OPTIONS,
 };
+
+/** The refusal for a missing or unlisted agreement choice. */
+const AGREEMENT_REFUSAL = 'An agreement choice is not one of the offered choices.';
 
 /**
  * Runs a case inside a fresh two-side global match.
@@ -134,6 +142,7 @@ test('a valid update stores every value, the snapshot reads it back, and the sta
       techBonusLevel: 'low',
       terrainBonusLevel: 'high',
       weatherBonusLevel: 'low',
+      sideAgreementOptions: DEFAULT_SIDE_AGREEMENT_OPTIONS,
     });
     assert.equal(result.ok, true);
     const state = getGameState();
@@ -250,5 +259,44 @@ test('turning sight cues back on forgets what each side saw, and leaving them on
     assert.equal(seen(), '{"ai1":["u1"]}');
     assert.equal(applyUpdate({ ...BASE_UPDATE, sightCues: true }).ok, true);
     assert.equal(seen(), undefined);
+  });
+});
+
+test('an unlisted agreement choice is refused, and nothing is stored', () => {
+  withMatch('aw-match-options-refused-agreement-', () => {
+    const before = configRows();
+    const result = applyUpdate({ ...BASE_UPDATE, sideAgreementOptions: { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'sometimes' } });
+    assert.deepEqual(result, { ok: false, reason: AGREEMENT_REFUSAL });
+    assert.deepEqual(configRows(), before);
+  });
+});
+
+test('a request with no agreement choices is refused', () => {
+  withMatch('aw-match-options-missing-agreement-', () => {
+    const request: Record<string, unknown> = { ...BASE_UPDATE };
+    delete request.sideAgreementOptions;
+    assert.deepEqual(applyUpdate(request), { ok: false, reason: AGREEMENT_REFUSAL });
+  });
+});
+
+test('only a changed agreement choice clears the notes of what the limits left out', () => {
+  withMatch('aw-match-options-note-', () => {
+    writeSideAgreementLimitNote(gameDbOps, AI_SEAT_IDS[0], {
+      turnNumber: 1,
+      entries: [{ cause: 'over_limit', kind: 'non_aggression', counterpartSeatId: HUMAN_SEAT_ID, cap: 0 }],
+    });
+    assert.equal(applyUpdate({ ...BASE_UPDATE, sightCues: false }).ok, true);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0])?.entries.length, 1);
+    const changed = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, joint_action: 'off' } as const;
+    assert.equal(applyUpdate({ ...BASE_UPDATE, sideAgreementOptions: changed }).ok, true);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
+  });
+});
+
+test('a changed agreement choice is stored with the other options', () => {
+  withMatch('aw-match-options-agreement-', () => {
+    const changed = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, joint_action: 'off' } as const;
+    assert.equal(applyUpdate({ ...BASE_UPDATE, sideAgreementOptions: changed }).ok, true);
+    assert.deepEqual(readSideAgreementOptions(gameDbOps), changed);
   });
 });

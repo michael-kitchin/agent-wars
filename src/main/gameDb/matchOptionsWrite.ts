@@ -12,6 +12,7 @@ import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, AI_ONLY_BEAT_LIMIT_OPTIONS, aiOnlyBeatLi
 import { BONUS_LEVELS, type BonusLevel } from '../../shared/bonusLevel';
 import type { MatchOptionsUpdate } from '../../shared/ipc/matchOptionsTypes';
 import { originBonusSettingsFromLevels } from '../../shared/originBonusRules';
+import { isSideAgreementOptions, sideAgreementOptionsForRequest, sideAgreementOptionsToStored } from '../../shared/sideAgreementOptions';
 import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY } from '../../shared/sightCueSettings';
 import { TURN_LIMIT_OPTIONS, VICTORY_RULES, victorySettingsForRequest } from '../../shared/victoryRules';
 import { logDebug, logError, logInfo } from '../logger';
@@ -19,6 +20,8 @@ import { gameDbOps } from './dbConnection';
 import { readAiOnlyBattles, readAiOnlyBeatLimit, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
 import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { persistOriginBonusSettings, readPersistedOriginBonusSettings } from './originBonusConfig';
+import { clearSideAgreementLimitNotes } from './sideAgreementLimitNotes';
+import { persistSideAgreementOptions, readSideAgreementOptions } from './sideAgreementOptionsConfig';
 
 /**
  * The validator's answer.
@@ -97,8 +100,11 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
   if (typeof sightCues !== 'boolean') return { ok: false, reason: 'The sight cues choice must be on or off.' };
   const badBonus = BONUS_FIELDS.find((field) => !isListed<BonusLevel>(BONUS_LEVELS, record[field]));
   if (badBonus) return { ok: false, reason: 'A bonus level is not one of the offered levels.' };
+  const { sideAgreementOptions } = record;
+  if (!isSideAgreementOptions(sideAgreementOptions)) return { ok: false, reason: 'An agreement choice is not one of the offered choices.' };
   const levels = Object.fromEntries(BONUS_FIELDS.map((field) => [field, record[field]])) as Pick<MatchOptionsUpdate, (typeof BONUS_FIELDS)[number]>;
-  return { ok: true, update: { ...victory, aiOnlyBattles, aiOnlyBeatLimit, sightCues, ...levels } };
+  const agreements = sideAgreementOptionsForRequest(sideAgreementOptions);
+  return { ok: true, update: { ...victory, aiOnlyBattles, aiOnlyBeatLimit, sightCues, ...levels, sideAgreementOptions: agreements } };
 }
 
 /**
@@ -106,7 +112,7 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
  *
  * Purpose: Writes the same `game_config` rows `resetGameForNewMatch` writes, so the change travels with saves and recordings and every reader sees it.
  * When to use: After `validateMatchOptionsUpdate` accepted the request and the match is planning.
- * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, and the bonus rows with the start month kept. Turning sight cues back on deletes the seen-units memory.
+ * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, the bonus rows with the start month kept, and the agreement choices. Turning sight cues back on deletes the seen-units memory. A changed agreement choice removes every commander's note of agreements the old limits left out.
  * Exceptions: Rolls back and rethrows a database error.
  */
 export function writeMatchOptions(update: MatchOptionsUpdate): void {
@@ -119,6 +125,7 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
     aiOnlyBattles: readAiOnlyBattles(gameDbOps),
     aiOnlyBeatLimit: readAiOnlyBeatLimit(gameDbOps),
     sightCues: sightCuesBefore,
+    sideAgreementOptions: readSideAgreementOptions(gameDbOps),
   };
   const bonusSettings = originBonusSettingsFromLevels({
     origin: update.originBonusLevel,
@@ -142,6 +149,10 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
     upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(update.aiOnlyBeatLimit));
     upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, update.sightCues ? '1' : '0');
     persistOriginBonusSettings({ run }, bonusSettings);
+    persistSideAgreementOptions({ run }, update.sideAgreementOptions);
+    if (sideAgreementOptionsToStored(optionsBefore.sideAgreementOptions) !== sideAgreementOptionsToStored(update.sideAgreementOptions)) {
+      clearSideAgreementLimitNotes({ run });
+    }
     if (!sightCuesBefore && update.sightCues) deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
     run('COMMIT');
   } catch (err) {
@@ -157,6 +168,13 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
   }
   logInfo('matchOptions write', {
     before: { ...optionsBefore, ...before },
-    after: { victory, aiOnlyBattles: update.aiOnlyBattles, aiOnlyBeatLimit: update.aiOnlyBeatLimit, sightCues: update.sightCues, ...bonusSettings },
+    after: {
+      victory,
+      aiOnlyBattles: update.aiOnlyBattles,
+      aiOnlyBeatLimit: update.aiOnlyBeatLimit,
+      sightCues: update.sightCues,
+      sideAgreementOptions: update.sideAgreementOptions,
+      ...bonusSettings,
+    },
   });
 }

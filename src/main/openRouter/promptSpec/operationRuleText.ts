@@ -7,6 +7,7 @@
  * Exceptions: None.
  */
 
+import { SIDE_AGREEMENT_PACT_KINDS, type SideAgreementKind } from '../../../shared/sideAgreements';
 import { logTrace } from '../../logger';
 import {
   OPERATION_MENU_SIZE,
@@ -33,13 +34,18 @@ const CAMPAIGN_LIFT_PARAGRAPH =
  *
  * Purpose: The model needs to leave an operation alone, and to know that a standing order takes out a unit that is not aboard, or a ship.
  * When to use: After the campaign block when `operationsEnabled` is true, and after the context block when the campaign block is absent.
- * Expected outcome: The heading, then one paragraph per idea: what an operation is, the sea steps, the air steps, where the briefing lists them, the land paragraph when `campaignEnabled` is true, the menu, the launch, the engine's own launch, and the cancel when `commandsEnabled` is true, then the paragraph about leaving an operation alone, including that an order on a unit aboard is refused, and the paragraph that, outside an operation, a standing order does not move a unit while it is aboard a ship. When `campaignEnabled` is true, the paragraph on the campaign lift comes last. When `agreementsEnabled` is true, the engine-launch paragraph also says the engine never launches against a pact partner's city.
+ * Expected outcome: The heading, then one paragraph per idea: what an operation is, the sea steps, the air steps, where the briefing lists them, the land paragraph when `campaignEnabled` is true, the menu, the launch, the engine's own launch, and the cancel when `commandsEnabled` is true, then the paragraph about leaving an operation alone, including that an order on a unit aboard is refused, and the paragraph that, outside an operation, a standing order does not move a unit while it is aboard a ship. When `campaignEnabled` is true, the paragraph on the campaign lift comes last. When `agreementsEnabled` is true and `pactKinds` is not empty, the engine-launch paragraph also says the engine never launches against a pact partner's city, naming only those kinds.
  * Exceptions: None.
  */
-export function buildOperationRuleBlock(commandsEnabled: boolean, campaignEnabled = false, agreementsEnabled = false): string {
+export function buildOperationRuleBlock(
+  commandsEnabled: boolean,
+  campaignEnabled = false,
+  agreementsEnabled = false,
+  pactKinds: readonly SideAgreementKind[] = SIDE_AGREEMENT_PACT_KINDS
+): string {
   logTrace('promptSpec buildOperationRuleBlock', { commandsEnabled, campaignEnabled, agreementsEnabled });
-  const pactSentence = agreementsEnabled
-    ? ' It never launches a row against a city held by a side you have an active non_aggression or ceasefire_in_place agreement with; launch that row yourself to attack that side.'
+  const pactSentence = agreementsEnabled && pactKinds.length > 0
+    ? ` It never launches a row against a city held by a side you have an active ${pactKinds.join(' or ')} agreement with; launch that row yourself to attack that side.`
     : '';
   const paragraphs = [
     'The engine runs operations: several turns of orders that carry ground units to an enemy city by sea or by air.',

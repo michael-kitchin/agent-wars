@@ -13,7 +13,7 @@ import { readTurnNumberOrFirst } from '../../gameDb/turnStateReads';
 import { readPactContactLines } from '../../sideAgreements/pactContactLines';
 import { readSideAgreementViews } from '../../sideAgreements/sideAgreementLedger';
 import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
-import { sideAgreementsShownInBattle } from '../sideAgreementGate';
+import { isTalkStageEnabled } from '../commanderPoolRounds';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import { isSeatId, type AiSeatId } from '../../../shared/seatIds';
 import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHeadings';
@@ -73,11 +73,11 @@ function stanceLine(side: TalkPromptSide): string {
  *
  * Purpose: A commander giving orders in a battle between two commanders sees its agreements with the opponent and last beat's fire.
  * When to use: `buildOrdersMessagesBlock`, in a battle.
- * Expected outcome: Null unless `sideAgreementsShownInBattle` is true, there is an active battle, and its opponent is a listed side. Otherwise the result of `readBattleTruceText`.
+ * Expected outcome: Null unless the talk stage is enabled, there is an active battle, and its opponent is a listed side. Otherwise the result of `readBattleTruceText`, which leaves out the agreements when the match offers no kind.
  * Exceptions: Propagates a SQLite error from the agreement ledger.
  */
 function battleOrdersTruceText(seatId: AiSeatId, sides: readonly TalkPromptSide[]): string | null {
-  if (!sideAgreementsShownInBattle()) return null;
+  if (!isTalkStageEnabled()) return null;
   const battle = getActiveTacticalBattleSnapshotRef();
   if (battle === null) return null;
   const opponentSeatId = battleOpponentSeatId(seatId, battle);

@@ -37,12 +37,17 @@ The tip can appear whenever the control can receive the pointer or keyboard focu
 - Sight cues while Fog of war is off (`SIGHT_CUES_FOG_OFF_TOOLTIP`): Sight cues need Fog of war. Check Fog of war to use them.
 - Start game or New game, while the rows cannot start: "At least 2 sides", "Each side needs a home", or "Two sides share a home".
 - Game size: Set how many units each side may field. Default doubles the Small caps, and Large triples them, without changing the map or the starting forces.
-- "Game Options": Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, fog of war, Sight cues, and Auto-start AI.
+- "Game Options": Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, and Auto-start AI.
 - Nickname: The name shown for you during a match. Saved on this computer, and used the next time a game starts.
 - Origin bonus: Default adds 2 and High adds 4 when a unit fights in the area where it was built: a country in a global game, and the origin area in a regional game.
 - Tech bonus: Choose Off, Default, or High. Advanced units gain 2 attack at either level, High also adds 2 defense, and Basic units gain nothing.
 - Terrain bonus: In a battle, Default adds 2 and High adds 4 when a unit fights on the terrain where it was built. Off adds nothing, and a unit that also gets the origin bonus receives only the larger of the two.
 - Weather bonus: Choose Off to ignore weather. Default and High slow movement and cut some attacks for units that lack that weather, and High is the harsher penalty.
+- Non-aggression: How many other sides an AI commander may hold a non-aggression agreement with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left.
+- Ceasefire in place: How many other sides an AI commander may hold a ceasefire in place with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left.
+- No-entry zone: How many other sides an AI commander may hold a no-entry zone with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left.
+- Joint action: How many other sides an AI commander may hold a joint action with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left. A joint action always needs a third side to act against.
+- Information sharing: How many other sides an AI commander may share information with at one time. Off: none. Exclusive: one. Limited: all but one. Default: all. Exclusive and Limited keep only one such agreement with each side, and act as Off while only one other side is left.
 - Fog of war: Leave this checked to hide places and enemy units you have not seen. Uncheck it to show the whole map for the next match.
 - Auto-start AI: Leave this checked to turn opponent planning on when the match starts, when at least one AI opponent on this screen has an API key and a model. Uncheck it, or start without them, and planning stays off.
 - Starting month: Pick the month the match starts in. A global turn is one month. A regional turn is one week, starting on the 1st. Weather changes when the date enters a new month, and a battle stays on the date that is current.
@@ -259,4 +264,5 @@ Ready, sealift, and Exit Battle name the battle case in the same sentence. Produ
 - `src/shared/saveLoadAvailability.ts`
 - `src/renderer/gameplay/saveLoadMenu.ts`
 - `static/index.html` (`#topbar-settings-btn` and its tip host)
+- `static/index.html` (`#new-game-agreement-non-aggression-select`, `#new-game-agreement-ceasefire-in-place-select`, `#new-game-agreement-no-entry-zone-select`, `#new-game-agreement-joint-action-select`, `#new-game-agreement-information-sharing-select`)
 - `src/renderer/gameplay/matchOptionsControls.ts` (`AUTO_START_MATCH_TOOLTIP`, `lockOptionControls`)

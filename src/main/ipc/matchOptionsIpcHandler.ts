@@ -15,6 +15,7 @@ import { selectGameConfigValue } from '../gameDb/gameConfigRows';
 import { validateMatchOptionsUpdate, writeMatchOptions } from '../gameDb/matchOptionsWrite';
 import { readTurnStateRow } from '../gameDb/turnStateReads';
 import { logDebug, logError, logTrace } from '../logger';
+import { enforceSideAgreementLimits } from '../sideAgreements/sideAgreementLimitEnforcement';
 import { isTacticalBattleActive } from '../tacticalBattle/tacticalBattleSession';
 import { isReadyInFlight } from './readyInFlight';
 
@@ -165,7 +166,7 @@ function liveMatchLoaded(): boolean {
 /**
  * The real readers and writer for the handler.
  *
- * Purpose: The same reads the snapshot builder uses, plus the main-process Ready and battle flags.
+ * Purpose: The same reads the snapshot builder uses, plus the main-process Ready and battle flags. Storing the options is followed by ending the agreements that no longer fit them.
  * When to use: `registerMatchOptionsIpcHandler`.
  * Expected outcome: Readers that answer for the live match.
  * Exceptions: None.
@@ -177,7 +178,10 @@ const LIVE_MATCH_OPTIONS_DEPS: MatchOptionsDeps = {
   readyInFlight: isReadyInFlight,
   battleOpen: isTacticalBattleActive,
   currentTurn: () => readTurnStateRow(gameDbOps.getOne)?.turn_number ?? 1,
-  write: writeMatchOptions,
+  write: (update) => {
+    writeMatchOptions(update);
+    enforceSideAgreementLimits({ cause: 'options_changed' });
+  },
 };
 
 /**

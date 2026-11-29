@@ -9,7 +9,30 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sideAgreementsEnabled, sideAgreementsShownInBattle } from './sideAgreementGate';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, type SideAgreementOptions } from '../../shared/sideAgreementOptions';
+import { gameDbOps } from '../gameDb/dbConnection';
+import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfig';
+import { withFourSideMatch } from '../testSupport/withFourSideMatch';
+import { offeredPactKinds, sideAgreementKindsOffered, sideAgreementsEnabled, sideAgreementsShownInBattle } from './sideAgreementGate';
+
+/**
+ * Runs a case on a fresh match with the talk stage on.
+ *
+ * Purpose: With talk on, only the stored choices decide the gates.
+ * When to use: The cases that read a match.
+ * Expected outcome: The case runs inside the match, and the environment variable is restored.
+ * Exceptions: Propagates a case error after cleanup.
+ */
+function withTalkOnMatch(runCase: () => void): void {
+  const previous = process.env.AGENT_WARS_DISABLE_TALK;
+  try {
+    delete process.env.AGENT_WARS_DISABLE_TALK;
+    withFourSideMatch('aw-agreement-gate-', runCase);
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
+    else process.env.AGENT_WARS_DISABLE_TALK = previous;
+  }
+}
 
 test('tactical is always off, and strategic follows the talk switch', () => {
   const previous = process.env.AGENT_WARS_DISABLE_TALK;
@@ -37,4 +60,31 @@ test('a battle shows agreements only while talk is enabled', () => {
     if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
     else process.env.AGENT_WARS_DISABLE_TALK = previous;
   }
+});
+
+test('with default choices the gates are open and both pact kinds are offered', () => {
+  withTalkOnMatch(() => {
+    assert.deepEqual([sideAgreementsEnabled('strategic'), sideAgreementsShownInBattle()], [true, true]);
+    assert.deepEqual(offeredPactKinds(), ['non_aggression', 'ceasefire_in_place']);
+  });
+});
+
+test('with every kind off the gates are closed and no pact kind is offered', () => {
+  withTalkOnMatch(() => {
+    const allOff: SideAgreementOptions = {
+      non_aggression: 'off', ceasefire_in_place: 'off', no_entry_zone: 'off', joint_action: 'off', information_sharing: 'off',
+    };
+    persistSideAgreementOptions(gameDbOps, allOff);
+    assert.equal(sideAgreementKindsOffered(), false);
+    assert.deepEqual([sideAgreementsEnabled('strategic'), sideAgreementsShownInBattle()], [false, false]);
+    assert.deepEqual(offeredPactKinds(), []);
+  });
+});
+
+test('a pact kind that is off is not offered, and the gates stay open', () => {
+  withTalkOnMatch(() => {
+    persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'off' });
+    assert.deepEqual([sideAgreementsEnabled('strategic'), sideAgreementsShownInBattle()], [true, true]);
+    assert.deepEqual(offeredPactKinds(), ['ceasefire_in_place']);
+  });
 });

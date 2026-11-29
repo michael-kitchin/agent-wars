@@ -48,3 +48,10 @@ test('the battle truce bullets are added only for a battle that asks for them', 
   assert.ok(battle.endsWith('Nothing in your orders reply is sent to another side.'));
   assert.equal(/\d/.test(battle), false);
 });
+
+test('a battle with no agreements keeps the shot count and drops the agreement text', () => {
+  const countOnly = sideMessageRuleBlock({ talkStageEnabled: true, battleTruce: true, battleAgreements: false });
+  assert.ok(countOnly.includes('count of the attack shots'));
+  assert.equal(countOnly.toLowerCase().includes('agreement'), false);
+  assert.ok(sideMessageRuleBlock({ talkStageEnabled: true, battleTruce: true }).includes('Messages section lists your own agreements'));
+});

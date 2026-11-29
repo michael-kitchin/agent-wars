@@ -26,6 +26,7 @@ import type { SeatId } from '../../shared/seatIds';
 import { readPersistedGameSize } from './gameSizeConfig';
 import { readAiOnlyBattles, readAiOnlyBeatLimit, readGameEndReason, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
 import { readPersistedOriginBonusSettings } from './originBonusConfig';
+import { readSideAgreementOptions } from './sideAgreementOptionsConfig';
 import { formatGameDateForTurn, gameCalendarKindForMap, parseStartMonth } from '../../shared/gameCalendar';
 import { techLevelForBirthHex } from '../techBonus/techLevelForBirthHex';
 import { displayWeatherForHex, weatherTagsForBirthHex } from '../weather/weatherPackLoad';
@@ -332,6 +333,7 @@ export function getGameStateSnapshot(deps: FogDeps): GameStateSnapshot {
     gameSize: readPersistedGameSize(ops),
     victory: readVictorySettings(ops),
     aiOnlyBattles: readAiOnlyBattles(ops),
+    sideAgreementOptions: readSideAgreementOptions(ops),
     aiOnlyBeatLimit,
     sightCues: readSightCuesEnabled(ops),
     ...(gameEndReason ? { gameEndReason } : {}),
