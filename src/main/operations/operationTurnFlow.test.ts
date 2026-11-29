@@ -21,7 +21,7 @@ import { readOperationEventTurn, readOperationNote, readOperationOffer, readOper
 import { writePosture } from '../gameDb/postureMemory';
 import { loadCampaignLandMass } from '../openRouter/campaignObjectiveFlow';
 import type { LatLng } from '../tools/h3LatLng';
-import { withTempGameDb } from '../testSupport/withTempGameDb';
+import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { buildLiftTerrain } from './liftTerrain';
 import { advanceOperationsAfterTurn, advanceOperationsForSeat } from './operationTurnFlow';
 
@@ -286,7 +286,7 @@ test('the engine does not raid a city it knows only as a pact partner home, unti
         advanceOperationsForSeat(SEAT, coordinates());
       }
       assert.equal(readOperations({ getOne: dbGetOne }).get(SEAT)?.[0]?.objectiveH3, city);
-    });
+    }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
   } finally {
     if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
     else process.env.AGENT_WARS_DISABLE_TALK = previous;

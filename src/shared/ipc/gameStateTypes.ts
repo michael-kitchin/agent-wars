@@ -411,7 +411,7 @@ aiOnlyBeatLimit?: number | null;
   /**
    * How freely each kind of agreement may be used in this match.
    *
-   * Contract: One allowance per kind. A missing stored row reads as Default for every kind.
+   * Contract: One allowance per kind. A missing stored row reads as Unlimited for every kind.
    * When to use: The Agreements dropdowns of the in-match Game Options dialog.
    * Expected outcome: The stored choices.
    * Exceptions: Absent only on a snapshot built before a match exists. Readers treat that as Default for every kind.

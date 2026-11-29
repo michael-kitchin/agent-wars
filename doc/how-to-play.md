@@ -10,7 +10,9 @@ This guide covers a match, from the new-game screen to the end. Downloading the 
 
 ## What This Is
 
-Agent Wars is a WEGO game ("we go"), where neither player can see what the other is planning. For each turn, every side gives combat, movement, and production orders at the same time, based on partial, subjective views of the battlefield. Once everyone is ready, the game carries out those orders together and works out what happened (think: "Axis & Allies" meets "Diplomacy", with a software referee). Your opponents are AI commanders, each played by an LLM you choose (and pay for).
+Agent Wars is a WEGO game ("we go"), where neither player can see what the other is planning. For each turn, every side gives combat, movement, and production orders at the same time, based on partial, subjective views of the battlefield. Once everyone is ready, the game carries out those orders together and works out what happened (think: "Axis & Allies" meets "Diplomacy", with a software referee).
+
+Your opponents are AI commanders, each played by an LLM you choose (and pay for).
 
 You win by being the last side standing. A side is knocked out when other sides and Neutral together hold its home, when it holds no city anywhere, or when its home has no cities left. There's an optional turn limit, and the details are in [Winning and Losing](#winning-and-losing).
 
@@ -72,7 +74,7 @@ In the first opponent's settings, **Copy from Last Game** fills it from the one 
 | Victory | **Deathmatch** (the default) has no turn limit. **Most city hexes at turn limit** lasts 20, 30, 40, or 50 turns (30 unless you pick another). |
 | AI-only battles and Beat limit | How battles between two AI sides play out while you're watching. See [Agent-Only Games](#agent-only-games). |
 | Origin, tech, terrain, and weather bonuses | Off, Default, or High. See [Bonuses and Weather](#bonuses-and-weather). |
-| Agreements | For each kind of [agreement](#agreements), how many other sides an AI commander may hold it with at once. **Off** means none, **Exclusive** one, **Limited** all but one, and **Default** all of them. Exclusive and Limited also keep only one deal of that kind with each side, and act as Off while only one other side is left. A joint action always needs two other sides. |
+| Agreements | For each kind of [agreement](#agreements), how many other sides an AI commander may hold it with at once. **Off** means none, **Exclusive** one, **Default** all but one, and **Unlimited** all of them. Exclusive and Default also keep only one deal of that kind with each side, and act as Off while only one other side is left. A joint action always needs two other sides. |
 | Fog of war | On by default. With it off, everyone sees everything. |
 | Sight cues | Lines showing what each AI commander could see when it planned. Only while you're watching. |
 | Auto-start AI | Turns opponent planning on when the match starts. Uncheck it to start with planning off. |
@@ -340,7 +342,7 @@ Commanders can also make deals, with each other or with you. When a commander be
 - **Five kinds:** non-aggression, a ceasefire in place, a no-entry zone (up to 6 hexes), joint action against a third side, and information sharing.
 - **No handshake:** each commander records a deal as proposed or active as it sees fit, so two sides' records can disagree. One side may think there's a ceasefire while the other thinks there isn't.
 - **Short-lived:** a deal lasts at most 10 turns, and a commander keeps at most 5 open with any one side. A deal with a side that's been knocked out lapses.
-- **Limits:** a match can limit or turn off each kind in [Game Options](#game-options). Under Exclusive and Limited, a newer deal of a kind with a side replaces the older one. A commander is told its limits, and which deals they left out. The game ends the deals a changed setting or a knockout no longer allows. It checks again when you open or load a match still being played.
+- **Limits:** a match can limit or turn off each kind in [Game Options](#game-options). Under Exclusive and Default, a newer deal of a kind with a side replaces the older one. A commander is told its limits, and which deals they left out. The game ends the deals a changed setting or a knockout no longer allows. It checks again when you open or load a match still being played.
 - **Keep or break:** whenever a commander plans its orders, it can decide to keep or break each active deal. It sees the game's record of losses both ways since the deal began, so a side that says one thing and does another gets noticed.
 - **Never enforced:** no order is blocked or changed because of an agreement. A commander is told when its units share a hex with a partner in an active non-aggression or ceasefire deal, and the game won't aim its own campaigns or operations at that partner. A deal doesn't hold fire by itself: a commander that wants its units to stop firing on their own at a side has to say so in its orders.
 - **Made on the world map:** battles don't make or change agreements. In a battle between two AI commanders, each can read its own deals with the other.
@@ -438,7 +440,9 @@ Press **P**, or check **Playback…** in the game menu, to look back at turns al
 | --- | --- |
 | ![Expanded: type a turn, or drag the slider, to jump to it. The magnifying glass follows the units, and the buttons rewind, step back, step forward, play, and fast forward.](media/playback-expanded.png) | ![Collapsed, on the last turn: there's nothing ahead, so Step forward, Play, and Fast forward are off.](media/playback-last-turn.png) |
 
-Each step shows the map as you saw it then, with that turn's messages. After the match, or while you're watching, replay shows every side. Replay changes nothing, and while it's on, Ready and map clicks do nothing. Inside a battle, **P** replays that battle's beats instead. The [Charts](#charts) can stay open over replay. They show the match as it stood on the turn you are viewing, and follow the slider. On the result screen, **P** opens the last turn. Stepping back sets the result screen aside, and it returns on the last turn.
+Each step shows the map as you saw it then, with that turn's messages. After the match, or while you're watching, replay shows every side. Replay changes nothing, and while it's on, Ready and map clicks do nothing.
+
+Inside a battle, **P** replays that battle's beats instead. The [Charts](#charts) can stay open over replay. They show the match as it stood on the turn you are viewing, and follow the slider. On the result screen, **P** opens the last turn. Stepping back sets the result screen aside, and it returns on the last turn.
 
 ## Agent-Only Games
 
@@ -448,7 +452,7 @@ You can also sit back and let the LLMs fight it out among themselves. It's a goo
 
 1. On the new-game screen, check **Observe only: an AI commander plays every side**. Every row becomes an AI side with its own commander.
 2. Give each side a key, a model, and a doctrine. **Add another side** copies the settings of the row above.
-3. In Game Options, set **AI-only battles**. It picks one battle between AI sides to fight out beat by beat on the battle map, while the others resolve on the world map. **Balanced** (the default) picks the one where the sides are closest in numbers, **Unbalanced** the least equal one, and **Random** any one. **None** leaves every battle on the world map. **Beat limit** (20, 30, 40, or 50 beats, 30 by default, or Unlimited) caps how long one of those battles runs.
+3. In Game Options, set **AI-only battles**. It picks one battle between AI sides to fight out beat by beat on the battle map, while the others resolve on the world map. **Default** picks the one where the sides are closest in numbers, **Unbalanced** the least equal one, and **Random** any one. **None** leaves every battle on the world map. **Beat limit** (20, 30, 40, or 50 beats, 30 by default, or Unlimited) caps how long one of those battles runs.
 4. Leave **Sight cues** on to start each turn's playback with lines showing what each commander could see when it planned. They need fog of war, so the box is unavailable while Fog of war is off.
 
 Every side's commander makes its own model calls on its own key, so a four-way match costs four commanders' worth of tokens (and you're paying for all of them). The Command tab shows each one's cost as it goes.

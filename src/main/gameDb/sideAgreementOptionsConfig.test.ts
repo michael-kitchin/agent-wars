@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SIDE_AGREEMENT_OPTIONS, SIDE_AGREEMENT_OPTIONS_CONFIG_KEY, type SideAgreementOptions } from '../../shared/sideAgreementOptions';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, SIDE_AGREEMENT_OPTIONS_CONFIG_KEY, UNLIMITED_SIDE_AGREEMENT_OPTIONS, type SideAgreementOptions } from '../../shared/sideAgreementOptions';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from './dbConnection';
@@ -54,9 +54,9 @@ test('stored choices are read back', () => {
   });
 });
 
-test('a damaged row reads as default', () => {
+test('a damaged row reads as unlimited', () => {
   withMatch(() => {
     upsertGameConfigValue({ run: gameDbOps.run }, SIDE_AGREEMENT_OPTIONS_CONFIG_KEY, 'not json');
-    assert.deepEqual(readSideAgreementOptions(gameDbOps), DEFAULT_SIDE_AGREEMENT_OPTIONS);
+    assert.deepEqual(readSideAgreementOptions(gameDbOps), UNLIMITED_SIDE_AGREEMENT_OPTIONS);
   });
 });

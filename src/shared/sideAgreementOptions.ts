@@ -12,12 +12,22 @@ import { SIDE_AGREEMENT_KINDS, type SideAgreementKind } from './sideAgreements';
 /**
  * The four choices for one kind of agreement.
  *
- * Purpose: One id is stored per kind. The controls label them Off, Exclusive, Limited, and Default.
+ * Purpose: One id is stored per kind. The controls label them Off, Exclusive, Default (`limited`), and Unlimited.
  * When to use: The dropdowns and both parsers.
- * Expected outcome: `off`, `exclusive`, `limited`, `default`, in that order.
+ * Expected outcome: `off`, `exclusive`, `limited`, `unlimited`, in that order.
  * Exceptions: None.
  */
-export const SIDE_AGREEMENT_ALLOWANCES = ['off', 'exclusive', 'limited', 'default'] as const;
+export const SIDE_AGREEMENT_ALLOWANCES = ['off', 'exclusive', 'limited', 'unlimited'] as const;
+
+/**
+ * The stored word that meant Unlimited before that choice was renamed.
+ *
+ * Purpose: Saves written by 3.8.0 store `default` for a kind open to every other side. They must keep that rule.
+ * When to use: Reading a stored row.
+ * Expected outcome: `default`, read as `unlimited`.
+ * Exceptions: None.
+ */
+const LEGACY_UNLIMITED_ALLOWANCE = 'default';
 
 /**
  * One of the four choices.
@@ -30,14 +40,25 @@ export const SIDE_AGREEMENT_ALLOWANCES = ['off', 'exclusive', 'limited', 'defaul
 export type SideAgreementAllowance = (typeof SIDE_AGREEMENT_ALLOWANCES)[number];
 
 /**
- * The choice used when none is named.
+ * The choice used when a request names none.
  *
- * Purpose: A new match and an older save both leave agreements open to every other side.
- * When to use: Filling a missing or unlisted value.
- * Expected outcome: `default`.
+ * Purpose: A new match allows each kind with all other sides but one. The controls label this choice Default.
+ * When to use: Filling a missing or unlisted value in a request.
+ * Expected outcome: `limited`.
  * Exceptions: None.
  */
-export const DEFAULT_SIDE_AGREEMENT_ALLOWANCE: SideAgreementAllowance = 'default';
+export const DEFAULT_SIDE_AGREEMENT_ALLOWANCE: SideAgreementAllowance = 'limited';
+
+/**
+ * The choice a stored row reads as when it names none.
+ *
+ * Purpose: A save from before the options existed, or a damaged row, keeps the rule those matches were played under:
+ *   every kind open to every other side.
+ * When to use: Filling a missing or unlisted value in a stored row.
+ * Expected outcome: `unlimited`.
+ * Exceptions: None.
+ */
+const STORED_SIDE_AGREEMENT_ALLOWANCE_WHEN_MISSING: SideAgreementAllowance = 'unlimited';
 
 /**
  * The choice for each of the five kinds in one match.
@@ -52,12 +73,22 @@ export type SideAgreementOptions = Readonly<Record<SideAgreementKind, SideAgreem
 /**
  * Every kind at the default choice.
  *
- * Purpose: One value stands for a match that never chose.
- * When to use: A missing request or row.
- * Expected outcome: A frozen record with `default` for each kind.
+ * Purpose: One value stands for a new match whose request named no choice.
+ * When to use: A missing request, and resetting the new-game controls.
+ * Expected outcome: A frozen record with `limited` for each kind.
  * Exceptions: None.
  */
 export const DEFAULT_SIDE_AGREEMENT_OPTIONS: SideAgreementOptions = Object.freeze(sideAgreementOptionsForRequest(undefined));
+
+/**
+ * Every kind open to every other side.
+ *
+ * Purpose: One value stands for a stored match that never chose, which played with no limit.
+ * When to use: A missing or damaged stored row, and a snapshot without options.
+ * Expected outcome: A frozen record with `unlimited` for each kind.
+ * Exceptions: None.
+ */
+export const UNLIMITED_SIDE_AGREEMENT_OPTIONS: SideAgreementOptions = Object.freeze(sideAgreementOptionsFromStored(undefined));
 
 /**
  * The `game_config` key that holds a match's choices.
@@ -156,14 +187,28 @@ export function isSideAgreementOptions(value: unknown): value is SideAgreementOp
  *
  * Purpose: A new game or a stored row may lack a kind or carry an unknown word.
  * When to use: A new-game request, a stored row, and a control read.
- * Expected outcome: A new record with the five kinds in `SIDE_AGREEMENT_KINDS` order. A kind with a missing or unlisted value is `default`.
+ * Expected outcome: A new record with the five kinds in `SIDE_AGREEMENT_KINDS` order. A kind with a missing or unlisted
+ *   value is `DEFAULT_SIDE_AGREEMENT_ALLOWANCE`.
  * Exceptions: None.
  */
 export function sideAgreementOptionsForRequest(value: unknown): SideAgreementOptions {
+  return sideAgreementOptionsWithFallback(value, DEFAULT_SIDE_AGREEMENT_ALLOWANCE);
+}
+
+/**
+ * The options in a value, with one choice for any kind it does not name.
+ *
+ * Purpose: A request and a stored row fill gaps differently, and share the rest.
+ * When to use: `sideAgreementOptionsForRequest` and `sideAgreementOptionsFromStored`.
+ * Expected outcome: A new record with the five kinds in `SIDE_AGREEMENT_KINDS` order. The legacy `default` word is
+ *   `unlimited`. A kind with a missing or unlisted value is `fallback`.
+ * Exceptions: None.
+ */
+function sideAgreementOptionsWithFallback(value: unknown, fallback: SideAgreementAllowance): SideAgreementOptions {
   const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const entries = SIDE_AGREEMENT_KINDS.map((kind) => {
-    const named = record[kind];
-    return [kind, isSideAgreementAllowance(named) ? named : 'default'] as const;
+    const named = record[kind] === LEGACY_UNLIMITED_ALLOWANCE ? 'unlimited' : record[kind];
+    return [kind, isSideAgreementAllowance(named) ? named : fallback] as const;
   });
   return Object.fromEntries(entries) as Record<SideAgreementKind, SideAgreementAllowance>;
 }
@@ -173,16 +218,18 @@ export function sideAgreementOptionsForRequest(value: unknown): SideAgreementOpt
  *
  * Purpose: An older save has no row, and a damaged row must not stop the match.
  * When to use: Reading `side_agreement_options` from `game_config`.
- * Expected outcome: The stored choices. A missing value or text that does not parse reads as `default` for every kind.
+ * Expected outcome: The stored choices, with the legacy `default` word read as `unlimited`. A missing value, text that
+ *   does not parse, or a kind the row does not name reads as `unlimited`.
  * Exceptions: None.
  */
 export function sideAgreementOptionsFromStored(raw: unknown): SideAgreementOptions {
-  if (typeof raw !== 'string') return sideAgreementOptionsForRequest(undefined);
+  const fallback = STORED_SIDE_AGREEMENT_ALLOWANCE_WHEN_MISSING;
+  if (typeof raw !== 'string') return sideAgreementOptionsWithFallback(undefined, fallback);
   try {
-    return sideAgreementOptionsForRequest(JSON.parse(raw));
+    return sideAgreementOptionsWithFallback(JSON.parse(raw), fallback);
   } catch {
     // Text that is not JSON is a damaged row, which reads the same as a missing one.
-    return sideAgreementOptionsForRequest(undefined);
+    return sideAgreementOptionsWithFallback(undefined, fallback);
   }
 }
 

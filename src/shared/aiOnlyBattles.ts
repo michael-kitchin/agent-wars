@@ -12,7 +12,7 @@ import { hashStringToUint32 } from './stableHash';
 /**
  * The four choices for an observed match.
  *
- * Purpose: One id is stored for the match. The control labels them Balanced, Unbalanced, Random, and None.
+ * Purpose: One id is stored for the match. The control labels them Default (`balanced`), Unbalanced, Random, and None.
  * When to use: The new-game select and both parsers.
  * Expected outcome: `balanced`, `unbalanced`, `random`, or `none`.
  * Exceptions: None.
@@ -52,13 +52,13 @@ export const STORED_AI_ONLY_BATTLES_WHEN_MISSING: AiOnlyBattleMode = 'none';
 /**
  * Labels for the new-game control.
  *
- * Purpose: The stored id stays lowercase. The control says Balanced, Unbalanced, Random, or None.
+ * Purpose: The stored id stays lowercase. The control says Default, Unbalanced, Random, or None.
  * When to use: Filling `#new-game-ai-only-battles-select`.
  * Expected outcome: Those four labels, in mode order.
  * Exceptions: None.
  */
 export const AI_ONLY_BATTLE_LABELS: Readonly<Record<AiOnlyBattleMode, string>> = {
-  balanced: 'Balanced',
+  balanced: 'Default',
   unbalanced: 'Unbalanced',
   random: 'Random',
   none: 'None',
@@ -79,7 +79,7 @@ function isAiOnlyBattleMode(value: unknown): value is AiOnlyBattleMode {
 /**
  * The mode to store when a match starts.
  *
- * Purpose: A new game defaults to Balanced. An unknown string does too.
+ * Purpose: A new game defaults to `balanced`, labeled Default. An unknown string does too.
  * When to use: `resetGameForNewMatch`, before the row is written.
  * Expected outcome: The named mode, or `balanced` when the value is omitted or not one of the four.
  * Exceptions: None.

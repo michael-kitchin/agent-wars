@@ -574,7 +574,7 @@ victoryRule?: VictoryRule;
     /**
    * Requested AI-only battle choice.
    *
-   * Contract: Omitted or unknown stores Balanced. One of balanced, unbalanced, random, or none otherwise.
+   * Contract: Omitted or unknown stores `balanced` (labeled Default). One of balanced, unbalanced, random, or none otherwise.
    * When to use: The new-game dialog's AI-only battles control.
    * Expected outcome: Stored as `ai_only_battles`. Changing the select does not rewrite a match that is already running.
    * Exceptions: None.

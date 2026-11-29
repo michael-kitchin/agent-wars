@@ -19,12 +19,12 @@ import { readSideAgreementLimitRows } from './sideAgreementLimitRows';
 
 const [OWN, SECOND] = AI_SEAT_IDS;
 
-test('default choices give one unused row per kind', () => {
+test('default choices give one unused row per kind, each one per side', () => {
   withFourSideMatch('aw-agreement-rows-default-', () => {
     const rows = readSideAgreementLimitRows(OWN, 1);
     assert.equal(rows?.length, 5);
     for (const row of rows!) {
-      assert.deepEqual([row.cap, row.partnerSeatIds, row.freeCount, row.onePerSide], [3, [], 3, false], row.kind);
+      assert.deepEqual([row.cap, row.partnerSeatIds, row.freeCount, row.onePerSide], [2, [], 2, true], row.kind);
     }
   });
 });

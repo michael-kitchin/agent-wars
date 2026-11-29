@@ -114,7 +114,7 @@ export function renderNewGameBeatLimit(): void {
  * Puts the default limit back without painting.
  *
  * Purpose: Opening the overlay starts from 30. The next paint must not copy the previous choice.
- * When to use: `resetNewGameVictory`, after AI-only battles is set back to Balanced and before the paint.
+ * When to use: `resetNewGameVictory`, after AI-only battles is set back to Default and before the paint.
  * Expected outcome: The memory is 30 and the select has no options, so its value is empty. The following paint shows 30.
  * Exceptions: None. A missing select still resets the memory.
  */

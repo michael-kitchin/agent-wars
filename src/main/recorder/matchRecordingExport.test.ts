@@ -38,6 +38,8 @@ test('a recording file round-trips and a finished match is exported once until n
       const recording = readRecordingFile(target);
       assert.equal(recording.records.length, 5);
       assert.deepEqual(recording.records.map((row) => row.recordId), [1, 2, 3, 4, 5]);
+      assert.equal(recording.header.recordCount, 5);
+      assert.equal(recording.header.lastRecordId, 5);
       assert.deepEqual(recording.records.map((row) => row.payload), listMatchRecords(gameDbOps).map((row) => row.payload));
       const hexCount = Number(gameDbOps.getOne<{ n: number }>('SELECT COUNT(*) AS n FROM hexes')?.n);
       assert.equal(recording.staticData.hexes.rows.length, hexCount);

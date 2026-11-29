@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID, type SeatId } from '../../shared/seatIds';
 import {
-  DEFAULT_SIDE_AGREEMENT_OPTIONS,
+  UNLIMITED_SIDE_AGREEMENT_OPTIONS,
   SIDE_AGREEMENT_ENDED_BY_GAME_REASON,
   SIDE_AGREEMENT_REPLACED_BY_GAME_REASON,
   type SideAgreementOptions,
@@ -68,7 +68,7 @@ function store(overrides: Partial<SideAgreementInsert> = {}): SideAgreementRow {
 }
 
 /**
- * Stores choices that differ from Default for some kinds.
+ * Stores choices that differ from Unlimited for some kinds.
  *
  * Purpose: Each case names only the kinds it restricts.
  * When to use: Before enforcing the limits.
@@ -76,7 +76,7 @@ function store(overrides: Partial<SideAgreementInsert> = {}): SideAgreementRow {
  * Exceptions: Propagates a SQLite error.
  */
 function choose(overrides: Partial<SideAgreementOptions>): void {
-  persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, ...overrides });
+  persistSideAgreementOptions(gameDbOps, { ...UNLIMITED_SIDE_AGREEMENT_OPTIONS, ...overrides });
 }
 
 /**
@@ -180,6 +180,7 @@ test('exclusive keeps only the newest agreement with one side', () => {
   onTurnFive('aw-agreement-enforce-one-per-side-', () => {
     const older = store({ terms: 'No strikes.' });
     const newer = store({ terms: 'No strikes on cities.', startTurn: 3 });
+    choose({});
     assert.deepEqual(enforceSideAgreementLimits({ cause: 'options_changed' }), { closedCount: 0 });
     choose({ non_aggression: 'exclusive' });
     enforceSideAgreementLimits({ cause: 'options_changed' });

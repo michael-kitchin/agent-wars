@@ -24,7 +24,7 @@ import { gameDbOps } from '../gameDb/dbConnection';
 import { insertSideAgreement } from '../gameDb/sideAgreementStore';
 import { buildLiftTerrain } from '../operations/liftTerrain';
 import { ensureTerrainClassificationCacheLoaded } from '../terrainClassificationCache';
-import { withTempGameDb } from '../testSupport/withTempGameDb';
+import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { applyCampaignTargetH3, applyCampaignTargetOverride } from './campaignTargetOverride';
 import { campaignInputsFromState, campaignLandSteps, loadCampaignLandMass } from './campaignObjectiveFlow';
 import { CAMPAIGN_REACH_LIMIT_STEPS } from './campaignRules';
@@ -327,5 +327,5 @@ test('echoing an engine target held by a pact partner records it as the commande
     });
     assert.deepEqual(applyCampaignTargetH3(echo), { applied: true, dropReasons: [] });
     assert.deepEqual(readCampaignObjectives(ops()).get(SEAT), { ...stored, source: 'commander' });
-  });
+  }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
 });

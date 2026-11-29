@@ -13,7 +13,7 @@ import * as path from 'path';
 import { after, before, test, type TestContext } from 'node:test';
 import { build } from 'esbuild';
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { DEFAULT_SIDE_AGREEMENT_OPTIONS, type SideAgreementOptions } from '../shared/sideAgreementOptions';
+import { DEFAULT_SIDE_AGREEMENT_OPTIONS, UNLIMITED_SIDE_AGREEMENT_OPTIONS, type SideAgreementOptions } from '../shared/sideAgreementOptions';
 import { SIDE_AGREEMENT_KINDS, type SideAgreementKind } from '../shared/sideAgreements';
 
 /** A choice that differs from Default for most kinds. */
@@ -21,14 +21,14 @@ const CHOSEN: SideAgreementOptions = {
   non_aggression: 'off',
   ceasefire_in_place: 'exclusive',
   no_entry_zone: 'limited',
-  joint_action: 'default',
+  joint_action: 'unlimited',
   information_sharing: 'off',
 };
 
 /** A second choice, different from `CHOSEN` for every kind. */
 const OTHER_CHOICE: SideAgreementOptions = {
   non_aggression: 'limited',
-  ceasefire_in_place: 'default',
+  ceasefire_in_place: 'unlimited',
   no_entry_zone: 'off',
   joint_action: 'exclusive',
   information_sharing: 'limited',
@@ -157,12 +157,12 @@ test('a new match sends what the dropdowns show, and the reset puts every one ba
   });
 });
 
-test('the in-match dialog shows the stored choices, and Default for a match that stored none', async (t) => {
+test('the in-match dialog shows the stored choices, and Unlimited for a match that stored none', async (t) => {
   await withOptionsPage(t, async (page) => {
     await page.evaluate(`optionControls.fillOptionControlsFromMatch(${JSON.stringify({ sideAgreementOptions: CHOSEN })}, false)`);
     assert.deepEqual(await shownChoices(page), CHOSEN);
     await page.evaluate('optionControls.fillOptionControlsFromMatch({}, false)');
-    assert.deepEqual(await shownChoices(page), DEFAULT_SIDE_AGREEMENT_OPTIONS);
+    assert.deepEqual(await shownChoices(page), UNLIMITED_SIDE_AGREEMENT_OPTIONS);
   });
 });
 

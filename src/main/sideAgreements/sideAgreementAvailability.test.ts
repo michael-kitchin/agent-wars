@@ -9,24 +9,24 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
+import { UNLIMITED_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfig';
 import { withFourSideMatch } from '../testSupport/withFourSideMatch';
 import { readSideAgreementAvailability } from './sideAgreementAvailability';
 
-test('with default choices every kind is open to all three other sides', () => {
+test('with default choices every kind is open to all but one of the three other sides, one per side', () => {
   withFourSideMatch('aw-agreement-availability-default-', () => {
     const availability = readSideAgreementAvailability();
     assert.equal(availability?.opponentCount, 3);
-    assert.deepEqual(Object.values(availability!.caps), [3, 3, 3, 3, 3]);
-    assert.equal(availability!.onePerSideKinds.size, 0);
+    assert.deepEqual(Object.values(availability!.caps), [2, 2, 2, 2, 2]);
+    assert.equal(availability!.onePerSideKinds.size, 5);
   });
 });
 
 test('the caps, the one-per-side kinds, and the available kinds follow the stored choices', () => {
   withFourSideMatch('aw-agreement-availability-stored-', () => {
-    persistSideAgreementOptions(gameDbOps, { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive', no_entry_zone: 'off' });
+    persistSideAgreementOptions(gameDbOps, { ...UNLIMITED_SIDE_AGREEMENT_OPTIONS, non_aggression: 'exclusive', no_entry_zone: 'off' });
     const availability = readSideAgreementAvailability();
     assert.equal(availability?.caps.non_aggression, 1);
     assert.equal(availability?.caps.no_entry_zone, 0);

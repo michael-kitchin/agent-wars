@@ -261,7 +261,7 @@ interface RoomDemand {
  *
  * Purpose: This is the one place an allowance becomes a number.
  * When to use: Building the caps of a match.
- * Expected outcome: Off is 0. Exclusive is 1 and Limited is one fewer than the other sides, both only while there are at least two. Default is the number of other sides. A joint action is 0 below two other sides, because it names a third side.
+ * Expected outcome: Off is 0. Exclusive is 1 and Limited (labeled Default) is one fewer than the other sides, both only while there are at least two. Unlimited is the number of other sides. A joint action is 0 below two other sides, because it names a third side.
  * Exceptions: None.
  */
 export function sideAgreementPartnerCap(kind: SideAgreementKind, allowance: SideAgreementAllowance, opponentCount: number): number {
@@ -274,7 +274,7 @@ export function sideAgreementPartnerCap(kind: SideAgreementKind, allowance: Side
       return others >= 2 ? 1 : 0;
     case 'limited':
       return others >= 2 ? others - 1 : 0;
-    default:
+    case 'unlimited':
       return others;
   }
 }

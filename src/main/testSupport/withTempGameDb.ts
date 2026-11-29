@@ -7,6 +7,7 @@ import {
   resetGameForNewMatch,
 } from '../gameDb';
 import type { ResetGameForNewMatchOptions } from '../gameDb/resetGame';
+import { UNLIMITED_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 
 /**
  * Options for `withTempGameDb`.
@@ -36,6 +37,19 @@ export interface WithTempGameDbOptions {
    */
   readonly afterOpen?: () => void;
 }
+
+/**
+ * A match whose commanders may hold every kind of agreement with every other side.
+ *
+ * Purpose: The default allows each kind with all other sides but one, so a fresh match, which has one AI opponent, allows
+ *   no agreements at all. A case about pacts needs them on.
+ * When to use: The third argument of `withTempGameDb` in a case that stores or reads an active agreement.
+ * Expected outcome: The match is reset with Unlimited for every kind.
+ * Exceptions: None.
+ */
+export const AGREEMENTS_OPEN_TEMP_DB_OPTIONS: WithTempGameDbOptions = Object.freeze({
+  reset: { sideAgreementOptions: UNLIMITED_SIDE_AGREEMENT_OPTIONS },
+});
 
 /**
  * Runs one test case against a temporary, reset game database.

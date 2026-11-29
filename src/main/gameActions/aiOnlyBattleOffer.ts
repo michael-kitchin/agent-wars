@@ -66,7 +66,7 @@ export interface AiOnlyBattleOfferArgs {
    *
    * Contract: None yields no chosen hex.
    * When to use: `readAiOnlyBattles`.
-   * Expected outcome: Balanced, Unbalanced, Random, or None.
+   * Expected outcome: Default, Unbalanced, Random, or None.
    * Exceptions: None.
    */
   readonly mode: AiOnlyBattleMode;

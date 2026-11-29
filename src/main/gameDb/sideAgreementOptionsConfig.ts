@@ -8,7 +8,7 @@
  */
 
 import {
-  DEFAULT_SIDE_AGREEMENT_OPTIONS,
+  UNLIMITED_SIDE_AGREEMENT_OPTIONS,
   SIDE_AGREEMENT_OPTIONS_CONFIG_KEY,
   sideAgreementOptionsFromStored,
   sideAgreementOptionsToStored,
@@ -23,12 +23,12 @@ import { selectGameConfigValue, upsertGameConfigValue } from './gameConfigRows';
  *
  * Purpose: An older save has no row and keeps agreements open to every side.
  * When to use: The game-state snapshot, the options write, and the limits reader.
- * Expected outcome: The stored choices. A closed database, a missing row, or a damaged row reads as Default for every kind.
+ * Expected outcome: The stored choices. A closed database, a missing row, or a damaged row reads as Unlimited for every kind.
  * Exceptions: Propagates a SQLite error.
  */
 export function readSideAgreementOptions(ops: GameConfigKvDbOps): SideAgreementOptions {
   logTrace('sideAgreementOptionsConfig readSideAgreementOptions');
-  if (ops.hasDb && !ops.hasDb()) return DEFAULT_SIDE_AGREEMENT_OPTIONS;
+  if (ops.hasDb && !ops.hasDb()) return UNLIMITED_SIDE_AGREEMENT_OPTIONS;
   const options = sideAgreementOptionsFromStored(selectGameConfigValue(ops, SIDE_AGREEMENT_OPTIONS_CONFIG_KEY));
   logTrace('sideAgreementOptionsConfig readSideAgreementOptions result', { ...options });
   return options;

@@ -84,7 +84,7 @@ export const autoStartCheckboxTooltipText =
  * Exceptions: None.
  */
 export const aiOnlyBattlesSelectTooltipText =
-  'Balanced fights the battle where the two sides are closest in numbers. Unbalanced fights the least equal battle. Random picks one battle. None keeps those battles on the world map. This applies only while you are observing.';
+  'Default fights the battle where the two sides are closest in numbers. Unbalanced fights the least equal battle. Random picks one battle. None keeps those battles on the world map. This applies only while you are observing.';
 
 /**
  * Purpose: Says observed playback opens with lines from each AI commander to the units it could see.

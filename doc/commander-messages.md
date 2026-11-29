@@ -84,19 +84,19 @@ The two prompts of each diplomacy call are written to `debug-last-talk-system-pr
 
 ### Limits per kind
 
-The five agreement choices of Game Options are the `side_agreement_options` row. Each is one of `SIDE_AGREEMENT_ALLOWANCES`, and a missing or unreadable choice is Default. `sideAgreementPartnerCap` turns a choice into the most other sides one AI commander may hold that kind with at one time. With `n` other sides still in the match:
+The five agreement choices of Game Options are the `side_agreement_options` row. Each is one of `SIDE_AGREEMENT_ALLOWANCES`: `off`, `exclusive`, `limited` (labeled Default), and `unlimited`. A new match that names no choice gets Default (`DEFAULT_SIDE_AGREEMENT_ALLOWANCE`). A stored row that is missing or unreadable reads as Unlimited, and so does the word `default`, which a save from 3.8.0 stored for Unlimited (`sideAgreementOptionsFromStored`), so an older match keeps the rule it was played under. `sideAgreementPartnerCap` turns a choice into the most other sides one AI commander may hold that kind with at one time. With `n` other sides still in the match:
 
 | Choice | Sides allowed |
 | --- | --- |
 | Off | 0 |
 | Exclusive | 1 when `n` is 2 or more, otherwise 0 |
-| Limited | `n - 1` when `n` is 2 or more, otherwise 0 |
-| Default | `n` |
+| Default (`limited`) | `n - 1` when `n` is 2 or more, otherwise 0 |
+| Unlimited | `n` |
 
 A `joint_action` needs a third side to act against, so it allows 0 whenever `n` is below 2, whatever the choice. A kind that allows 0 is unavailable. The numbers are the same for every commander, and they can be changed during a match.
 
 - **What counts.** The distinct sides of the commander's open agreements of that kind. A proposed agreement counts the same as an active one, several with one side count once, and each kind is counted alone.
-- **One per side.** Under Exclusive and Limited (`sideAgreementOnePerSideKinds`), a commander also keeps at most one open agreement of the kind with each side. A newer one replaces the older one, even when the newer one is only proposed, and the game ends the older one as replaced (`endSideAgreementByGame`). A replacement needs no room under the per-side limit.
+- **One per side.** Under Exclusive and Default (`sideAgreementOnePerSideKinds`), a commander also keeps at most one open agreement of the kind with each side. A newer one replaces the older one, even when the newer one is only proposed, and the game ends the older one as replaced (`endSideAgreementByGame`). A replacement needs no room under the per-side limit.
 - **Replies.** Changes to existing agreements are applied first, then new entries. A new side beyond the number allowed is not recorded, and it never pushes out a held one: to switch, a commander ends the old agreement in the same reply. When a reply names more new sides than fit, `chooseNewAgreementIndexes` takes a pick that records the most agreements, counting the per-side limit too, and chooses at random only among equally good picks.
 - **Telling the commander.** A strategic talk prompt has a table of each available kind, the number of sides allowed, and the sides held. It also lists the entries of the commander's latest reply that a limit of their kind left out (`readSideAgreementLimitNote`): the kind could not be used, or was held with as many sides as it allows once the reply was stored. An entry refused for another reason, including only for want of room under the per-side limit, is not listed. A change to a choice during a match, and each knockout, remove every commander's list, because it names the old limits (`clearSideAgreementLimitNotes`).
 - **Re-checks.** `enforceSideAgreementLimits` goes through each AI commander still in the match right after a change to the choices is stored during a match, right after each knockout, and when a match still being played is opened, at launch or by a load, so that a match saved by an earlier version fits too. A finished match is left as recorded. It ends every open joint action whose third side has left, then the agreements `sideAgreementCloseCauses` names. For a kind held with more sides than allowed, the sides with the newest agreements are kept. For a one-per-side kind, only the newest agreement with each kept side stays. Newest is the higher start turn, then the higher id. One re-check is stored in one transaction, so a database error ends none.

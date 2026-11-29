@@ -21,7 +21,7 @@ import {
   type SideAgreementLimits,
   type SideAgreementNewRequest,
 } from './sideAgreementCapRules';
-import { DEFAULT_SIDE_AGREEMENT_OPTIONS, type SideAgreementAllowance } from './sideAgreementOptions';
+import { UNLIMITED_SIDE_AGREEMENT_OPTIONS, type SideAgreementAllowance } from './sideAgreementOptions';
 import { SIDE_AGREEMENT_MAX_OPEN_PER_SIDE, type SideAgreementKind } from './sideAgreements';
 
 const A = AI_SEAT_IDS[1];
@@ -38,7 +38,7 @@ const NEARLY_FULL = SIDE_AGREEMENT_MAX_OPEN_PER_SIDE - 1;
  */
 function limits(caps: Partial<Record<SideAgreementKind, number>> = {}, onePerSide: readonly SideAgreementKind[] = []): SideAgreementLimits {
   return {
-    caps: { ...sideAgreementCaps(DEFAULT_SIDE_AGREEMENT_OPTIONS, 3), ...caps },
+    caps: { ...sideAgreementCaps(UNLIMITED_SIDE_AGREEMENT_OPTIONS, 3), ...caps },
     onePerSideKinds: new Set(onePerSide),
   };
 }
@@ -112,11 +112,11 @@ test('the cap follows the allowance and the number of other sides', () => {
     ['non_aggression', 'limited', 3, 2],
     ['non_aggression', 'limited', 2, 1],
     ['non_aggression', 'limited', 1, 0],
-    ['non_aggression', 'default', 3, 3],
-    ['non_aggression', 'default', 1, 1],
-    ['non_aggression', 'default', 0, 0],
-    ['joint_action', 'default', 1, 0],
-    ['joint_action', 'default', 2, 2],
+    ['non_aggression', 'unlimited', 3, 3],
+    ['non_aggression', 'unlimited', 1, 1],
+    ['non_aggression', 'unlimited', 0, 0],
+    ['joint_action', 'unlimited', 1, 0],
+    ['joint_action', 'unlimited', 2, 2],
   ];
   for (const [kind, allowance, others, cap] of table) {
     assert.equal(sideAgreementPartnerCap(kind, allowance, others), cap, `${kind} ${allowance} ${others}`);
@@ -124,7 +124,7 @@ test('the cap follows the allowance and the number of other sides', () => {
 });
 
 test('with one other side a joint action is not available', () => {
-  assert.deepEqual(availableSideAgreementKinds(sideAgreementCaps(DEFAULT_SIDE_AGREEMENT_OPTIONS, 1)), [
+  assert.deepEqual(availableSideAgreementKinds(sideAgreementCaps(UNLIMITED_SIDE_AGREEMENT_OPTIONS, 1)), [
     'non_aggression',
     'ceasefire_in_place',
     'no_entry_zone',
@@ -137,8 +137,8 @@ test('only exclusive and limited kinds keep one agreement per side', () => {
     non_aggression: 'off',
     ceasefire_in_place: 'exclusive',
     no_entry_zone: 'limited',
-    joint_action: 'default',
-    information_sharing: 'default',
+    joint_action: 'unlimited',
+    information_sharing: 'unlimited',
   });
   assert.deepEqual([...kinds], ['ceasefire_in_place', 'no_entry_zone']);
 });

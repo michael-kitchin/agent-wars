@@ -17,7 +17,7 @@ import { selectGameConfigValue } from '../gameDb/gameConfigRows';
 import { logDebug, logError } from '../logger';
 import { RECORDING_FILE_EXTENSION, RECORDING_FILE_FORMAT, RECORDING_FILE_FORMAT_VERSION } from '../../shared/matchRecording';
 import { readMatchTable } from './matchFrameCapture';
-import { readRecordingFile } from './matchRecordingFile';
+import { readRecordingFileSummary } from './matchRecordingFile';
 import { isRecorderEnabled, refreshCurrentFramePayload } from './matchRecorder';
 import { countMatchRecords, lastMatchRecordId, listMatchRecords, matchHasEventOfType } from './matchRecordStore';
 
@@ -98,6 +98,7 @@ export function writeMatchRecordingFile(args: {
   logDebug('matchRecordingExport writeMatchRecordingFile', { directory: path.dirname(args.targetPath) });
   const matchId = readMatchId(args.ops) ?? '';
   const playthroughId = ensurePlaythroughId(args.ops);
+  const records = listMatchRecords(args.ops);
   const header = {
     line: 'header',
     format: RECORDING_FILE_FORMAT,
@@ -106,12 +107,15 @@ export function writeMatchRecordingFile(args: {
     matchId,
     playthroughId,
     exportedAt: args.exportedAt,
+    // The freshness check reads these instead of the records. See `readRecordingFileSummary`.
+    recordCount: records.length,
+    lastRecordId: records.at(-1)?.recordId ?? null,
   };
   const hexes = readMatchTable(args.ops, 'hexes');
   const staticLine = { line: 'static', hexes };
   // Each line is encoded on its own so that no single string holds the whole file.
   const parts: Buffer[] = [header, staticLine].map(encodeLine);
-  for (const record of listMatchRecords(args.ops)) {
+  for (const record of records) {
     parts.push(
       encodeLine({
         line: 'record',
@@ -211,17 +215,19 @@ function listHasMatchEnded(): boolean {
 /**
  * The record count and last record id stored in a recording file.
  *
- * Purpose: A file is current only when both match the database.
+ * Purpose: A file is current only when both match the database. This runs after every automatic save of a finished
+ *   match, so it must not parse the records: holding a long match's history in the main process froze the app for minutes.
  * When to use: Before deciding to replace an existing file.
- * Expected outcome: The count and the last record's id, or null when the file cannot be read. An empty file has a null last id.
+ * Expected outcome: The count and the last record's id from `readRecordingFileSummary`, or null when the file cannot be
+ *   read. An empty file has a null last id.
  * Exceptions: None. A bad file returns null so it is rewritten.
  */
 function recordingTail(filePath: string): { count: number; lastRecordId: number | null } | null {
   try {
-    const records = readRecordingFile(filePath).records;
-    const last = records.length === 0 ? null : records[records.length - 1]?.recordId ?? null;
-    return { count: records.length, lastRecordId: last };
-  } catch {
+    return readRecordingFileSummary(filePath);
+  } catch (err) {
+    // A damaged, truncated, or foreign file at the target path. The caller rewrites it from the database.
+    logError('matchRecordingExport could not read the recording summary; rewriting it', { file: path.basename(filePath), err });
     return null;
   }
 }

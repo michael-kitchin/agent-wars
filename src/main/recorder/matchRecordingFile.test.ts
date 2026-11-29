@@ -9,9 +9,75 @@
 
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
-import { parseRecordingLines } from './matchRecordingFile';
+import { gzipSync } from 'node:zlib';
+import { parseRecordingLines, readRecordingFileSummary } from './matchRecordingFile';
+
+/**
+ * Writes gzip-compressed recording lines to a temporary file.
+ *
+ * Purpose: The summary tests need files whose header and records disagree, which the export never writes.
+ * When to use: The summary tests below.
+ * Expected outcome: The path of the file, inside a directory the callback owns. The directory is removed afterward.
+ * Exceptions: Propagates a file error.
+ */
+function withRecordingFile(lines: readonly unknown[], body: (filePath: string) => void): void {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-recording-summary-'));
+  try {
+    const filePath = path.join(dir, 'summary.agentwars-recording');
+    fs.writeFileSync(filePath, gzipSync(Buffer.from(lines.map((line) => `${JSON.stringify(line)}\n`).join(''), 'utf8')));
+    body(filePath);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const SUMMARY_HEADER = {
+  line: 'header',
+  format: 'agent-wars-recording',
+  formatVersion: 1,
+  appVersion: '1.0.0',
+  matchId: 'summary-match',
+  playthroughId: 'summary-play',
+  exportedAt: '2026-01-01T00:00:00.000Z',
+};
+const SUMMARY_STATIC = { line: 'static', hexes: { columns: [], rows: [] } };
+const summaryRecord = (recordId: number): Record<string, unknown> => ({ line: 'record', recordId, kind: 'event', payload: {} });
+
+test('the summary comes from the header counts without reading the records', () => {
+  // The header claims more records than the file holds, so a match proves the records were not counted.
+  withRecordingFile([{ ...SUMMARY_HEADER, recordCount: 7, lastRecordId: 42 }, SUMMARY_STATIC, summaryRecord(1)], (filePath) => {
+    assert.deepEqual(readRecordingFileSummary(filePath), { count: 7, lastRecordId: 42 });
+  });
+  withRecordingFile([{ ...SUMMARY_HEADER, recordCount: 0, lastRecordId: null }, SUMMARY_STATIC], (filePath) => {
+    assert.deepEqual(readRecordingFileSummary(filePath), { count: 0, lastRecordId: null });
+  });
+});
+
+test('a header written before the counts existed is summarized from the record lines', () => {
+  withRecordingFile([SUMMARY_HEADER, SUMMARY_STATIC, summaryRecord(3), summaryRecord(9)], (filePath) => {
+    assert.deepEqual(readRecordingFileSummary(filePath), { count: 2, lastRecordId: 9 });
+  });
+  withRecordingFile([SUMMARY_HEADER, SUMMARY_STATIC], (filePath) => {
+    assert.deepEqual(readRecordingFileSummary(filePath), { count: 0, lastRecordId: null });
+  });
+});
+
+test('a file that is not a recording has no summary', () => {
+  withRecordingFile([{ line: 'something else' }], (filePath) => {
+    assert.throws(() => readRecordingFileSummary(filePath), /recording header/);
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-recording-summary-bad-'));
+  try {
+    const plain = path.join(dir, 'plain.agentwars-recording');
+    fs.writeFileSync(plain, 'not a recording');
+    assert.throws(() => readRecordingFileSummary(plain));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('the format fixture parses, and a newer file or a broken line does not', () => {
   const fixturePath = path.join(__dirname, '..', '..', '..', 'src', 'main', 'fixtures', 'recording-format-1.jsonl');

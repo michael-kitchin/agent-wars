@@ -1,14 +1,14 @@
 /**
  * Reads a recording file. This module does not open the match database.
  *
- * Purpose: The summary command and the export test share one parser.
+ * Purpose: The summary command and the export test share one parser. The export's freshness check reads only the header.
  * When to use: A `.agentwars-recording` file, or the uncompressed fixture text.
  * Expected outcome: A header, the hex grid, and the history rows.
  * Exceptions: Throws `Error` with a plain sentence when the text is not a recording this build can read.
  */
 
 import * as fs from 'fs';
-import { gunzipSync } from 'node:zlib';
+import { constants as zlibConstants, gunzipSync } from 'node:zlib';
 import { logTrace } from '../logger';
 import {
   RECORDING_FILE_FORMAT,
@@ -95,7 +95,125 @@ function parseHeader(line: string, lineNumber: number): RecordingHeader {
     matchId: typeof value.matchId === 'string' ? value.matchId : '',
     playthroughId: typeof value.playthroughId === 'string' ? value.playthroughId : '',
     exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : '',
+    ...headerRecordCounts(value),
   };
+}
+
+/**
+ * The record count and last record id a header carries.
+ *
+ * Purpose: Files written before the counts existed must still parse, and a malformed count must not be trusted.
+ * When to use: From `parseHeader` only.
+ * Expected outcome: Both fields when the count is a non-negative integer and the id is an integer or null. Otherwise neither.
+ * Exceptions: None.
+ */
+function headerRecordCounts(value: Record<string, unknown>): Pick<RecordingHeader, 'recordCount' | 'lastRecordId'> {
+  const { recordCount, lastRecordId } = value;
+  if (!Number.isInteger(recordCount) || (recordCount as number) < 0) return {};
+  if (lastRecordId !== null && !Number.isInteger(lastRecordId)) return {};
+  return { recordCount: recordCount as number, lastRecordId: lastRecordId as number | null };
+}
+
+/**
+ * How much of a compressed recording is inflated to find the header.
+ *
+ * Purpose: The header is a few hundred bytes. This prefix is far more than enough, and small enough to cost nothing.
+ * When to use: `readRecordingFileSummary`.
+ * Expected outcome: 64 KiB.
+ * Exceptions: None.
+ */
+const HEADER_PREFIX_BYTES = 64 * 1024;
+
+/**
+ * The record count and last record id of a recording file, without parsing its records.
+ *
+ * Purpose: The finished-match export checks whether its file is current after every automatic save. A long match's
+ *   recording inflates to hundreds of megabytes, and holding all of it in Electron's main process stalled the app for
+ *   minutes. The export now writes both numbers into the header, so this reads only the start of the file.
+ * When to use: Before deciding whether to rewrite a recording.
+ * Expected outcome: The header's `recordCount` and `lastRecordId`. A file written before those fields existed is
+ *   scanned line by line instead; only the last line is parsed, and no line is kept.
+ * Exceptions: Throws when the file cannot be read, is not gzip, or does not start with a recording header this build reads.
+ */
+export function readRecordingFileSummary(filePath: string): { count: number; lastRecordId: number | null } {
+  logTrace('matchRecordingFile readRecordingFileSummary', { filePath });
+  const header = parseHeader(readFirstLine(filePath), 1);
+  if (header.recordCount !== undefined && header.lastRecordId !== undefined) {
+    return { count: header.recordCount, lastRecordId: header.lastRecordId };
+  }
+  logTrace('matchRecordingFile readRecordingFileSummary: header has no counts, scanning lines', { filePath });
+  return scanRecordCounts(gunzipSync(fs.readFileSync(filePath)));
+}
+
+/**
+ * The first line of a compressed recording, from an inflated prefix of the file.
+ *
+ * Purpose: The header can be read without inflating the records.
+ * When to use: `readRecordingFileSummary`.
+ * Expected outcome: The first non-empty line. A prefix with no newline falls back to inflating the whole file.
+ * Exceptions: Throws when the file cannot be read or is not gzip.
+ */
+function readFirstLine(filePath: string): string {
+  const fd = fs.openSync(filePath, 'r');
+  let prefix: Buffer;
+  try {
+    const buffer = Buffer.alloc(HEADER_PREFIX_BYTES);
+    prefix = buffer.subarray(0, fs.readSync(fd, buffer, 0, HEADER_PREFIX_BYTES, 0));
+  } finally {
+    fs.closeSync(fd);
+  }
+  // A sync flush returns what the prefix inflates to instead of failing on the cut-off stream.
+  const start = gunzipSync(prefix, { finishFlush: zlibConstants.Z_SYNC_FLUSH });
+  const text = firstNonEmptyLine(start) ?? firstNonEmptyLine(gunzipSync(fs.readFileSync(filePath)));
+  if (text === undefined) throw new Error('The recording is empty.');
+  return text;
+}
+
+/**
+ * The first non-empty line of some bytes, when a newline ends it.
+ *
+ * Purpose: A prefix may stop partway through the header, and that partial line must not be parsed.
+ * When to use: `readFirstLine`.
+ * Expected outcome: The line, or undefined when no complete non-empty line is present.
+ * Exceptions: None.
+ */
+function firstNonEmptyLine(bytes: Buffer): string | undefined {
+  let start = 0;
+  while (start < bytes.length) {
+    const newline = bytes.indexOf(0x0a, start);
+    if (newline < 0) return undefined;
+    if (newline > start) return bytes.toString('utf8', start, newline);
+    start = newline + 1;
+  }
+  return undefined;
+}
+
+/**
+ * Counts record lines and reads the last one's id, keeping no line.
+ *
+ * Purpose: Files written before the header counts existed. Keeping every line in memory is what stalled the app.
+ * When to use: `readRecordingFileSummary`, when the header has no counts.
+ * Expected outcome: Non-empty lines after the header and hex grid, and the id of the last of them, or null when there are none.
+ * Exceptions: Throws when the last line is not JSON or not a history record.
+ */
+function scanRecordCounts(bytes: Buffer): { count: number; lastRecordId: number | null } {
+  let lineCount = 0;
+  let lastStart = 0;
+  let lastEnd = 0;
+  let start = 0;
+  while (start < bytes.length) {
+    const newline = bytes.indexOf(0x0a, start);
+    const end = newline < 0 ? bytes.length : newline;
+    if (end > start) {
+      lineCount += 1;
+      lastStart = start;
+      lastEnd = end;
+    }
+    start = end + 1;
+  }
+  const count = Math.max(0, lineCount - 2);
+  if (count === 0) return { count, lastRecordId: null };
+  return { count, lastRecordId: parseRecord(bytes.toString('utf8', lastStart, lastEnd), lineCount).recordId };
 }
 
 /**

@@ -98,9 +98,9 @@ export function renderNewGameVictory(): void {
 /**
  * The AI-only battle choice Start should send.
  *
- * Purpose: The select is the only place the player sets this. A missing control still starts Balanced.
+ * Purpose: The select is the only place the player sets this. A missing control still starts Default (`balanced`).
  * When to use: `readNewGameSeatsStart`.
- * Expected outcome: One of the four modes. Anything else is Balanced.
+ * Expected outcome: One of the four modes. Anything else is `balanced`.
  * Exceptions: None.
  */
 export function readNewGameAiOnlyBattles(): AiOnlyBattleMode {
@@ -146,7 +146,7 @@ export function readNewGameVictory(): { readonly victoryRule: VictoryRule; reado
  *
  * Purpose: Opening the overlay starts from the default rule.
  * When to use: `refreshNewGameSides({ reset: true })` only.
- * Expected outcome: The Rule select is Deathmatch, the turn-limit select is Unlimited, AI-only battles is Balanced, Beat limit is 30, and Sight cues is checked, or locked off while Fog of war is unchecked.
+ * Expected outcome: The Rule select is Deathmatch, the turn-limit select is Unlimited, AI-only battles is Default, Beat limit is 30, and Sight cues is checked, or locked off while Fog of war is unchecked.
  * Exceptions: None.
  */
 export function resetNewGameVictory(): void {

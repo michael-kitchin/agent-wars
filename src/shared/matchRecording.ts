@@ -475,6 +475,24 @@ export interface RecordingHeader {
    * Exceptions: None.
    */
   readonly exportedAt: string;
+  /**
+   * How many record lines follow the hex grid.
+   *
+   * Contract: Written by the export. Absent in files written before the field existed.
+   * When to use: Deciding whether a file is current without reading its records.
+   * Expected outcome: The record count, or undefined for an older file.
+   * Exceptions: None.
+   */
+  readonly recordCount?: number;
+  /**
+   * The id of the last record line.
+   *
+   * Contract: Written next to `recordCount`. Null when the file has no records. Absent in older files.
+   * When to use: With `recordCount`, deciding whether a file is current.
+   * Expected outcome: The id, null, or undefined for an older file.
+   * Exceptions: None.
+   */
+  readonly lastRecordId?: number | null;
 }
 
 /**

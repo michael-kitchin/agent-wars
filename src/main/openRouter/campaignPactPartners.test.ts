@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { insertSideAgreement, type SideAgreementRow } from '../gameDb/sideAgreementStore';
-import { withTempGameDb } from '../testSupport/withTempGameDb';
+import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { pactPartnerSeatIdsFrom, readActivePactPartnerSeatIds } from './campaignPactPartners';
 
 /**
@@ -82,7 +82,7 @@ test('a stored pact makes a partner only while the talk stage is on', () => {
       assert.deepEqual(read(), [HUMAN_SEAT_ID]);
       process.env.AGENT_WARS_DISABLE_TALK = '1';
       assert.deepEqual(read(), []);
-    });
+    }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
   } finally {
     if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
     else process.env.AGENT_WARS_DISABLE_TALK = previous;

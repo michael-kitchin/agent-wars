@@ -64,7 +64,7 @@ test('each kind has a dropdown with the four choices, Default selected, and a ti
   const html = readRepoFile('static', 'index.html');
   for (const kind of SIDE_AGREEMENT_KINDS) {
     const markup = selectMarkup(html, kind);
-    const order = ['value="off"', 'value="exclusive"', 'value="limited"', 'value="default" selected'].map((value) => markup.indexOf(value));
+    const order = ['value="off"', 'value="exclusive"', 'value="limited" selected', 'value="unlimited"'].map((value) => markup.indexOf(value));
     assert.ok(order.every((position, index) => position !== -1 && (index === 0 || position > order[index - 1]!)), `${kind} ${order.join(',')}`);
     assert.ok(markup.includes('data-control-tooltip="'), kind);
   }

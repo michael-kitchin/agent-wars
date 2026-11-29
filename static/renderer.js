@@ -29126,18 +29126,34 @@ ${bonuses}`;
   }
 
   // src/shared/sideAgreementOptions.ts
-  var SIDE_AGREEMENT_ALLOWANCES = ["off", "exclusive", "limited", "default"];
+  var SIDE_AGREEMENT_ALLOWANCES = ["off", "exclusive", "limited", "unlimited"];
+  var LEGACY_UNLIMITED_ALLOWANCE = "default";
+  var DEFAULT_SIDE_AGREEMENT_ALLOWANCE = "limited";
+  var STORED_SIDE_AGREEMENT_ALLOWANCE_WHEN_MISSING = "unlimited";
   var DEFAULT_SIDE_AGREEMENT_OPTIONS = Object.freeze(sideAgreementOptionsForRequest(void 0));
+  var UNLIMITED_SIDE_AGREEMENT_OPTIONS = Object.freeze(sideAgreementOptionsFromStored(void 0));
   function isSideAgreementAllowance(value) {
     return SIDE_AGREEMENT_ALLOWANCES.includes(value);
   }
   function sideAgreementOptionsForRequest(value) {
+    return sideAgreementOptionsWithFallback(value, DEFAULT_SIDE_AGREEMENT_ALLOWANCE);
+  }
+  function sideAgreementOptionsWithFallback(value, fallback) {
     const record = typeof value === "object" && value !== null ? value : {};
     const entries = SIDE_AGREEMENT_KINDS.map((kind) => {
-      const named = record[kind];
-      return [kind, isSideAgreementAllowance(named) ? named : "default"];
+      const named = record[kind] === LEGACY_UNLIMITED_ALLOWANCE ? "unlimited" : record[kind];
+      return [kind, isSideAgreementAllowance(named) ? named : fallback];
     });
     return Object.fromEntries(entries);
+  }
+  function sideAgreementOptionsFromStored(raw) {
+    const fallback = STORED_SIDE_AGREEMENT_ALLOWANCE_WHEN_MISSING;
+    if (typeof raw !== "string") return sideAgreementOptionsWithFallback(void 0, fallback);
+    try {
+      return sideAgreementOptionsWithFallback(JSON.parse(raw), fallback);
+    } catch {
+      return sideAgreementOptionsWithFallback(void 0, fallback);
+    }
   }
 
   // src/shared/sightCuesFogRule.ts
@@ -51230,7 +51246,7 @@ ${bonuses}`;
     setSelectValue("new-game-terrain-bonus-select", bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
     setSelectValue("new-game-weather-bonus-select", weatherBonusLevelOf(live));
     setSelectValue("new-game-tech-bonus-select", techBonusLevelOf(originBonusSettingsFromSnapshot(live)));
-    setNewGameSideAgreementOptions(live.sideAgreementOptions ?? DEFAULT_SIDE_AGREEMENT_OPTIONS);
+    setNewGameSideAgreementOptions(live.sideAgreementOptions ?? UNLIMITED_SIDE_AGREEMENT_OPTIONS);
     setChecked("new-game-fog-checkbox", live.fogOfWarEnabled !== false);
     setChecked("new-game-auto-start-checkbox", runButtonOn);
     const nickname = inputById("new-game-human-nickname");

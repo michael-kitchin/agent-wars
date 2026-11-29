@@ -12,7 +12,7 @@ import type { MatchOptionsUpdate } from '../../shared/ipc/matchOptionsTypes';
 import { aiOnlyBeatLimitToStored } from '../../shared/aiOnlyBeatLimit';
 import { bonusLevelOf } from '../../shared/bonusLevel';
 import { originBonusSettingsFromSnapshot } from '../../shared/originBonusRules';
-import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
+import { UNLIMITED_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 import { isHumanSeatId } from '../../shared/seatIds';
 import { HUMAN_NICKNAME_DEFAULT, sideDisplayName } from '../../shared/sideNicknames';
 import { techBonusLevelOf } from '../../shared/techBonusRules';
@@ -297,7 +297,7 @@ export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn
   setSelectValue('new-game-terrain-bonus-select', bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
   setSelectValue('new-game-weather-bonus-select', weatherBonusLevelOf(live));
   setSelectValue('new-game-tech-bonus-select', techBonusLevelOf(originBonusSettingsFromSnapshot(live)));
-  setNewGameSideAgreementOptions(live.sideAgreementOptions ?? DEFAULT_SIDE_AGREEMENT_OPTIONS);
+  setNewGameSideAgreementOptions(live.sideAgreementOptions ?? UNLIMITED_SIDE_AGREEMENT_OPTIONS);
   setChecked('new-game-fog-checkbox', live.fogOfWarEnabled !== false);
   setChecked('new-game-auto-start-checkbox', runButtonOn);
   const nickname = inputById('new-game-human-nickname');

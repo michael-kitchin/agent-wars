@@ -13,7 +13,7 @@ import { strategicStep, tacticalStep } from '../../shared/matchRecording';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { sideAgreementCaps, sideAgreementOnePerSideKinds, type SideAgreementLimits } from '../../shared/sideAgreementCapRules';
 import {
-  DEFAULT_SIDE_AGREEMENT_OPTIONS,
+  UNLIMITED_SIDE_AGREEMENT_OPTIONS,
   SIDE_AGREEMENT_REPLACED_BY_GAME_REASON,
   type SideAgreementOptions,
 } from '../../shared/sideAgreementOptions';
@@ -41,11 +41,11 @@ const EXCLUSIVE_PACTS = limitsFor({ non_aggression: 'exclusive' });
  *
  * Purpose: A commander here has two other sides.
  * When to use: The limit cases.
- * Expected outcome: Default for every kind not named.
+ * Expected outcome: Unlimited for every kind not named.
  * Exceptions: None.
  */
 function limitsFor(overrides: Partial<SideAgreementOptions>): SideAgreementLimits {
-  const options = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, ...overrides };
+  const options = { ...UNLIMITED_SIDE_AGREEMENT_OPTIONS, ...overrides };
   return { caps: sideAgreementCaps(options, 2), onePerSideKinds: sideAgreementOnePerSideKinds(options) };
 }
 
@@ -386,7 +386,7 @@ test('an entry whose kind is full is reported even when its side has no room eit
   });
 });
 
-test('under default two agreements with one side both stay open', () => {
+test('under unlimited two agreements with one side both stay open', () => {
   withMatch(() => {
     persist([entry()]);
     persistWithLimits([entry({ terms: 'Other terms.' })], limitsFor({}));

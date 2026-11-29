@@ -208,7 +208,7 @@ export interface ResetGameForNewMatchOptions {
   /**
    * Requested AI-only battle choice.
    *
-   * Contract: Omitted or unknown stores Balanced. A known mode is stored as itself.
+   * Contract: Omitted or unknown stores `balanced` (labeled Default). A known mode is stored as itself.
    * When to use: The new-game dialog's AI-only battles control, only when Start succeeds.
    * Expected outcome: Stored as `ai_only_battles`.
    * Exceptions: None.
@@ -217,7 +217,7 @@ export interface ResetGameForNewMatchOptions {
   /**
    * Requested choice for each kind of agreement.
    *
-   * Contract: Omitted or malformed stores Default for every kind.
+   * Contract: Omitted or malformed stores `limited` (labeled Default) for every kind.
    * When to use: The new-game dialog's Agreements controls, only when Start succeeds.
    * Expected outcome: Stored as `side_agreement_options`.
    * Exceptions: None.

@@ -31,7 +31,7 @@ import { POSTURE_MIN_HOLD_TURNS } from '../../shared/postureTypes';
 import { loadCampaignLandMass, resolveCampaignObjectiveForSeat } from '../openRouter/campaignObjectiveFlow';
 import { CAMPAIGN_REACH_LIMIT_STEPS } from '../openRouter/campaignRules';
 import { CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS, CAMPAIGN_LIFT_LANDING_MAX_STEPS } from '../openRouter/campaignSeaConstants';
-import { withTempGameDb } from '../testSupport/withTempGameDb';
+import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import type { LatLng } from '../tools/h3LatLng';
 import { campaignLiftLandings } from './campaignLiftLaunch';
 import { buildLiftTerrain } from './liftTerrain';
@@ -516,7 +516,7 @@ test('an engine target held by a pact partner gets no lift, and a commander targ
     storeObjective(city, { source: 'commander' });
     advanceOperationsForSeat(SEAT, coordinates());
     assert.equal(storedLifts().length, 1);
-  });
+  }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
 });
 
 test('an engine target the seat knows only as a pact partner home gets no lift', () => {
@@ -537,5 +537,5 @@ test('an engine target the seat knows only as a pact partner home gets no lift',
     storeObjective(city, { source: 'commander' });
     advanceOperationsForSeat(SEAT, coordinates());
     assert.equal(storedLifts().length, 1);
-  });
+  }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
 });
