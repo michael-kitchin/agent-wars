@@ -50,7 +50,7 @@ Each record needs `h3_index`.
 
 ## Source directory
 
-`CHELSA_DIR` in `chelsa_source.py` is `F:\Data\chelsea`. There is no path flag. Global export and the regional `weather` step both read that constant, including when regional `--data-root` points somewhere else.
+`CHELSA_DIR` in `chelsa_source.py` is `F:\Data\chelsea` unless the `CHELSA_DIR` environment variable names another folder. There is no path flag. Global export and the regional `weather` step both read that value, including when regional `--data-root` points somewhere else.
 
 Temperature files are `tas/1981-2010/CHELSA_tas_01_1981-2010_V.2.1.tif` through month `12`. Precipitation uses the same layout under `pr`. A missing file raises `RuntimeError` and lists the missing paths. A file that is not the expected scale, offset, nodata, dtype, or variable tag raises `RuntimeError` naming that file.
 
@@ -93,4 +93,4 @@ npm run generated:zip -- terrain_res1_weather.json
 - **Missing metadata**: the default path is `data/generated/terrain_res1_metadata.json` under the repository root. Extract the tracked zip with `npm run generated:extract`, or pass `--metadata`.
 - **`missing CHELSA files`**: one or more of the 24 paths under `CHELSA_DIR` is not a file. The error lists each missing path. Put the file at that path. The export does not download it.
 - **A file fails the CHELSA contract**: the error names the path and the failed check (scale, variable tag, shape, or a file that cannot be opened). Replace that file with the 1981-2010 V2.1 climatology.
-- **Weather still reads `F:\Data\chelsea` after `--data-root`**: expected. `--data-root` does not redirect CHELSA. Change `CHELSA_DIR`.
+- **Weather still reads `F:\Data\chelsea` after `--data-root`**: expected. `--data-root` does not redirect CHELSA. Set the `CHELSA_DIR` environment variable.

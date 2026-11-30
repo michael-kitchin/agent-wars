@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
 import h3
 
+from .footprint_connectivity import connect_footprint
 from .region_models import FootprintCounts, HexRole, RegionDefinition, RegionFootprint
 
 LOGGER = logging.getLogger(__name__)
@@ -82,6 +83,7 @@ def classify_footprint(definition: RegionDefinition, candidates: Sequence[Candid
         After candidates have been measured, including during reach sweeps.
     What to expect:
         Land and neutral roles are in-box only. Sea from the kilometre reach is in-box. The two-ring halo also includes out-of-box water and minor islands.
+        The result is one connected piece: a cut-off piece with member land is bridged, and a cut-off piece without any is dropped. A piece that cannot be bridged is kept and logged.
     Exceptions:
         ``ValueError`` when no member land remains.
     """
@@ -135,6 +137,15 @@ def classify_footprint(definition: RegionDefinition, candidates: Sequence[Candid
             continue
         if _covered_by_sea_ring(cell):
             roles[cell.h3_index] = HexRole.SEA
+    repair = connect_footprint(roles, bridge_roles_for(candidates, roles))
+    if repair.stranded:
+        LOGGER.warning(
+            "Region %s keeps %d cells that no bridge reaches: %s.",
+            definition.region_id,
+            len(repair.stranded),
+            ", ".join(repair.stranded),
+        )
+    roles = dict(repair.roles)
     return RegionFootprint(
         region_id=definition.region_id,
         strategic_resolution=definition.strategic_resolution,
@@ -207,3 +218,30 @@ def _covered_by_sea_ring(cell: CandidateCell) -> bool:
     if cell.land_km2 < MIN_LAND_KM2:
         return True
     return cell.major_land_km2 < MIN_LAND_KM2
+
+
+def bridge_roles_for(candidates: Sequence[CandidateCell], roles: Mapping[str, HexRole]) -> dict[str, HexRole]:
+    """
+    Why this exists:
+        Say which cells outside the footprint may join two pieces of it, and as what.
+    When to use:
+        After every other role is assigned, before the connectivity repair. The repair command also uses it on a stored manifest.
+    What to expect:
+        In-box member land that the desert trim removed comes back as land. Water and minor islands become sea, inside or outside the centroid window.
+        Other land is left out, so a bridge never crosses a non-member landmass.
+    """
+
+    bridges: dict[str, HexRole] = {}
+    for cell in candidates:
+        if cell.h3_index in roles:
+            continue
+        is_member_land = (
+            cell.in_box
+            and cell.land_km2 >= MIN_LAND_KM2
+            and cell.member_km2 >= MEMBER_SHARE_MIN * cell.land_km2
+        )
+        if is_member_land:
+            bridges[cell.h3_index] = HexRole.LAND
+        elif _covered_by_sea_ring(cell):
+            bridges[cell.h3_index] = HexRole.SEA
+    return bridges

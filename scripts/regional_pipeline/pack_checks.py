@@ -12,6 +12,7 @@ from scripts.naming_pipeline.naming_json_writers import SCHEMA_VERSION as NAMING
 from scripts.terrain_pipeline.metadata_models import TERRAIN_HEX_METADATA_SCHEMA_VERSION
 
 from .economy_assignment import measure_region_economy
+from .footprint_connectivity import isolated_cells
 from .region_manifest import (
     ECONOMY_MANIFEST_SCHEMA_VERSION,
     SIDE_GROUP_MANIFEST_SCHEMA_VERSION,
@@ -148,6 +149,7 @@ def check_region_pack(region_id: str, root: Path = REGIONS_ROOT) -> list[CheckRe
         LOGGER.error("Manifest check failed for %s.", region_id, exc_info=True)
         return [CheckResult(paths.manifest.name, "FAIL", str(exc))]
     results = [CheckResult(paths.manifest.name, "PASS", manifest.region_id)]
+    results.append(_connectivity_result(manifest))
     strategic_cells = set(manifest.footprint.strategic_cells())
     tactical_cells = set(manifest.footprint.tactical_cells())
     strategic = _load(paths.metadata_s)
@@ -414,3 +416,24 @@ def _economy_results(paths: RegionPaths, region_id: str, root: Path) -> list[Che
         )
         return [CheckResult("economy", "FAIL", f"side groups out of balance: {failing}")]
     return [CheckResult("economy", "PASS", "economy and side-group balance current")]
+
+
+def _connectivity_result(manifest: RegionManifest) -> CheckResult:
+    """
+    Why this exists:
+        A footprint split into pieces leaves hexes that no unit can enter or leave.
+    When to use:
+        From ``check_region_pack``, right after the manifest is read.
+    What to expect:
+        PASS when the strategic cells form one piece. FAIL names the size of each cut-off piece and the repair command.
+    """
+
+    pieces = isolated_cells(manifest.footprint.roles)
+    if not pieces:
+        return CheckResult("connectivity", "PASS", "one piece")
+    sizes = "/".join(str(len(piece)) for piece in pieces)
+    return CheckResult(
+        "connectivity",
+        "FAIL",
+        f"cut-off pieces of {sizes} hexes; run npm run regional:repair-connectivity",
+    )

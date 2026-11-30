@@ -1,6 +1,6 @@
 {
   "name": "agent-wars",
-  "version": "3.8.1",
+  "version": "3.8.2",
   "description": "Grand strategy wargame with LLM opponents on a real-Earth H3 hex map, its code written entirely by coding agents",
   "private": true,
   "homepage": "https://github.com/michael-kitchin/agent-wars#readme",
@@ -63,6 +63,8 @@
     "regional:economy": "python -m scripts.regional_pipeline.regional_cli economy --all",
     "regional:report": "python -m scripts.regional_pipeline.regional_cli report",
     "regional:zip": "node scripts/zip-regional-data.cjs",
+    "regional:connectivity": "python -m scripts.regional_pipeline.regional_cli connectivity --all",
+    "regional:repair-connectivity": "python -m scripts.regional_pipeline.regional_cli connectivity --all --repair --verbose",
     "regional:extract": "node scripts/extract-regional-data.cjs",
     "notices:check": "node scripts/thirdPartyNotices/noticeCheck.cjs",
     "clean:release": "node -e \"const fs=require('fs');const p=require('path').join(process.cwd(),'release');if(fs.existsSync(p)){try{fs.rmSync(p,{recursive:true,maxRetries:3,retryDelay:200});}catch(e){console.error('Release folder in use. Close the app and any tools using release/, then retry.');process.exit(1);}}\"",

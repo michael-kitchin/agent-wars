@@ -52,6 +52,7 @@ import {
   seedHexesFromTerrainMetadata,
   seedInfrastructureStateFromMetadata,
 } from './gameDb/seeding/infrastructureSeeding';
+import { reconcileSavedHexesWithFootprint } from './gameDb/seeding/footprintReconcile';
 import {
   consumeFogNewContactsForPlayer as consumeFogNewContactsForPlayerFromModule,
   getGameStateSnapshot as getGameStateSnapshotFromModule,
@@ -497,6 +498,13 @@ export function openExistingGameDatabaseAt(canonicalPath: string): OpenExistingG
       logError('gameDb openExistingGameDatabaseAt: map load failed', err);
     }
     if (mapLoaded) {
+      try {
+        // A save made on an older regional pack keeps that pack's hexes until they are matched to the map loaded now.
+        reconcileSavedHexesWithFootprint();
+      } catch (err) {
+        // The transaction rolled back, so the match opens as it was saved rather than being treated as corrupt.
+        logError('gameDb openExistingGameDatabaseAt: hex reconciliation failed', err);
+      }
       backfillInfrastructureStateFromMetadataIfMissing();
       reconcileStrategicInfrastructureCountsFromTacticalOverrides();
     }

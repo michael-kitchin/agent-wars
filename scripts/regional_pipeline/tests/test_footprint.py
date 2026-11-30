@@ -90,8 +90,12 @@ class FootprintTests(unittest.TestCase):
     def test_long_sea_reach_includes_water_beyond_two_rings(self) -> None:
         area = h3.cell_area(self.origin, unit="km^2")
         land = _cell(self.origin, land=area, member=area, settled=True)
-        far_water = _cell(self.ring4, land=0.0, member=0.0, settled=False)
-        roles = classify_footprint(_definition(sea_reach_km=800.0), [land, far_water]).roles
+        water = [
+            _cell(cell, land=0.0, member=0.0, settled=False)
+            for cell in h3.grid_path_cells(self.origin, self.ring4)
+            if cell != self.origin
+        ]
+        roles = classify_footprint(_definition(sea_reach_km=800.0), [land, *water]).roles
         self.assertEqual(HexRole.SEA, roles[self.ring4])
 
     def test_sea_ring_covers_a_minor_island_and_not_major_land(self) -> None:
@@ -99,7 +103,12 @@ class FootprintTests(unittest.TestCase):
         land = _cell(self.origin, land=area, member=area, settled=True)
         major = _cell(self.ring1, land=area, member=0.0, settled=True)
         minor = _cell(self.ring2, land=area, member=0.0, settled=True, major_land_km2=0.0)
-        roles = classify_footprint(_definition(sea_reach_km=0.0), [land, major, minor]).roles
+        water = [
+            _cell(cell, land=0.0, member=0.0, settled=False)
+            for cell in h3.grid_disk(self.origin, 2)
+            if cell not in {self.origin, self.ring1, self.ring2}
+        ]
+        roles = classify_footprint(_definition(sea_reach_km=0.0), [land, major, minor, *water]).roles
         self.assertNotIn(self.ring1, roles)
         self.assertEqual(HexRole.SEA, roles[self.ring2])
 

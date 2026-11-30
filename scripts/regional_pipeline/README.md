@@ -18,6 +18,8 @@ Each region is a directory under `data/generated/regions/<region_id>/`:
 
 A strategic cell is member land when it has at least 1 km² of land and at least half of that land belongs to a member country. Water within the sea reach of member land is sea. Every region also keeps water, and non-member land that is only a minor island, within two hexes of member land. A minor island is a land polygon smaller than one average strategic hex. A larger landmass is not given a sea role. Cells that already have a role, including a neutral border, are left alone. The two-ring halo is not clipped by the centroid window. Other land within the neutral reach is a neutral border. Libya, Egypt, and Sudan also drop unsettled member land farther than the desert-trim reach from settled member land.
 
+Units never leave the footprint, so the classified footprint must be one connected piece. After every other role is assigned, a cut-off piece that holds member land is joined to its nearest neighbor piece by every cell on the shortest chains between them. Bridge cells are water or minor islands, which become sea, or in-box member land that the desert trim removed, which comes back as land. A bridge never crosses a non-member landmass. A cut-off piece with no member land is dropped. A piece no bridge reaches is kept and logged as a warning, and `regional:check` fails on it. The logic is in `footprint_connectivity.py`.
+
 Reaches were chosen as the 25 km step from 0 to 800 closest to the map's target counts, with ties toward the smaller reach. The table, the Burkina Faso addition, the Libya trim, and the land counts that remain more than 10% off are in `.spec/regional-footprint-tuning-results.md`.
 
 West Africa includes Guinea, Guinea-Bissau, and The Gambia because the coast from Côte d'Ivoire to Senegal spans them. Burkina Faso was added while tuning. Overseas parts of France, the Netherlands, Spain, Portugal, Norway, and the United States drop out through the centroid window or an admin-1 exclusion, except the French and Dutch Caribbean and French Guiana. Southern Asia East excludes the Andaman and Nicobar Islands and Lakshadweep. Madagascar, Western Sahara, the Falklands, the Sahel, Cyprus, Northern Cyprus, and the UN buffer are not in any region.
@@ -49,7 +51,13 @@ From the repository root. Natural Earth, the EarthEnv rasters, and the extra sha
 5. `npm run regional:economy`
 6. `npm run regional:check`
 7. `npm run regional:report`
-8. `npm run regional:zip`
+8. `npm run regional:zip` (add `--region <id>` to archive only that region)
+
+### Repairing a Split Map
+
+`npm run regional:connectivity` reads only the manifests and lists each map that is split into pieces. It exits 1 when any map is split. `npm test` makes the same check against the shipped manifest zips.
+
+`npm run regional:repair-connectivity` fixes those maps without classifying the footprint again, so every hex already on a map keeps its role, its side group, and its records. For each split map it adds the bridge cells to the manifest and drops the cut-off pieces that hold no member land. It exports terrain, naming, landmass, and road sides for the bridge cells only, in a temporary folder, and merges those records into the pack, because each of those records depends only on its own cell. Weather, display vectors, `origins --force`, and `economy` are rebuilt for the whole map, and then the pack check runs. A map that passes is re-zipped with `node scripts/zip-regional-data.cjs --region <id>`. A map that still fails is reported and not zipped. A repair takes about two minutes a map. It reads the source data from `--data-root` and `CHELSA_DIR`, like `regional:generate`. Afterward, compare `npm run regional:economy -- --markdown` with Table 2 of `doc/region-summary-1.md`, and update the side-group land counts in Table 1 when bridge cells joined a group.
 
 `regional:generate` skips a step whose output is already complete, so it can be run again after an interruption. A tactical metadata file is complete only when its record count matches the full child set. `regional:extract` restores JSON from the regional archives. These commands are not part of `build`, `start`, or the global `generated:*` scripts.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -16,8 +17,8 @@ from scripts.terrain_pipeline.logging_utils import TRACE_LEVEL
 
 LOGGER = logging.getLogger(__name__)
 
-# Root that holds the tas and pr climatology directories.
-CHELSA_DIR: Final = Path(r"F:\Data\chelsea")
+# Root that holds the tas and pr climatology directories. The CHELSA_DIR environment variable overrides it.
+CHELSA_DIR: Final = Path(os.environ.get("CHELSA_DIR") or r"F:\Data\chelsea")
 # Period encoded in the climatology file names.
 CHELSA_PERIOD: Final = "1981-2010"
 # Raw pixel value CHELSA uses for no measurement.

@@ -11,6 +11,7 @@ from pathlib import Path
 from scripts.terrain_pipeline.config import InputRasterSet
 from scripts.terrain_pipeline.logging_utils import configure_logging
 
+from .connectivity_cli import run_connectivity
 from .density_report import build_density_report, write_density_report
 from .economy_assignment import (
     assign_region_economy,
@@ -98,6 +99,16 @@ def build_parser() -> argparse.ArgumentParser:
     check_choice.add_argument("--region", type=str)
     check_choice.add_argument("--all", action="store_true")
     sub.add_parser("report", parents=[common], help="Write overlay density ratios.")
+    connectivity = sub.add_parser(
+        "connectivity",
+        parents=[common],
+        help="Find maps split into pieces units cannot cross; --repair fixes, rebuilds, and re-zips them.",
+    )
+    connectivity_choice = connectivity.add_mutually_exclusive_group(required=True)
+    connectivity_choice.add_argument("--region", type=str)
+    connectivity_choice.add_argument("--all", action="store_true")
+    connectivity.add_argument("--repair", action="store_true", help="Join split maps and rebuild their packs.")
+    connectivity.add_argument("--data-root", type=str, default="F:/Data")
     return parser
 
 
@@ -362,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{region_id} ERROR")
                     print(exc)
             return 1 if failed else 0
+        if args.command == "connectivity":
+            return run_connectivity(args.region, args.repair, Path(args.data_root))
         if args.command == "economy":
             return run_economy(args.region, args.markdown)
         if args.command == "check":

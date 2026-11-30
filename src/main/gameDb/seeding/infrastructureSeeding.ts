@@ -48,20 +48,37 @@ export function seedHexesFromTerrainMetadata(): void {
   const landMassByH3 = getStrategicLandMassByH3();
   assertTerrainMetadataMatchesHexList(byH3, hexes);
   for (const h3 of hexes) {
-    const classifiedKind = byH3.get(h3);
-    if (!classifiedKind) {
-      logError('gameDb seedHexesFromTerrainMetadata: missing row', new Error(`no classified kind for ${h3}`));
-      throw new Error(`terrain metadata missing h3_index ${h3}`);
-    }
-    const kind = storedStrategicTerrainKind(classifiedKind, landMassByH3.get(h3) ?? null);
-    const terrain = pipelineTerrainToPassability(kind);
-    run('INSERT INTO hexes (h3_index, terrain, terrain_kind, map_role) VALUES (?, ?, ?, ?)', [
-      h3,
-      terrain,
-      kind,
-      loadedHexRole(h3),
-    ]);
+    insertStrategicHexRow(h3, byH3, landMassByH3);
   }
+}
+
+/**
+ * Inserts one `hexes` row from the loaded terrain pack.
+ *
+ * Purpose: New-match seeding and the load-time footprint reconciliation must store a hex's terrain the same way.
+ * When to use: With the classified kinds and land-mass map read from the terrain classification cache, for a hex that has no row yet.
+ * Expected outcome: One row with the stored kind, its passability, and the hex's role on the loaded map.
+ * Exceptions: Throws when the hex has no classified kind, and propagates a database error such as a duplicate key.
+ */
+export function insertStrategicHexRow(
+  h3: string,
+  byH3: ReturnType<typeof getTerrainStrategicKindsFromCache>,
+  landMassByH3: ReturnType<typeof getStrategicLandMassByH3>
+): void {
+  logDebug('gameDb insertStrategicHexRow', { h3 });
+  const classifiedKind = byH3.get(h3);
+  if (!classifiedKind) {
+    logError('gameDb insertStrategicHexRow: missing row', new Error(`no classified kind for ${h3}`));
+    throw new Error(`terrain metadata missing h3_index ${h3}`);
+  }
+  const kind = storedStrategicTerrainKind(classifiedKind, landMassByH3.get(h3) ?? null);
+  const terrain = pipelineTerrainToPassability(kind);
+  run('INSERT INTO hexes (h3_index, terrain, terrain_kind, map_role) VALUES (?, ?, ?, ?)', [
+    h3,
+    terrain,
+    kind,
+    loadedHexRole(h3),
+  ]);
 }
 
 /**
