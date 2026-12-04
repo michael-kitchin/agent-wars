@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any, Final
 
 import h3
@@ -16,6 +17,13 @@ from scripts.terrain_pipeline.metadata_io import write_json_document
 from scripts.terrain_pipeline.resolution_profile import topo_keys_for_resolution
 
 from .footprint import MEMBER_SHARE_MIN, MIN_LAND_KM2, MIN_SEA_RINGS
+from .footprint_fill import (
+    ENCLOSED_HOLE_MAX_CELLS,
+    FILL_MAX_RINGS_FROM_MEMBER_LAND,
+    FILL_MIN_MAP_NEIGHBORS,
+    FOREIGN_FILL_MAX_LAND_SHARE,
+)
+from .naval_passage_catalog import passages_for_region
 from .region_catalog import region_by_id
 from .region_models import HexRole, RegionDefinition, RegionFootprint
 from .region_paths import (
@@ -65,6 +73,41 @@ class RegionManifest:
     footprint: RegionFootprint
 
 
+def fill_rules_document() -> dict[str, Any]:
+    """
+    Why this exists:
+        Give the manifest and the refresh command one list of the fill constants to record.
+    When to use:
+        When writing ``footprint.rules`` in a manifest.
+    What to expect:
+        The four fill keys with the values the code uses now.
+    """
+
+    return {
+        "fill_min_map_neighbors": FILL_MIN_MAP_NEIGHBORS,
+        "fill_max_rings_from_member_land": FILL_MAX_RINGS_FROM_MEMBER_LAND,
+        "foreign_fill_max_land_share": FOREIGN_FILL_MAX_LAND_SHARE,
+        "enclosed_hole_max_cells": ENCLOSED_HOLE_MAX_CELLS,
+    }
+
+
+def naval_passages_document(region_id: str, passages: Mapping[str, tuple[str, ...]]) -> list[dict[str, Any]]:
+    """
+    Why this exists:
+        Write a region's passages in the manifest layout.
+    When to use:
+        When building or refreshing a manifest.
+    What to expect:
+        One object per catalog passage that has cells, in catalog order, with hexes in path order.
+    """
+
+    return [
+        {"id": passage.passage_id, "display_name": passage.display_name, "hexes": list(passages[passage.passage_id])}
+        for passage in passages_for_region(region_id)
+        if passage.passage_id in passages
+    ]
+
+
 def build_manifest_document(
     definition: RegionDefinition,
     footprint: RegionFootprint,
@@ -109,6 +152,7 @@ def build_manifest_document(
                 "desert_trim_reach_km": definition.desert_trim_reach_km,
                 "min_sea_rings": MIN_SEA_RINGS,
                 "minor_island_max_km2": minor_island_max_km2_for(definition.strategic_resolution),
+                **fill_rules_document(),
             },
             "targets": {
                 "land": definition.targets.land,
@@ -131,6 +175,7 @@ def build_manifest_document(
             "road_rail_sides_t": ROAD_RAIL_SIDES_T_FILENAME,
             "road_rail_vectors_t": ROAD_RAIL_VECTORS_T_FILENAME,
         },
+        "naval_passages": naval_passages_document(definition.region_id, footprint.naval_passages),
         "hexes": [
             {"h3_index": cell, "role": footprint.roles[cell].value}
             for cell in footprint.strategic_cells()

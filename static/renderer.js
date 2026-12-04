@@ -14729,11 +14729,13 @@
   var footprint = null;
   var footprintSet = null;
   var hexRoles = null;
+  var navalPassageHexes = null;
   var footprintVersion = 0;
-  function setLoadedStrategicFootprint(hexes, roles) {
+  function setLoadedStrategicFootprint(hexes, roles, passageHexes) {
     footprint = hexes ? [...hexes] : null;
     footprintSet = hexes ? new Set(hexes) : null;
     hexRoles = hexes && roles ? new Map(roles) : null;
+    navalPassageHexes = hexes && passageHexes && passageHexes.size > 0 ? new Set(passageHexes) : null;
     footprintVersion += 1;
   }
   function loadedStrategicFootprintVersion() {

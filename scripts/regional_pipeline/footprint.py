@@ -84,8 +84,10 @@ def classify_footprint(definition: RegionDefinition, candidates: Sequence[Candid
     What to expect:
         Land and neutral roles are in-box only. Sea from the kilometre reach is in-box. The two-ring halo also includes out-of-box water and minor islands.
         The result is one connected piece: a cut-off piece with member land is bridged, and a cut-off piece without any is dropped. A piece that cannot be bridged is kept and logged.
+        After that repair the round fill, the enclosed-hole fill, and the region's naval passages add cells (see ``footprint_fill``), and the repair runs once more.
+        The passages are returned in ``naval_passages``.
     Exceptions:
-        ``ValueError`` when no member land remains.
+        ``ValueError`` when no member land remains, or when a naval passage cell cannot be added or is lost in the final repair.
     """
 
     LOGGER.debug(
@@ -137,21 +139,49 @@ def classify_footprint(definition: RegionDefinition, candidates: Sequence[Candid
             continue
         if _covered_by_sea_ring(cell):
             roles[cell.h3_index] = HexRole.SEA
-    repair = connect_footprint(roles, bridge_roles_for(candidates, roles))
-    if repair.stranded:
-        LOGGER.warning(
-            "Region %s keeps %d cells that no bridge reaches: %s.",
-            definition.region_id,
-            len(repair.stranded),
-            ", ".join(repair.stranded),
-        )
-    roles = dict(repair.roles)
+    roles = _connected_roles(definition.region_id, candidates, roles)
+    # Imported here because footprint_fill depends on this module.
+    from .footprint_fill import fill_enclosed_cells, fill_footprint, passage_roles
+
+    by_id = {cell.h3_index: cell for cell in candidates}
+    roles = fill_footprint(roles, by_id)
+    roles = fill_enclosed_cells(roles, by_id)
+    roles, passages = passage_roles(definition.region_id, definition.strategic_resolution, roles, by_id)
+    # The fills add only cells next to the map, so this repair changes nothing unless a passage joined a cut-off piece.
+    connected = _connected_roles(definition.region_id, candidates, roles)
+    lost = sorted(cell for cells in passages.values() for cell in cells if cell not in connected)
+    if lost:
+        raise ValueError(f"Region {definition.region_id} lost naval passage cells in the connectivity repair: {lost}.")
     return RegionFootprint(
         region_id=definition.region_id,
         strategic_resolution=definition.strategic_resolution,
         tactical_resolution=definition.tactical_resolution,
-        roles=roles,
+        roles=connected,
+        naval_passages=passages,
     )
+
+
+def _connected_roles(
+    region_id: str, candidates: Sequence[CandidateCell], roles: Mapping[str, HexRole]
+) -> dict[str, HexRole]:
+    """
+    Why this exists:
+        Run the connectivity repair and log what it could not join.
+    When to use:
+        Before and after the fills in ``classify_footprint``.
+    What to expect:
+        The repaired roles as a new dict.
+    """
+
+    repair = connect_footprint(roles, bridge_roles_for(candidates, roles))
+    if repair.stranded:
+        LOGGER.warning(
+            "Region %s keeps %d cells that no bridge reaches: %s.",
+            region_id,
+            len(repair.stranded),
+            ", ".join(repair.stranded),
+        )
+    return dict(repair.roles)
 
 
 def sweep_footprint_counts(

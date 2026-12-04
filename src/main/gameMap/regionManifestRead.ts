@@ -43,6 +43,44 @@ export interface RegionManifestHex {
 }
 
 /**
+ * One named naval passage recorded on a region manifest.
+ *
+ * Purpose: A strait or canal must carry ships, so its hexes are stored as at least coastal.
+ * When to use: After `readRegionManifest`, to mark passage hexes on the loaded footprint.
+ * Expected outcome: `hexes` are on the map and listed in path order.
+ * Exceptions: None.
+ */
+export interface RegionManifestNavalPassage {
+  /**
+   * Stable passage id.
+   *
+   * Contract: A non-empty string, unique within a manifest.
+   * When to use: Tests and diagnostics.
+   * Expected outcome: For example `strait_of_gibraltar`.
+   * Exceptions: None.
+   */
+  readonly id: string;
+  /**
+   * Name shown to people.
+   *
+   * Contract: A non-empty string.
+   * When to use: Logs and diagnostics.
+   * Expected outcome: For example `Strait of Gibraltar`.
+   * Exceptions: None.
+   */
+  readonly displayName: string;
+  /**
+   * Passage hexes in path order.
+   *
+   * Contract: Non-empty. Every entry is also a manifest hex. Consecutive entries are neighbors.
+   * When to use: Marking passage hexes, and walking the passage from one sea to the other.
+   * Expected outcome: The first and last hex lie in the two seas the passage joins.
+   * Exceptions: None.
+   */
+  readonly hexes: readonly string[];
+}
+
+/**
  * One side group named by a region manifest.
  *
  * Purpose: The Regional tab and match seeding share these names.
@@ -144,6 +182,15 @@ export interface RegionManifest {
    */
   readonly sideGroups: readonly RegionManifestSideGroup[];
   /**
+   * Named naval passages.
+   *
+   * Contract: Empty when the manifest has no `naval_passages` key. Every hex is on the map.
+   * When to use: Marking passage hexes when the pack is installed.
+   * Expected outcome: One entry per passage, in file order.
+   * Exceptions: None.
+   */
+  readonly navalPassages: readonly RegionManifestNavalPassage[];
+  /**
    * Costs, build gates, and strike size from the manifest economy.
    *
    * Contract: Armor is twice infantry, naval is five times, and air is three times.
@@ -228,6 +275,7 @@ export function readRegionManifestText(text: string, label: string): RegionManif
   const ranks = policy as Record<string, unknown>;
   const hexes = parseHexes(document.hexes, label);
   const sideGroups = parseSideGroups(document.side_groups, label);
+  const navalPassages = parseNavalPassages(document.naval_passages, new Set(hexes.map((hex) => hex.h3Index)), label);
   return {
     regionId,
     displayName,
@@ -241,6 +289,7 @@ export function readRegionManifestText(text: string, label: string): RegionManif
     },
     hexes,
     sideGroups,
+    navalPassages,
     rules: parseEconomy(document.economy, label),
   };
 }
@@ -410,6 +459,40 @@ function parseHexes(value: unknown, manifestPath: string): RegionManifestHex[] {
     });
   }
   return hexes;
+}
+
+/**
+ * Parses the optional naval-passage array.
+ *
+ * Purpose: Passage hexes are stored as coastal, so a malformed or off-map entry must stop the load instead of mislabeling terrain.
+ * When to use: From `readRegionManifestText`, after the hexes are parsed.
+ * Expected outcome: One passage per entry, or an empty list when the key is missing.
+ * Exceptions: Throws when the value is not an array, an entry has no id or display name, `hexes` is empty or holds a non-string, or a hex is not on the map.
+ */
+function parseNavalPassages(value: unknown, hexIds: ReadonlySet<string>, manifestPath: string): RegionManifestNavalPassage[] {
+  if (value === undefined) return [];
+  try {
+    if (!Array.isArray(value)) throw new Error(`${manifestPath}: naval_passages must be an array`);
+    return value.map((row, index) => {
+      const record = (row ?? {}) as { id?: unknown; display_name?: unknown; hexes?: unknown };
+      if (typeof record.id !== 'string' || record.id.length === 0) {
+        throw new Error(`${manifestPath}: naval_passages[${index}] needs an id`);
+      }
+      if (typeof record.display_name !== 'string' || record.display_name.length === 0) {
+        throw new Error(`${manifestPath}: naval passage ${record.id} needs a display_name`);
+      }
+      const hexes = record.hexes;
+      if (!Array.isArray(hexes) || hexes.length === 0 || !hexes.every((hex) => typeof hex === 'string')) {
+        throw new Error(`${manifestPath}: naval passage ${record.id} needs a list of hexes`);
+      }
+      const offMap = (hexes as string[]).find((hex) => !hexIds.has(hex));
+      if (offMap) throw new Error(`${manifestPath}: naval passage ${record.id} hex ${offMap} is not on the map`);
+      return { id: record.id, displayName: record.display_name, hexes: hexes as string[] };
+    });
+  } catch (err) {
+    logError('regionManifestRead parseNavalPassages', { manifestPath, err });
+    throw err;
+  }
 }
 
 /**

@@ -13,6 +13,8 @@ import {
   storedStrategicTerrainKind,
   type StrategicLandMassRecord,
 } from '../shared/landTraversalStrategic';
+import { isLoadedNavalPassageHex } from '../shared/loadedStrategicFootprint';
+import { storedKindWithNavalPassage } from '../shared/navalPassageTerrain';
 
 /**
  * One tactical cell after classification, before the stored-parent comparison.
@@ -104,7 +106,7 @@ export type TacticalOverrideRow = {
  *
  * Purpose: The override comparison must use the same label the database stores, because readers fall back to that label.
  * When to use: Once per snapshot build, after `strategicKindByH3` and the land-mass map exist.
- * Expected outcome: One entry per input hex. `water` becomes `coastal` only when `storedStrategicTerrainKind` says so. Every other kind is unchanged.
+ * Expected outcome: One entry per input hex. `water` becomes `coastal` only when `storedStrategicTerrainKind` says so. A hex on a naval passage of the loaded map is then raised to at least `coastal` by `storedKindWithNavalPassage`. Every other kind is unchanged.
  * Exceptions: None.
  */
 export function buildStoredStrategicKindByH3(
@@ -116,7 +118,10 @@ export function buildStoredStrategicKindByH3(
   });
   const stored = new Map<string, PipelineTerrainKind>();
   for (const [h3, kind] of strategicKindByH3) {
-    stored.set(h3, storedStrategicTerrainKind(kind, landMassByH3.get(h3) ?? null));
+    stored.set(
+      h3,
+      storedKindWithNavalPassage(storedStrategicTerrainKind(kind, landMassByH3.get(h3) ?? null), isLoadedNavalPassageHex(h3))
+    );
   }
   return stored;
 }

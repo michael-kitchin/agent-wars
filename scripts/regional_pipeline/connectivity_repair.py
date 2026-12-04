@@ -41,7 +41,7 @@ from .regional_steps import RunOptions, run_region_steps
 LOGGER = logging.getLogger(__name__)
 
 # Candidate reach used when looking for bridge cells. It matches the footprint command's widest sweep.
-_CANDIDATE_REACH_KM: Final = 800.0
+CANDIDATE_REACH_KM: Final = 800.0
 # Node script that archives regional JSON. The repair calls it so zip bytes match the normal zip command.
 _ZIP_SCRIPT: Final = Path("scripts/zip-regional-data.cjs")
 
@@ -88,7 +88,7 @@ class RepairOutcome:
     failures: tuple[str, ...]
 
 
-def _read_document(paths: RegionPaths) -> dict[str, Any]:
+def read_manifest_document(paths: RegionPaths) -> dict[str, Any]:
     """
     Why this exists:
         Load a manifest as the raw document, so keys this module does not edit are kept.
@@ -103,12 +103,12 @@ def _read_document(paths: RegionPaths) -> dict[str, Any]:
     return json.loads(paths.manifest.read_text(encoding="utf-8"))
 
 
-def _roles(document: dict[str, Any]) -> dict[str, HexRole]:
+def manifest_roles(document: dict[str, Any]) -> dict[str, HexRole]:
     """
     Why this exists:
         Turn the manifest hex list into the role map the connectivity helpers read.
     When to use:
-        After ``_read_document``.
+        After ``read_manifest_document``.
     What to expect:
         Cell id to role for every manifest hex.
     """
@@ -133,7 +133,7 @@ def check_connectivity(region_ids: Sequence[str], root: Path = REGIONS_ROOT) -> 
         if not paths.manifest.is_file():
             LOGGER.info("No manifest for %s; skipped.", region_id)
             continue
-        roles = _roles(_read_document(paths))
+        roles = manifest_roles(read_manifest_document(paths))
         pieces = tuple(tuple(piece) for piece in isolated_cells(roles))
         land = sum(1 for piece in pieces for cell in piece if roles[cell] is HexRole.LAND)
         results.append(RegionConnectivity(region_id=region_id, pieces=pieces, stranded_land=land))
@@ -191,8 +191,8 @@ def plan_region_repair(region_id: str, inputs: FootprintInputs) -> ConnectivityR
     """
 
     LOGGER.debug("plan_region_repair region=%s.", region_id)
-    roles = _roles(_read_document(RegionPaths.for_region(region_id)))
-    candidates = build_footprint_candidates(region_by_id(region_id), inputs, _CANDIDATE_REACH_KM)
+    roles = manifest_roles(read_manifest_document(RegionPaths.for_region(region_id)))
+    candidates = build_footprint_candidates(region_by_id(region_id), inputs, CANDIDATE_REACH_KM)
     return connect_footprint(roles, bridge_roles_for(candidates, roles))
 
 
@@ -254,7 +254,7 @@ def merge_repaired_files(region_id: str, repair: ConnectivityRepair, scratch_roo
 
     LOGGER.debug("merge_repaired_files region=%s.", region_id)
     paths = RegionPaths.for_region(region_id)
-    document = _read_document(paths)
+    document = read_manifest_document(paths)
     _rewrite_hexes(document, dict(repair.roles))
     write_json_document(paths.manifest, document)
     dropped = set(repair.dropped)

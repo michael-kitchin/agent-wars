@@ -70,6 +70,41 @@ function manifestText(schema: string, armorCost: number): string {
   });
 }
 
+/**
+ * Builds a manifest text with two hexes and the given naval passages.
+ *
+ * Purpose: The passage parser needs hexes to check against.
+ * When to use: The naval-passage tests.
+ * Expected outcome: Valid manifest JSON whose `naval_passages` is the given value, or absent when undefined.
+ * Exceptions: None.
+ */
+function manifestWithPassages(passages: unknown): string {
+  const document = JSON.parse(manifestText('1.2.0', 20)) as Record<string, unknown>;
+  document.hexes = [
+    { h3_index: '83391afffffffff', role: 'sea' },
+    { h3_index: '8339adfffffffff', role: 'sea' },
+  ];
+  if (passages !== undefined) document.naval_passages = passages;
+  return JSON.stringify(document);
+}
+
+test('a manifest without naval passages has none', () => {
+  assert.deepEqual(readRegionManifestText(manifestWithPassages(undefined), 'sample').navalPassages, []);
+});
+
+test('naval passages are read with their hexes in order', () => {
+  const entry = { id: 'strait', display_name: 'Strait', hexes: ['8339adfffffffff', '83391afffffffff'] };
+  const [passage] = readRegionManifestText(manifestWithPassages([entry]), 'sample').navalPassages;
+  assert.deepEqual(passage, { id: 'strait', displayName: 'Strait', hexes: entry.hexes });
+});
+
+test('a naval passage with a hex off the map or without an id is rejected', () => {
+  const offMap = { id: 'strait', display_name: 'Strait', hexes: ['8339adfffffffff', '8339a0fffffffff'] };
+  assert.throws(() => readRegionManifestText(manifestWithPassages([offMap]), 'sample'), /is not on the map/);
+  const noId = { display_name: 'Strait', hexes: ['8339adfffffffff'] };
+  assert.throws(() => readRegionManifestText(manifestWithPassages([noId]), 'sample'), /needs an id/);
+});
+
 test('schema versions compare as integers', () => {
   assert.ok(compareManifestSchemaVersion('1.1.0', '1.2.0') < 0);
   assert.ok(compareManifestSchemaVersion('1.2.0', '1.10.0') < 0);

@@ -12,6 +12,8 @@ from scripts.terrain_pipeline.config import InputRasterSet
 from scripts.terrain_pipeline.logging_utils import configure_logging
 
 from .connectivity_cli import run_connectivity
+from .footprint_refresh_cli import run_footprint_refresh
+from .sea_bodies_cli import run_sea_bodies
 from .density_report import build_density_report, write_density_report
 from .economy_assignment import (
     assign_region_economy,
@@ -109,6 +111,20 @@ def build_parser() -> argparse.ArgumentParser:
     connectivity_choice.add_argument("--all", action="store_true")
     connectivity.add_argument("--repair", action="store_true", help="Join split maps and rebuild their packs.")
     connectivity.add_argument("--data-root", type=str, default="F:/Data")
+    sea_bodies = sub.add_parser("sea-bodies", parents=[common], help="List each map's connected seas.")
+    sea_choice = sea_bodies.add_mutually_exclusive_group(required=True)
+    sea_choice.add_argument("--region", type=str)
+    sea_choice.add_argument("--all", action="store_true")
+    refresh = sub.add_parser(
+        "refresh-footprint",
+        parents=[common],
+        help="Add the cells and naval passages the current footprint rules call for to stored packs.",
+    )
+    refresh_choice = refresh.add_mutually_exclusive_group(required=True)
+    refresh_choice.add_argument("--region", type=str)
+    refresh_choice.add_argument("--all", action="store_true")
+    refresh.add_argument("--dry-run", action="store_true", help="Print what would change and write nothing.")
+    refresh.add_argument("--data-root", type=str, default="F:/Data")
     return parser
 
 
@@ -375,6 +391,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if failed else 0
         if args.command == "connectivity":
             return run_connectivity(args.region, args.repair, Path(args.data_root))
+        if args.command == "refresh-footprint":
+            return run_footprint_refresh(args.region, args.dry_run, Path(args.data_root))
+        if args.command == "sea-bodies":
+            return run_sea_bodies(args.region)
         if args.command == "economy":
             return run_economy(args.region, args.markdown)
         if args.command == "check":

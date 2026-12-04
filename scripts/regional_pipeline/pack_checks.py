@@ -19,6 +19,7 @@ from .region_manifest import (
     RegionManifest,
     read_manifest,
 )
+from .sea_bodies import passage_results, region_kinds, sea_bodies
 from .regional_economy import balance_to_json, economy_to_json
 from .region_paths import REGIONS_ROOT, RegionPaths
 
@@ -184,7 +185,28 @@ def check_region_pack(region_id: str, root: Path = REGIONS_ROOT) -> list[CheckRe
     results.extend(_vector_results(paths.road_rail_vectors_t))
     results.extend(_side_group_results(paths))
     results.extend(_economy_results(paths, region_id, root))
+    results.extend(_sea_results(region_id, root))
     return results
+
+
+def _sea_results(region_id: str, root: Path) -> list[CheckResult]:
+    """
+    Why this exists:
+        Report a pack's seas and check each naval passage joins its two seas.
+    When to use:
+        From ``check_region_pack``, last, because it parses the large tactical file again.
+    What to expect:
+        A ``sea-bodies`` PASS listing body sizes, then one result per passage. A missing file is a single SKIP.
+    """
+
+    try:
+        document, kinds = region_kinds(region_id, root)
+    except FileNotFoundError as exc:
+        return [CheckResult("sea-bodies", "SKIP", f"file missing: {exc.filename}")]
+    on_map = {entry["h3_index"] for entry in document["hexes"]}
+    bodies = sea_bodies({cell: kind for cell, kind in kinds.items() if cell in on_map})
+    sizes = "/".join(str(len(body)) for body in bodies)
+    return [CheckResult("sea-bodies", "PASS", sizes), *passage_results(document, kinds)]
 
 
 def _naming_results(

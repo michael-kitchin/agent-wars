@@ -109,7 +109,8 @@ class FootprintTests(unittest.TestCase):
             if cell not in {self.origin, self.ring1, self.ring2}
         ]
         roles = classify_footprint(_definition(sea_reach_km=0.0), [land, major, minor, *water]).roles
-        self.assertNotIn(self.ring1, roles)
+        # Major land is never sea. Surrounded by the map, it joins as a neutral border.
+        self.assertEqual(HexRole.NEUTRAL_BORDER, roles[self.ring1])
         self.assertEqual(HexRole.SEA, roles[self.ring2])
 
     def test_sea_ring_keeps_an_existing_neutral_border(self) -> None:
@@ -149,6 +150,11 @@ class FootprintTests(unittest.TestCase):
         roles = classify_footprint(_definition(desert_trim_reach_km=150.0), [settled, remote]).roles
         self.assertEqual(HexRole.LAND, roles[self.origin])
         self.assertNotIn(self.ring4, roles)
+
+    def test_region_without_passages_has_no_passage_cells(self) -> None:
+        area = h3.cell_area(self.origin, unit="km^2")
+        land = _cell(self.origin, land=area, member=area, settled=True)
+        self.assertEqual({}, dict(classify_footprint(_definition(), [land]).naval_passages))
 
     def test_no_member_land_raises(self) -> None:
         water = _cell(self.origin, land=0.0, member=0.0, settled=False)

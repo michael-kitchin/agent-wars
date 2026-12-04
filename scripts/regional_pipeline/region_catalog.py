@@ -88,7 +88,7 @@ def _region(
 REGION_DEFINITIONS: Final[tuple[RegionDefinition, ...]] = (
     _region("western_europe", "Western Europe", 3, 6, _whole("AUT", "BEL", "CHE", "DEU", "FRA", "LIE", "LUX", "MCO", "NLD"), _box(41, 56, -5.5, 17.5), 425, 425, None, _targets(136, 38, 91)),
     _region("southern_europe", "Southern Europe", 3, 6, _whole("ALB", "AND", "BIH", "ESP", "GIB", "GRC", "HRV", "ITA", "KOS", "MKD", "MLT", "MNE", "PRT", "SMR", "SRB", "SVN", "VAT"), _box(34.5, 47.5, -10, 30), 450, 0, None, _targets(189, 99, 0)),
-    _region("northern_europe", "Northern Europe", 3, 6, _whole("ALD", "DNK", "EST", "FIN", "FRO", "GBR", "GGY", "IMN", "IRL", "ISL", "JEY", "LTU", "LVA", "NOR", "SWE"), _box(49, 66, -25, 32), 125, 0, None, _targets(243, 68, 0)),
+    _region("northern_europe", "Northern Europe", 3, 6, _whole("ALD", "DNK", "EST", "FIN", "FRO", "GBR", "GGY", "IMN", "IRL", "ISL", "JEY", "LTU", "LVA", "NOR", "SWE"), _box(49, 67, -25, 32), 125, 0, None, _targets(243, 68, 0)),
     _region("eastern_europe", "Eastern Europe", 2, 5, _whole("BGR", "BLR", "CZE", "HUN", "MDA", "POL", "ROU", "RUS", "SVK", "UKR"), _box(40, 82, 12, -168), 550, 0, None, _targets(308, 42, 0)),
     _region(
         "northern_america",

@@ -18,6 +18,9 @@ Each region is a directory under `data/generated/regions/<region_id>/`:
 
 A strategic cell is member land when it has at least 1 km² of land and at least half of that land belongs to a member country. Water within the sea reach of member land is sea. Every region also keeps water, and non-member land that is only a minor island, within two hexes of member land. A minor island is a land polygon smaller than one average strategic hex. A larger landmass is not given a sea role. Cells that already have a role, including a neutral border, are left alone. The two-ring halo is not clipped by the centroid window. Other land within the neutral reach is a neutral border. Libya, Egypt, and Sudan also drop unsettled member land farther than the desert-trim reach from settled member land.
 
+After those roles and the connectivity repair, `footprint_fill.py` closes gaps. The round fill adds a cell that is within `FILL_MAX_RINGS_FROM_MEMBER_LAND` (4) hexes of member land and has at least `FILL_MIN_MAP_NEIGHBORS` (3) neighbors on the map, and repeats until nothing joins. It adds water and minor islands as sea, member land outside the centroid window as land, and foreign land that covers at most `FOREIGN_FILL_MAX_LAND_SHARE` (half) of the hex as a neutral border, on every map. Then a hole of at most `ENCLOSED_HOLE_MAX_CELLS` (7) off-map cells that the map surrounds joins whole, including trimmed desert and foreign land. Larger trimmed areas stay off the map.
+
+Named straits and canals are listed in `naval_passage_catalog.py` as waypoints. Every cell on the grid path through a passage's waypoints joins the map (water as sea, member land as land, other land as a neutral border), and the manifest records the cells under `naval_passages`, in path order. The game stores a passage hex as coastal unless it is already water or coastal, so ships can cross it. `sea_bodies.py` repeats that rule on a stored pack, and `regional:check` fails a pack whose passage does not join its two seas.
 Units never leave the footprint, so the classified footprint must be one connected piece. After every other role is assigned, a cut-off piece that holds member land is joined to its nearest neighbor piece by every cell on the shortest chains between them. Bridge cells are water or minor islands, which become sea, or in-box member land that the desert trim removed, which comes back as land. A bridge never crosses a non-member landmass. A cut-off piece with no member land is dropped. A piece no bridge reaches is kept and logged as a warning, and `regional:check` fails on it. The logic is in `footprint_connectivity.py`.
 
 Reaches were chosen as the 25 km step from 0 to 800 closest to the map's target counts, with ties toward the smaller reach. The table, the Burkina Faso addition, the Libya trim, and the land counts that remain more than 10% off are in `.spec/regional-footprint-tuning-results.md`.
@@ -52,6 +55,12 @@ From the repository root. Natural Earth, the EarthEnv rasters, and the extra sha
 6. `npm run regional:check`
 7. `npm run regional:report`
 8. `npm run regional:zip` (add `--region <id>` to archive only that region)
+
+### Refreshing Footprints
+
+`npm run regional:refresh-footprint` applies the current footprint rules to the stored packs. It classifies each region again, compares the result with the stored manifest, and only adds cells and passages: a stored cell that the new rules would drop or give another role is reported as a `CONFLICT`, and that region is left alone. Add `--dry-run` to the command to print the added role counts and the passage ids and write nothing. A full run reads the source data and takes one to two hours. Each added cell gets terrain, naming, landmass, and road-side records through the same per-cell export and merge the connectivity repair uses, so every cell already on the map keeps its role, side group, and records. Weather, display vectors, origins, and the economy are rebuilt for the whole map, the pack check runs, and a map that passes is re-zipped. Compare `npm run regional:economy -- --markdown` with Table 2 of `doc/region-summary-1.md` afterward.
+
+`npm run regional:sea-bodies` lists each stored map's connected seas, using the game's stored-terrain rule. A map should have one sea except where a lake or an inland sea is separate in reality.
 
 ### Repairing a Split Map
 

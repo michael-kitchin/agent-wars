@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 
@@ -180,6 +180,8 @@ class RegionFootprint:
     tactical_resolution: int
     # Strategic cell id to role. Wrapped so callers cannot mutate it.
     roles: Mapping[str, HexRole]
+    # Naval passage id to its cells in path order. Every listed cell is also in ``roles``.
+    naval_passages: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """
@@ -192,6 +194,7 @@ class RegionFootprint:
         """
 
         object.__setattr__(self, "roles", MappingProxyType(dict(self.roles)))
+        object.__setattr__(self, "naval_passages", MappingProxyType(dict(self.naval_passages)))
 
     def strategic_cells(self) -> list[str]:
         """

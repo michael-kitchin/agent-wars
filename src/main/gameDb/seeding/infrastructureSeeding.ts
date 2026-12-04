@@ -1,6 +1,8 @@
-import { logDebug, logError } from '../../logger';
+import { logDebug, logError, logTrace } from '../../logger';
 import { storedStrategicTerrainKind } from '../../../shared/landTraversalStrategic';
-import { loadedHexRole } from '../../../shared/loadedStrategicFootprint';
+import { isLoadedNavalPassageHex, loadedHexRole } from '../../../shared/loadedStrategicFootprint';
+import { storedKindWithNavalPassage } from '../../../shared/navalPassageTerrain';
+import type { PassabilityTerrain, PipelineTerrainKind } from '../../../shared/pipelineTerrain';
 import { getOrderedHexList } from '../../mapData';
 import { assertTerrainMetadataMatchesHexList } from '../../terrainMetadataLoad';
 import {
@@ -53,6 +55,32 @@ export function seedHexesFromTerrainMetadata(): void {
 }
 
 /**
+ * Works out the terrain a strategic hex is stored with.
+ *
+ * Purpose: New-match seeding and the save reconcile must store a hex's terrain the same way, including the rule that a naval passage hex is at least coastal.
+ * When to use: With the classified kinds and land-mass map read from the terrain classification cache.
+ * Expected outcome: The stored kind and its passability bucket for the hex.
+ * Exceptions: Throws when the hex has no classified kind.
+ */
+export function storedStrategicHexTerrain(
+  h3: string,
+  byH3: ReturnType<typeof getTerrainStrategicKindsFromCache>,
+  landMassByH3: ReturnType<typeof getStrategicLandMassByH3>
+): { terrain: PassabilityTerrain; kind: PipelineTerrainKind } {
+  logTrace('gameDb storedStrategicHexTerrain', { h3 });
+  const classifiedKind = byH3.get(h3);
+  if (!classifiedKind) {
+    logError('gameDb storedStrategicHexTerrain: missing row', new Error(`no classified kind for ${h3}`));
+    throw new Error(`terrain metadata missing h3_index ${h3}`);
+  }
+  const kind = storedKindWithNavalPassage(
+    storedStrategicTerrainKind(classifiedKind, landMassByH3.get(h3) ?? null),
+    isLoadedNavalPassageHex(h3)
+  );
+  return { terrain: pipelineTerrainToPassability(kind), kind };
+}
+
+/**
  * Inserts one `hexes` row from the loaded terrain pack.
  *
  * Purpose: New-match seeding and the load-time footprint reconciliation must store a hex's terrain the same way.
@@ -66,13 +94,7 @@ export function insertStrategicHexRow(
   landMassByH3: ReturnType<typeof getStrategicLandMassByH3>
 ): void {
   logDebug('gameDb insertStrategicHexRow', { h3 });
-  const classifiedKind = byH3.get(h3);
-  if (!classifiedKind) {
-    logError('gameDb insertStrategicHexRow: missing row', new Error(`no classified kind for ${h3}`));
-    throw new Error(`terrain metadata missing h3_index ${h3}`);
-  }
-  const kind = storedStrategicTerrainKind(classifiedKind, landMassByH3.get(h3) ?? null);
-  const terrain = pipelineTerrainToPassability(kind);
+  const { terrain, kind } = storedStrategicHexTerrain(h3, byH3, landMassByH3);
   run('INSERT INTO hexes (h3_index, terrain, terrain_kind, map_role) VALUES (?, ?, ?, ?)', [
     h3,
     terrain,

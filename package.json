@@ -63,6 +63,8 @@
     "regional:economy": "python -m scripts.regional_pipeline.regional_cli economy --all",
     "regional:report": "python -m scripts.regional_pipeline.regional_cli report",
     "regional:zip": "node scripts/zip-regional-data.cjs",
+    "regional:sea-bodies": "python -m scripts.regional_pipeline.regional_cli sea-bodies --all",
+    "regional:refresh-footprint": "python -m scripts.regional_pipeline.regional_cli refresh-footprint --all",
     "regional:connectivity": "python -m scripts.regional_pipeline.regional_cli connectivity --all",
     "regional:repair-connectivity": "python -m scripts.regional_pipeline.regional_cli connectivity --all --repair --verbose",
     "regional:extract": "node scripts/extract-regional-data.cjs",

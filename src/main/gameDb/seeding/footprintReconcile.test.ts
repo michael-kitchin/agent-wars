@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { latLngToCell } from 'h3-js';
 import type { NewGameSeatInput } from '../../../shared/ipc/ordersTypes';
-import { loadedStrategicFootprint } from '../../../shared/loadedStrategicFootprint';
+import { loadedHexRole, loadedStrategicFootprint, setLoadedStrategicFootprint } from '../../../shared/loadedStrategicFootprint';
 import { closeGameDatabaseForTests, dbGetAll, dbGetOne, dbRun, openExistingGameDatabaseAt } from '../../gameDb';
 import { listGameMaps } from '../../gameMap/listGameMaps';
 import { withSeatedTempGameDb } from '../../testSupport/withSeatedTempGameDb';
@@ -95,12 +95,12 @@ test('reconciliation adds map hexes a save lacks and removes empty off-map hexes
   withSeatedTempGameDb('aw-footprint-reconcile-', { gameMapId: 'caribbean', seats }, () => {
     const { missing, missingRow, dropped, occupied } = makeSaveDisagreeWithMap();
     const result = reconcileSavedHexesWithFootprint();
-    assert.deepEqual(result, { added: [missing], removed: [dropped], keptWithUnits: [occupied] });
+    assert.deepEqual(result, { added: [missing], removed: [dropped], keptWithUnits: [occupied], relabeled: [] });
     assert.deepEqual(hexRow(missing), missingRow);
     assert.equal(hexRow(dropped), undefined);
     assert.equal(perHexRowCount(dropped), 0);
     assert.ok(hexRow(occupied), 'a hex with a unit stays');
-    assert.deepEqual(reconcileSavedHexesWithFootprint(), { added: [], removed: [], keptWithUnits: [occupied] });
+    assert.deepEqual(reconcileSavedHexesWithFootprint(), { added: [], removed: [], keptWithUnits: [occupied], relabeled: [] });
   });
 });
 
@@ -122,5 +122,31 @@ test('opening a saved match matches its hexes to the loaded map', (t) => {
     assert.ok(!stored.has(dropped));
     assert.ok(stored.has(occupied));
     assert.deepEqual([...stored].filter((h3Index) => h3Index !== occupied).sort(), [...footprint].sort());
+  });
+});
+
+test('reconciliation relabels a saved naval passage hex and leaves other hexes alone', (t) => {
+  const seats = caribbeanSeats();
+  if (!seats) {
+    t.skip('the Caribbean pack is not listed');
+    return;
+  }
+  withSeatedTempGameDb('aw-footprint-passage-', { gameMapId: 'caribbean', seats }, () => {
+    const footprint = [...(loadedStrategicFootprint() ?? [])];
+    const roles = new Map(footprint.map((h3Index) => [h3Index, loadedHexRole(h3Index) ?? 'sea']));
+    const landHex = dbGetOne<{ h3_index: string }>(
+      "SELECT h3_index FROM hexes WHERE terrain = 'land' ORDER BY h3_index LIMIT 1"
+    )?.h3_index;
+    assert.ok(landHex, 'expected a land hex');
+    try {
+      setLoadedStrategicFootprint(footprint, roles, new Set([landHex!]));
+      const result = reconcileSavedHexesWithFootprint();
+      assert.deepEqual(result.relabeled, [landHex]);
+      assert.equal(hexRow(landHex!)?.terrain, 'coastal');
+      assert.equal(hexRow(landHex!)?.terrain_kind, 'coastal');
+      assert.deepEqual(reconcileSavedHexesWithFootprint().relabeled, []);
+    } finally {
+      setLoadedStrategicFootprint(footprint, roles);
+    }
   });
 });

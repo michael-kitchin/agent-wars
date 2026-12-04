@@ -188,7 +188,8 @@ function installRegionalPack(id: RegionalGameMapId): void {
     const role = hex.role === 'land' || hex.role === 'member_land' ? 'member_land' : hex.role;
     roles.set(hex.h3Index, role);
   }
-  setLoadedStrategicFootprint(manifest.hexes.map((hex) => hex.h3Index), roles);
+  const passageHexes = new Set(manifest.navalPassages.flatMap((passage) => passage.hexes));
+  setLoadedStrategicFootprint(manifest.hexes.map((hex) => hex.h3Index), roles, passageHexes);
   installSideGroupHomes(sideGroupsFromManifest(manifest));
   setActiveGameMap(profile);
   loadTacticalOriginAreas(directory);

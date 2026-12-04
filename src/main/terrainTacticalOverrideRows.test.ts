@@ -3,6 +3,7 @@
  */
 
 import * as assert from 'assert';
+import { setLoadedStrategicFootprint } from '../shared/loadedStrategicFootprint';
 import type { PipelineTerrainKind } from '../shared/pipelineTerrain';
 import type { StrategicLandMassRecord } from '../shared/landTraversalStrategic';
 import {
@@ -185,6 +186,33 @@ function testLoadedCellsResolveToClassifiedKind(): void {
 }
 
 /**
+ * A forest parent on a naval passage stores as coastal, so its forest children keep their own rows.
+ *
+ * Purpose: A strait hex is mostly land. Ships cross it because the stored kind is raised to coastal, and the land children must not inherit that label.
+ * When to use: Direct run of this file.
+ * Expected outcome: The passage parent stores as coastal, an ordinary forest parent stays forest, and the passage's forest child has a row.
+ * Exceptions: Propagates assertion failures.
+ */
+function testNavalPassageParentStoresAsCoastal(): void {
+  const passage = '8139bffffffffff';
+  const ordinary = '8139affffffffff';
+  const classified = new Map<string, PipelineTerrainKind>([
+    [passage, 'forest'],
+    [ordinary, 'forest'],
+  ]);
+  try {
+    setLoadedStrategicFootprint([passage, ordinary], new Map(), new Set([passage]));
+    const stored = buildStoredStrategicKindByH3(classified, new Map());
+    assert.strictEqual(stored.get(passage), 'coastal');
+    assert.strictEqual(stored.get(ordinary), 'forest');
+    const rows = buildTacticalOverrideRows([cell('8439ac1ffffffff', passage, 'forest')], stored);
+    assert.deepStrictEqual(rows.map((row) => row.terrainKind), ['forest']);
+  } finally {
+    setLoadedStrategicFootprint(null);
+  }
+}
+
+/**
  * Runs the override-row contracts.
  *
  * Purpose: Entry point for `node dist/main/terrainTacticalOverrideRows.test.js`.
@@ -198,6 +226,7 @@ function main(): void {
   testPlainsParentIsUnchanged();
   testMissingParentThrows();
   testLoadedCellsResolveToClassifiedKind();
+  testNavalPassageParentStoresAsCoastal();
   console.log('terrainTacticalOverrideRows.test: ok');
 }
 

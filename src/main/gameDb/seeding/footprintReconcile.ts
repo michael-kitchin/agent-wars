@@ -1,19 +1,19 @@
 import { logDebug, logError, logInfo } from '../../logger';
-import { loadedStrategicFootprint } from '../../../shared/loadedStrategicFootprint';
+import { isLoadedNavalPassageHex, loadedStrategicFootprint } from '../../../shared/loadedStrategicFootprint';
 import {
   ensureTerrainClassificationCacheLoaded,
   getStrategicLandMassByH3,
   getTerrainStrategicKindsFromCache,
 } from '../../terrainClassificationCache';
 import { getAll, hasDbHandle, run } from '../dbConnection';
-import { insertStrategicHexRow } from './infrastructureSeeding';
+import { insertStrategicHexRow, storedStrategicHexTerrain } from './infrastructureSeeding';
 
 /**
  * What reconciling a saved match's hexes with the loaded map changed.
  *
  * Purpose: The caller logs it, and tests check each list.
  * When to use: Returned by `reconcileSavedHexesWithFootprint`.
- * Expected outcome: Sorted hex ids in each list. All three are empty when the save already matched the map.
+ * Expected outcome: Sorted hex ids in each list. All four are empty when the save already matched the map.
  * Exceptions: None.
  */
 export interface FootprintReconcileResult {
@@ -44,6 +44,15 @@ export interface FootprintReconcileResult {
    * Exceptions: None.
    */
   readonly keptWithUnits: readonly string[];
+  /**
+   * Saved naval passage hexes whose stored terrain was updated.
+   *
+   * Contract: Each one now has the terrain and kind the loaded pack stores for it.
+   * When to use: Read after `reconcileSavedHexesWithFootprint` returns.
+   * Expected outcome: Sorted hex ids; empty when every saved passage hex already matched.
+   * Exceptions: None.
+   */
+  readonly relabeled: readonly string[];
 }
 
 /**
@@ -83,32 +92,46 @@ function removeOffMapHex(h3Index: string): void {
  *
  * Purpose: A regenerated regional pack can add or drop hexes. The main process reads the map from the pack while the renderer reads the save's rows, so a save made on the older pack would show hex codes, terrain, and home outlines that disagree with what the commanders are told.
  * When to use: When an existing match database is opened, after its map has loaded and before infrastructure rows are backfilled. A global match has no loaded footprint and is left alone.
- * Expected outcome: A map hex with no row is inserted from the pack with no controller. A saved hex off the map with no unit on it is removed with its per-hex rows. One that still holds a unit is kept and logged. Runs in one transaction.
+ * Expected outcome: A map hex with no row is inserted from the pack with no controller. A saved hex off the map with no unit on it is removed with its per-hex rows. One that still holds a unit is kept and logged. A saved naval passage hex whose terrain differs from the pack's is relabeled, which is the one case where an existing match's stored terrain changes. Runs in one transaction.
  * Exceptions: Throws when the pack has no terrain for an added hex; the transaction is rolled back.
  */
 export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
   logDebug('gameDb reconcileSavedHexesWithFootprint');
   const footprint = loadedStrategicFootprint();
-  const empty: FootprintReconcileResult = { added: [], removed: [], keptWithUnits: [] };
+  const empty: FootprintReconcileResult = { added: [], removed: [], keptWithUnits: [], relabeled: [] };
   if (!footprint || !hasDbHandle()) return empty;
-  const saved = new Set(getAll<{ h3Index: string }>('SELECT h3_index AS h3Index FROM hexes').map((row) => row.h3Index));
-  if (saved.size === 0) return empty;
+  const savedRows = getAll<{ h3Index: string; terrain: string; kind: string | null }>(
+    'SELECT h3_index AS h3Index, terrain, terrain_kind AS kind FROM hexes'
+  );
+  if (savedRows.length === 0) return empty;
+  const saved = new Set(savedRows.map((row) => row.h3Index));
   const onMap = new Set(footprint);
   const missing = footprint.filter((h3Index) => !saved.has(h3Index)).sort();
   const offMap = [...saved].filter((h3Index) => !onMap.has(h3Index)).sort();
-  if (missing.length === 0 && offMap.length === 0) return empty;
+  const savedPassageRows = savedRows.filter((row) => isLoadedNavalPassageHex(row.h3Index));
+  if (missing.length === 0 && offMap.length === 0 && savedPassageRows.length === 0) return empty;
   const occupied = new Set(getAll<{ h3Index: string }>('SELECT DISTINCT h3_index AS h3Index FROM units').map((row) => row.h3Index));
   const removed = offMap.filter((h3Index) => !occupied.has(h3Index));
   const keptWithUnits = offMap.filter((h3Index) => occupied.has(h3Index));
+  const relabeled: string[] = [];
   let began = false;
   try {
+    const needsTerrain = missing.length > 0 || savedPassageRows.length > 0;
+    if (needsTerrain) ensureTerrainClassificationCacheLoaded();
+    const byH3 = needsTerrain ? getTerrainStrategicKindsFromCache() : new Map();
+    const landMassByH3 = needsTerrain ? getStrategicLandMassByH3() : new Map();
+    for (const row of savedPassageRows) {
+      const { terrain, kind } = storedStrategicHexTerrain(row.h3Index, byH3, landMassByH3);
+      if (row.terrain !== terrain || row.kind !== kind) relabeled.push(row.h3Index);
+    }
+    relabeled.sort();
+    if (missing.length === 0 && removed.length === 0 && keptWithUnits.length === 0 && relabeled.length === 0) return empty;
     run('BEGIN');
     began = true;
-    if (missing.length > 0) {
-      ensureTerrainClassificationCacheLoaded();
-      const byH3 = getTerrainStrategicKindsFromCache();
-      const landMassByH3 = getStrategicLandMassByH3();
-      for (const h3Index of missing) insertStrategicHexRow(h3Index, byH3, landMassByH3);
+    for (const h3Index of missing) insertStrategicHexRow(h3Index, byH3, landMassByH3);
+    for (const h3Index of relabeled) {
+      const { terrain, kind } = storedStrategicHexTerrain(h3Index, byH3, landMassByH3);
+      run('UPDATE hexes SET terrain = ?, terrain_kind = ? WHERE h3_index = ?', [terrain, kind, h3Index]);
     }
     for (const h3Index of removed) removeOffMapHex(h3Index);
     run('COMMIT');
@@ -127,6 +150,7 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
     added: missing,
     removed,
     keptWithUnits,
+    relabeled,
   });
   if (keptWithUnits.length > 0) {
     logError(
@@ -134,5 +158,5 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
       new Error(`kept ${keptWithUnits.length} off-map hexes with units: ${keptWithUnits.join(', ')}`)
     );
   }
-  return { added: missing, removed, keptWithUnits };
+  return { added: missing, removed, keptWithUnits, relabeled };
 }

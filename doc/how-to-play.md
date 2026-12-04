@@ -129,7 +129,7 @@ Once you've got the hang of it, start a real match with a model on each opponent
 | --- | --- |
 | ![Step 1: Plan movement orders by selecting units, then hovering over a destination hex. The game will automatically pick the fastest route.](media/movement-planning-1.png) | ![Step 2: Double-click to create movement orders, or right-click to stop. Orders are listed on the console's Orders tab, on the right.](media/movement-planning-2.png) |
 
-- **Reach:** infantry moves 1 hex a turn, and armor and naval move 2. Armor stops when it enters a rugged, arctic, or city hex. Naval stays on water and coast.
+- **Reach:** infantry moves 1 hex a turn, and armor and naval move 2. Armor stops when it enters a rugged, arctic, or city hex. Naval stays on water and coast. On a regional map, straits and canals such as Gibraltar, Suez, and Panama are coastal hexes, so ships can pass through them.
 - **Marches:** a destination beyond this turn's reach becomes a march that continues on later turns.
 - **The Orders tab** lists each order with its target hex code and distance, such as "→ E5 · 1h". Click a row to select that unit again.
 - **One of each:** a unit can have one movement order and one ranged order a turn.

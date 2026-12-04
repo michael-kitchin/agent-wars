@@ -30,6 +30,16 @@ let footprintSet: ReadonlySet<string> | null = null;
 let hexRoles: ReadonlyMap<string, string> | null = null;
 
 /**
+ * Strategic hexes that lie on a named naval passage of the loaded map.
+ *
+ * Purpose: A passage hex must be stored as coastal so ships can cross it, and seeding and the save reconcile ask this once per hex.
+ * When to use: Set with the footprint. Null on the global map and for a pack without passages.
+ * Expected outcome: A set of strategic hex ids that are also in the footprint, or null.
+ * Exceptions: None.
+ */
+let navalPassageHexes: ReadonlySet<string> | null = null;
+
+/**
  * Generation of the loaded footprint.
  *
  * Purpose: Battle-footprint cache keys include it, so a cache built for one footprint is never reused for another.
@@ -44,16 +54,18 @@ let footprintVersion = 0;
  *
  * Purpose: Seeding, snapshots, and hex codes walk this list instead of the whole Earth.
  * When to use: When a regional pack is installed, and with null when the global map is installed.
- * Expected outcome: Later reads return the same indexes in the same order. A null list clears roles.
+ * Expected outcome: Later reads return the same indexes in the same order. A null list clears roles and passage hexes. Omitted passage hexes mean the map has none.
  * Exceptions: None.
  */
 export function setLoadedStrategicFootprint(
   hexes: readonly string[] | null,
-  roles?: ReadonlyMap<string, string> | null
+  roles?: ReadonlyMap<string, string> | null,
+  passageHexes?: ReadonlySet<string> | null
 ): void {
   footprint = hexes ? [...hexes] : null;
   footprintSet = hexes ? new Set(hexes) : null;
   hexRoles = hexes && roles ? new Map(roles) : null;
+  navalPassageHexes = hexes && passageHexes && passageHexes.size > 0 ? new Set(passageHexes) : null;
   footprintVersion += 1;
 }
 
@@ -104,4 +116,16 @@ export function isOnMap(h3Index: string): boolean {
  */
 export function loadedHexRole(h3Index: string): string | null {
   return hexRoles?.get(h3Index) ?? null;
+}
+
+/**
+ * Reports whether a strategic hex lies on a named naval passage of the loaded map.
+ *
+ * Purpose: Stored-terrain code decides from this whether a hex must be at least coastal.
+ * When to use: With `storedKindWithNavalPassage`, once per hex.
+ * Expected outcome: True only for a passage hex of a loaded regional map. False on the global map and for any other hex.
+ * Exceptions: None.
+ */
+export function isLoadedNavalPassageHex(h3Index: string): boolean {
+  return navalPassageHexes?.has(h3Index) ?? false;
 }
