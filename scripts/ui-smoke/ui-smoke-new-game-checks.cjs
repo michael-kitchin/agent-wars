@@ -559,7 +559,7 @@ const NEW_GAME_CHECKS = Object.freeze([
       const fog = el('label[for="new-game-fog-checkbox"]');
       const sightCues = el('label[for="new-game-sight-cues-checkbox"]');
       const autoStart = el('label[for="new-game-auto-start-checkbox"]'), aiMessages = el('label[for="new-game-ai-messages-checkbox"]');
-      if (!(fog.y > other.y) || !near(sightCues.y, fog.y) || !near(aiMessages.y, fog.y) || !near(autoStart.y, fog.y)) {
+      if (!(fog.y > other.y) || [sightCues, aiMessages, autoStart].some((check) => !near(check.y + check.h / 2, fog.y + fog.h / 2))) {
         return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
       }
       if (!(fog.x < sightCues.x && sightCues.x < aiMessages.x && aiMessages.x < autoStart.x)) {
