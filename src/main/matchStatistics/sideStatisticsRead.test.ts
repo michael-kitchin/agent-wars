@@ -12,29 +12,12 @@ import { test } from 'node:test';
 import { STATISTIC_MERCENARY_TYPES, STATISTIC_UNIT_TYPES, type SeatForStatistics } from '../../shared/matchStatistics';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { computeTopBarStats } from '../../shared/topBarStats';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { readMercenaryFunds } from '../gameDb/mercenaryEconomyRead';
 import { readSeatRoster } from '../gameDb/seatRosterStore';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { readSideStatistics } from './sideStatisticsRead';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the match in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * Reads the roster as the statistics reader wants it.

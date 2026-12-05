@@ -10,27 +10,12 @@ import { AI_SEAT_IDS } from '../../shared/seatIds';
 import { POSTURE_SETTINGS } from '../../shared/postureTypes';
 import { applyKnockout } from '../gameActions/knockoutConsequences';
 import { dbGetAll, dbGetOne, dbRun, resetGameForNewMatch } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
 import { upsertGameConfigValue } from './gameConfigRows';
 import { POSTURES_CONFIG_KEY, postureSettingsForSeat, readPosture, writePosture } from './postureMemory';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Knockout needs a second AI seat whose posture stays.
- * When to use: Before opening the temporary match.
- * Expected outcome: The map id and three group ids, or null when none is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 test('a posture round-trips, and a bad entry leaves the other seat', () => {
   withTempGameDb('aw-posture-memory-', () => {

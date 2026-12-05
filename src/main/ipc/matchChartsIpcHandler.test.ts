@@ -11,30 +11,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strategicStep } from '../../shared/matchRecording';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { forgetTurnOwnershipForTests } from '../matchStatistics/turnDifferences';
 import { recordStepBoundary } from '../recorder/matchRecorder';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { buildMatchChartsSnapshot } from './matchChartsIpcHandler';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the seated start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((left, right) => right.hexes - left.hexes || left.name.localeCompare(right.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 test('the snapshot lists every seat and every recorded turn with fog of war on', () => {
   const regions = largestHomeRegions(3);

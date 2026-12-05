@@ -1,7 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
+import { electronUserDataRoot } from '../electronAppAccess';
 import { logDebug, logError, logTrace } from '../logger';
+import { unzipMember } from '../zipMemberRead';
 import { resolveGeneratedRegionsDirectory } from './regionManifestRead';
 
 /**
@@ -155,32 +157,14 @@ function extractedJsonMatchesZips(directory: string, zipDirectory: string): bool
  * Purpose: Extracts must land in the per-user folder, not in the install directory.
  * When to use: Before reading or writing `generated-regions`.
  * Expected outcome: The test override, otherwise Electron's user-data path, otherwise null when Electron is absent.
- * Exceptions: None. A missing Electron install returns null. A thrown `app.getPath` is logged and also returns null. `getPath` stays on `app` because Electron rejects a detached call.
+ * Exceptions: None. A missing Electron install returns null, and so does a thrown `getPath`, which `electronUserDataRoot` logs.
  */
 function userDataRoot(): string | null {
   if (userDataRootOverride) {
     logTrace('regionPackExtract userDataRoot', { source: 'override' });
     return userDataRootOverride;
   }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const electron = require('electron') as Record<string, unknown> | string | undefined;
-    if (!electron || typeof electron !== 'object') {
-      logTrace('regionPackExtract userDataRoot', { source: 'none' });
-      return null;
-    }
-    const app = electron.app as { getPath?: (name: string) => string } | undefined;
-    if (!app || typeof app.getPath !== 'function') {
-      logTrace('regionPackExtract userDataRoot', { source: 'none' });
-      return null;
-    }
-    const root = app.getPath('userData');
-    logTrace('regionPackExtract userDataRoot', { source: 'electron' });
-    return root;
-  } catch (err) {
-    logError('regionPackExtract userDataRoot: failed', err);
-    return null;
-  }
+  return electronUserDataRoot();
 }
 
 /**
@@ -244,19 +228,4 @@ function publishExtract(parent: string, regionId: string, temp: string): string 
   fs.rmSync(backup, { recursive: true, force: true });
   logDebug('regionPackExtract publishExtract', { destination });
   return destination;
-}
-
-/**
- * Inflates one named member of a zip.
- *
- * Purpose: Each regional archive holds a single JSON file under its own name.
- * When to use: From the manifest reader and the full extract.
- * Expected outcome: The member bytes.
- * Exceptions: Throws when the archive cannot be read or the member name is absent.
- */
-function unzipMember(zipPath: string, memberName: string): Uint8Array {
-  const archive = unzipSync(new Uint8Array(fs.readFileSync(zipPath)));
-  const member = archive[memberName];
-  if (!member) throw new Error(`${zipPath}: missing ${memberName}`);
-  return member;
 }

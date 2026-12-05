@@ -10,6 +10,7 @@ import { gameDbOps } from '../gameDb/dbConnection';
 import { insertSideAgreement, type SideAgreementRow } from '../gameDb/sideAgreementStore';
 import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { pactPartnerSeatIdsFrom, readActivePactPartnerSeatIds } from './campaignPactPartners';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 /**
  * Builds one agreement row from the commander `a1` with the counterpart `a2`.
@@ -69,8 +70,7 @@ test('other kinds, proposals, expired pacts, and inactive counterparts are not p
 });
 
 test('a stored pact makes a partner only while the talk stage is on', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withTempGameDb('aw-pact-talk-switch-', () => {
       insertSideAgreement(gameDbOps, {
         seatId: 'opponent', counterpartSeatId: HUMAN_SEAT_ID, kind: 'non_aggression', terms: 'No strikes.', zoneH3: [],
@@ -83,8 +83,5 @@ test('a stored pact makes a partner only while the talk stage is on', () => {
       process.env.AGENT_WARS_DISABLE_TALK = '1';
       assert.deepEqual(read(), []);
     }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });

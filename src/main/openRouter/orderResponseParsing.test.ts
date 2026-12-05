@@ -13,6 +13,7 @@ import { h3ToCode } from '../briefing/map/hexCodeTranslator';
 import { parseOrdersResponse } from './orderResponseParsing';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
 import { isEmbarkedLandUnit } from '../gameActions/sealift';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 /**
  * Documents the module-scope binding `minimalState` (minimalState).
@@ -561,22 +562,17 @@ function testAgreementDecisionsStrategicOnly(): void {
  * Purpose: A run without talk offers no agreements, so a stray or malformed field is neither read nor reported.
  * When to use: After the envelope parse of `agreementDecisions`.
  * Expected outcome: With `AGENT_WARS_DISABLE_TALK` set, a valid list and a non-array value both give no decisions and no drop reason about the field.
- * Exceptions: None. The variable is restored in a `finally`.
+ * Exceptions: None. `withEnvValue` restores the variable.
  */
 function testAgreementDecisionsIgnoredWithTalkOff(): void {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  process.env.AGENT_WARS_DISABLE_TALK = '1';
-  try {
+  withEnvValue('AGENT_WARS_DISABLE_TALK', '1', () => {
     for (const field of ['[{"id":7,"decision":"break","reason":"Open front."}]', '"none"']) {
       const parsed = parseFixture(`{"strategy":"hold","orders":[],"agreementDecisions":${field}}`);
       assert.ok(parsed);
       assert.strictEqual(parsed!.agreementDecisions, undefined);
       assert.ok(!(parsed!.dropReasons ?? []).some((reason) => reason.includes('agreementDecisions')));
     }
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 }
 
 function run(): void {

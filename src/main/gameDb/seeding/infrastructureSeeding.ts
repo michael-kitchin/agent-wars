@@ -52,6 +52,7 @@ export function seedHexesFromTerrainMetadata(): void {
   for (const h3 of hexes) {
     insertStrategicHexRow(h3, byH3, landMassByH3);
   }
+  logDebug('gameDb seedHexesFromTerrainMetadata: inserted', { hexCount: hexes.length });
 }
 
 /**
@@ -93,7 +94,7 @@ export function insertStrategicHexRow(
   byH3: ReturnType<typeof getTerrainStrategicKindsFromCache>,
   landMassByH3: ReturnType<typeof getStrategicLandMassByH3>
 ): void {
-  logDebug('gameDb insertStrategicHexRow', { h3 });
+  logTrace('gameDb insertStrategicHexRow', { h3 });
   const { terrain, kind } = storedStrategicHexTerrain(h3, byH3, landMassByH3);
   run('INSERT INTO hexes (h3_index, terrain, terrain_kind, map_role) VALUES (?, ?, ?, ?)', [
     h3,

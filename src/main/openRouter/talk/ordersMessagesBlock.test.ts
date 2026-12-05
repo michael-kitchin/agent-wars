@@ -15,7 +15,7 @@ import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOpt
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import { strategicStep } from '../../../shared/matchRecording';
-import { dbRun, getScenarioHomeRegionHexes, listScenarioHomeRegions, upsertTurnLossNote, upsertTurnStrategyNote } from '../../gameDb';
+import { dbRun, upsertTurnLossNote, upsertTurnStrategyNote } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
 import { persistSideAgreementOptions } from '../../gameDb/sideAgreementOptionsConfig';
@@ -34,25 +34,10 @@ import { buildTalkSituationText } from './talkPrompt';
 import { buildOrdersMessagesBlock } from './ordersMessagesBlock';
 import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHeadings';
 import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
+import { largestHomeRegions } from '../../testSupport/scenarioFixtures';
+import { withEnvValue } from '../../testSupport/withEnvValue';
 
 tacticalDbFixtureRegisterDefaultAfterEach();
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before a three-seat start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
 
 /**
  * Opens a global match with three AI seats.
@@ -246,9 +231,7 @@ test('an agreement adds a Your agreements part, and a battle or a switch-off hid
 });
 
 test('both battle prompts show the agreements and the last beat, and talk off drops them from the orders prompt', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withTwoAiBattle('aw-battle-truce-prompts-', (started) => {
       const lead = started.leadPartyId as AiSeatId;
       const opposing = started.opposingPartyId as AiSeatId;
@@ -273,16 +256,11 @@ test('both battle prompts show the agreements and the last beat, and talk off dr
       process.env.AGENT_WARS_DISABLE_TALK = '1';
       assert.equal((buildOrdersMessagesBlock({ seatId: lead, inBattle: true, includeAgreements: false }).text ?? '').includes('Last beat'), false);
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('with every kind off, both battle prompts keep the last beat and show no agreement', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withTwoAiBattle('aw-battle-no-kinds-prompts-', (started) => {
       const lead = started.leadPartyId as AiSeatId;
       persistSideAgreementOptions(gameDbOps, {
@@ -301,10 +279,7 @@ test('with every kind off, both battle prompts keep the last beat and show no ag
         assert.equal(text.toLowerCase().includes('agreement'), false, text);
       }
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('an empty automatic-fire list leaves the section as it was', async () => {
@@ -462,9 +437,7 @@ test('a side listed during a battle is flagged only for attacks of later turns',
 });
 
 test('a battle counts the listed opponent shots in both prompts, with the talk step off', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    process.env.AGENT_WARS_DISABLE_TALK = '1';
+  withEnvValue('AGENT_WARS_DISABLE_TALK', '1', () => {
     withTwoAiBattle('aw-automatic-fire-battle-prompts-', (started) => {
       const lead = started.leadPartyId as AiSeatId;
       const opposing = started.opposingPartyId as AiSeatId;
@@ -480,10 +453,7 @@ test('a battle counts the listed opponent shots in both prompts, with the talk s
         assert.match(text, /\(a2\) is on this list\. Attack shots the game counted from it last beat: 3\./);
       }
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('with AI-to-AI messages off and a human player, the Messages section holds only the human thread', () => {

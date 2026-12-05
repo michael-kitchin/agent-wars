@@ -10,10 +10,10 @@
 import { logError, logTrace } from '../../logger';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { listRecentCommanderPropaganda } from '../../gameDb/commanderPropagandaStore';
-import { readSeatRoster } from '../../gameDb/seatRosterStore';
+import { readSeatRosterInOrder } from '../../gameDb/seatRosterStore';
 import { PROPAGANDA_PROMPT_LINES } from '../../../shared/commanderPropaganda';
 import type { AiSeatId } from '../../../shared/seatIds';
-import { AI_SEAT_KIND, isSeatActive, sortSeatsByOrder } from '../../../shared/seatRoster';
+import { AI_SEAT_KIND, isSeatActive } from '../../../shared/seatRoster';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { SECTION_TITLE_BROADCASTS } from '../promptSpec/sideSectionHeadings';
@@ -174,7 +174,7 @@ export function readPropagandaSectionText(args: {
   readonly headingLevel: number;
 }): string | null {
   try {
-    const roster = sortSeatsByOrder(readSeatRoster(gameDbOps));
+    const roster = readSeatRosterInOrder(gameDbOps);
     const inBattle = args.battle !== null;
     const opponentSeatId = args.battle === null ? null : battleOpponentSeatId(args.seatId, args.battle);
     const rivals = roster

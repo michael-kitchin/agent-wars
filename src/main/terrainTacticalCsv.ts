@@ -5,6 +5,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { electronAppPath } from './electronAppAccess';
 import { logDebug, logError, logTrace } from './logger';
 import { isPipelineTerrainKind, type PipelineTerrainKind } from '../shared/pipelineTerrain';
 
@@ -50,14 +51,8 @@ export function resolveTerrainTacticalExceptionsCsvPath(): string {
   const candidates: string[] = [];
   candidates.push(path.join(__dirname, '..', '..', ...CSV_REL_SEGMENTS));
   candidates.push(path.join(process.cwd(), ...CSV_REL_SEGMENTS));
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { app } = require('electron') as { app?: { getAppPath?: () => string } };
-    const ap = app?.getAppPath?.();
-    if (ap) candidates.push(path.join(ap, ...CSV_REL_SEGMENTS));
-  } catch {
-    /* ignore non-Electron contexts */
-  }
+  const appPath = electronAppPath();
+  if (appPath) candidates.push(path.join(appPath, ...CSV_REL_SEGMENTS));
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }

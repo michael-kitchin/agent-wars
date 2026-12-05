@@ -9,9 +9,8 @@
 
 import { isOpenSideAgreementStanding, sideAgreementStanding, type SideAgreementKind } from '../../shared/sideAgreements';
 import type { AiSeatId } from '../../shared/seatIds';
-import { sortSeatsByOrder } from '../../shared/seatRoster';
 import { gameDbOps } from '../gameDb/dbConnection';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { readSeatRosterInOrder } from '../gameDb/seatRosterStore';
 import { listSideAgreementsForSeat } from '../gameDb/sideAgreementStore';
 import { logError, logTrace } from '../logger';
 import { readSideAgreementAvailability } from './sideAgreementAvailability';
@@ -94,7 +93,7 @@ export function readSideAgreementLimitRows(seatId: AiSeatId, turnNumber: number)
         })
       )
     );
-    const seatOrder: readonly string[] = sortSeatsByOrder(readSeatRoster(gameDbOps)).map((seat) => seat.seatId);
+    const seatOrder: readonly string[] = readSeatRosterInOrder(gameDbOps).map((seat) => seat.seatId);
     const rows = availability.kinds.map((kind) => {
       const held = new Set(open.filter((row) => row.kind === kind).map((row) => row.counterpartSeatId));
       const partnerSeatIds = seatOrder.filter((id) => held.has(id));

@@ -53,3 +53,27 @@ export function assertMatches(source: string, pattern: RegExp, message: string):
 export function readRendererSource(...segments: string[]): string {
   return fs.readFileSync(path.resolve(process.cwd(), 'src', 'renderer', ...segments), 'utf8');
 }
+
+/**
+ * Reads one file under the repository root as UTF-8 text.
+ *
+ * Purpose: Source-text contract tests read files by repo-relative path, and every one of them needs the same lookup.
+ * When to use: From a contract test that asserts on the text of a file outside `src/renderer`, for example `static/index.html`.
+ * Expected outcome: The file text. The path starts at the process working directory, which is the repo root when tests run through npm.
+ * Exceptions: Throws when the file cannot be read.
+ */
+export function readRepoFile(...segments: string[]): string {
+  return fs.readFileSync(path.resolve(process.cwd(), ...segments), 'utf8');
+}
+
+/**
+ * Counts the non-overlapping occurrences of a string in a source text.
+ *
+ * Purpose: Contract tests assert that a call or a marker appears a fixed number of times.
+ * When to use: After reading a source file with `readRepoFile` or `readRendererSource`.
+ * Expected outcome: Zero when `needle` is absent, otherwise how many times it appears.
+ * Exceptions: None. An empty `needle` is not meaningful, and gives the text length plus one.
+ */
+export function countOccurrences(source: string, needle: string): number {
+  return source.split(needle).length - 1;
+}

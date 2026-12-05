@@ -8,11 +8,9 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'fs';
-import * as path from 'path';
 import { test } from 'node:test';
 import { SIDE_MESSAGE_MAX_CHARS } from '../shared/sideMessages';
-import { getFunctionSource, readRendererSource } from './testSupport/rendererSourceAssertions';
+import { getFunctionSource, readRendererSource, readRepoFile } from './testSupport/rendererSourceAssertions';
 
 const CHAT_IDS = [
   'chat-panel',
@@ -26,18 +24,6 @@ const CHAT_IDS = [
   'chat-panel-send',
   'chat-panel-grip',
 ] as const;
-
-/**
- * Reads a file from the repo root.
- *
- * Purpose: The contract checks static files the renderer bundle does not contain.
- * When to use: Each test that reads HTML or CSS.
- * Expected outcome: The file's UTF-8 text.
- * Exceptions: Throws when the file cannot be read.
- */
-function readRepoFile(...segments: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), ...segments), 'utf8');
-}
 
 test('the chat panel markup is in the map container once', () => {
   const html = readRepoFile('static', 'index.html');

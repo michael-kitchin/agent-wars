@@ -23,10 +23,10 @@ import { readSideAgreementLimitNote, writeSideAgreementLimitNote } from '../game
 import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfig';
 import { getSideAgreement, insertSideAgreement } from '../gameDb/sideAgreementStore';
 import { writeSeatKnockout } from '../gameDb/seatRosterStore';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { applyKnockout } from './knockoutConsequences';
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 const PRIVATE_TABLES = [
   'standing_orders',
@@ -38,21 +38,6 @@ const PRIVATE_TABLES = [
   'player_hex_intel',
   'player_unit_intel',
 ];
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Knockout tests need a second AI seat.
- * When to use: Before opening the temporary match.
- * Expected outcome: The map id and three group ids, or null when none is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
 
 /**
  * Three seats on the chosen map.

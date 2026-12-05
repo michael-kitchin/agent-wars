@@ -22,6 +22,7 @@ import {
 import { isHumanSeatId, type SeatId } from '../../shared/seatIds';
 import { getSeatRoster } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
+import { runInTransaction } from '../gameDb/dbTransaction';
 import { readTurnPhase } from '../gameDb/turnStateReads';
 import { logDebug, logError } from '../logger';
 import { buildLatLngCoordinateMap, getOrderedHexList } from '../mapData';
@@ -106,13 +107,14 @@ function dismissUnlessRefused(request: DismissRequest): DismissMercenaryResult {
   const refused = refusalFor(request);
   if (refused) return refused;
   const unitIds = [unitId, ...listCargoUnitIdsForShip(unitId)];
-  gameDbOps.run('BEGIN');
   try {
-    convertUnitsToNeutral(unitIds, buildLatLngCoordinateMap(getOrderedHexList()));
-    gameDbOps.run('COMMIT');
+    runInTransaction({
+      ops: gameDbOps,
+      label: 'gameActions executeDismissMercenary',
+      change: () => convertUnitsToNeutral(unitIds, buildLatLngCoordinateMap(getOrderedHexList())),
+    });
   } catch (err) {
     logError('gameActions executeDismissMercenary failed', { seatId, unitId, error: err });
-    gameDbOps.run('ROLLBACK');
     throw err;
   }
   logDebug('gameActions executeDismissMercenary converted', { seatId, unitId, unitCount: unitIds.length });

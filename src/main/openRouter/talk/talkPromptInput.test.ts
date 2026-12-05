@@ -18,6 +18,7 @@ import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
 import { insertSentSideMessage, upsertSideStance } from '../../gameDb/sideMessageStore';
 import { withFourSideMatch } from '../../testSupport/withFourSideMatch';
 import { countUnreadPromptMessages, readSideMessageThreads, readTalkPromptInput, readTalkSides } from './talkPromptInput';
+import { withEnvValue } from '../../testSupport/withEnvValue';
 
 const seatA = AI_SEAT_IDS[0];
 const seatB = AI_SEAT_IDS[1];
@@ -31,17 +32,12 @@ const seatB = AI_SEAT_IDS[1];
  * Exceptions: Propagates a case error after cleanup.
  */
 function withHumanOnlyMatch(runCase: () => void): void {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  delete process.env.AGENT_WARS_DISABLE_TALK;
-  try {
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withFourSideMatch('aw-talk-input-', () => {
       upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
       runCase();
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 }
 
 test('with AI-to-AI messages off, a commander can address only the human', () => {

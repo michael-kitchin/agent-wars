@@ -5,19 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readRendererSource } from './testSupport/rendererSourceAssertions';
-
-/**
- * Counts a substring in renderer source.
- *
- * Purpose: The popup chrome extraction is correct only when the duplicated markup collapsed to these counts.
- * When to use: The contracts below.
- * Expected outcome: The number of non-overlapping occurrences.
- * Exceptions: None.
- */
-function occurrenceCount(source: string, needle: string): number {
-  return source.split(needle).length - 1;
-}
+import { countOccurrences, readRendererSource } from './testSupport/rendererSourceAssertions';
 
 test('build and hire popups share the close row and count input', () => {
   const popup = readRendererSource('gameplay', 'buildQueuePopup.ts');
@@ -26,18 +14,18 @@ test('build and hire popups share the close row and count input', () => {
   const wrapper = readRendererSource('gameplay', 'buildHirePopup.ts');
   const formatting = readRendererSource('gameplay', 'buildQueuePopupFormatting.ts');
   for (const source of [popup, multi, hire, wrapper]) {
-    assert.equal(occurrenceCount(source, 'build-popup-close-row'), 0);
-    assert.equal(occurrenceCount(source, 'ArrowLeft'), 0);
-    assert.equal(occurrenceCount(source, 'build-count-input'), 0);
+    assert.equal(countOccurrences(source, 'build-popup-close-row'), 0);
+    assert.equal(countOccurrences(source, 'ArrowLeft'), 0);
+    assert.equal(countOccurrences(source, 'build-count-input'), 0);
   }
-  assert.equal(occurrenceCount(popup, 'createBuildPopupCloseRow('), 1);
-  assert.equal(occurrenceCount(multi, 'createBuildPopupCloseRow('), 2);
-  assert.equal(occurrenceCount(hire, 'createBuildPopupCloseRow('), 1);
-  assert.equal(occurrenceCount(wrapper, 'createBuildPopupCloseRow('), 1);
-  assert.equal(occurrenceCount(popup, 'createBuildCountInput('), 1);
-  assert.equal(occurrenceCount(multi, 'createBuildCountInput('), 1);
-  assert.equal(occurrenceCount(hire, 'createBuildCountInput('), 1);
-  assert.equal(occurrenceCount(formatting, 'function createBuildPopupCloseRow('), 1);
-  assert.equal(occurrenceCount(formatting, 'function createBuildCountInput('), 1);
-  assert.equal(occurrenceCount(formatting, 'function readSanitizedBuildCount('), 1);
+  assert.equal(countOccurrences(popup, 'createBuildPopupCloseRow('), 1);
+  assert.equal(countOccurrences(multi, 'createBuildPopupCloseRow('), 2);
+  assert.equal(countOccurrences(hire, 'createBuildPopupCloseRow('), 1);
+  assert.equal(countOccurrences(wrapper, 'createBuildPopupCloseRow('), 1);
+  assert.equal(countOccurrences(popup, 'createBuildCountInput('), 1);
+  assert.equal(countOccurrences(multi, 'createBuildCountInput('), 1);
+  assert.equal(countOccurrences(hire, 'createBuildCountInput('), 1);
+  assert.equal(countOccurrences(formatting, 'function createBuildPopupCloseRow('), 1);
+  assert.equal(countOccurrences(formatting, 'function createBuildCountInput('), 1);
+  assert.equal(countOccurrences(formatting, 'function readSanitizedBuildCount('), 1);
 });

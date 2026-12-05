@@ -34,7 +34,7 @@ export { updateOpenRouterToolCountLabels } from './openRouterToolCountLabels';
  * Exceptions: None. A missing button is skipped.
  */
 export function updateReadyButtonState(): void {
-  const readyBtn = document.getElementById('ready-btn') as HTMLButtonElement | null;
+  const readyBtn = typedElementById('ready-btn', HTMLButtonElement);
   if (!readyBtn) return;
   const gameOver = S.gameState?.gameOver ?? false;
   const deferredConsult = isDeferredResolutionPlaybackConsultPending();
@@ -53,7 +53,7 @@ export function updateReadyButtonState(): void {
       S.readyBtnAiWaitStartTime = now;
       S.readyBtnAiWaitIntervalId = setInterval(() => {
         if (S.readyBtnAiWaitStartTime === null) return;
-        const btn = document.getElementById('ready-btn') as HTMLButtonElement | null;
+        const btn = typedElementById('ready-btn', HTMLButtonElement);
         if (btn) setReadyButtonLabelAiWait(btn, Date.now() - S.readyBtnAiWaitStartTime, planningCommanderCount());
       }, 1000);
     }
@@ -105,7 +105,7 @@ export function renderOpponentStatus(): void {
   const label = document.getElementById('commander-status-label');
   if (label) label.textContent = commanderFooterLabel({ status, ready, active: active.length, observing });
   renderCommanderCards();
-  const modelSelect = document.getElementById('openrouter-model') as HTMLSelectElement | null;
+  const modelSelect = typedElementById('openrouter-model', HTMLSelectElement);
   const selectedOption = modelSelect && modelSelect.value ? modelSelect.selectedOptions[0] : undefined;
   const model = document.getElementById('commander-status-model');
   if (model) model.textContent = modelNameFromOptionLabel(selectedOption?.textContent ?? '');
@@ -231,6 +231,7 @@ export {
   showMapToast,
   type MapToastOptions,
 } from '../chrome/mapToasts';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Calls Ready and rejects when the IPC does not settle in time.

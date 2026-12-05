@@ -10,7 +10,8 @@
 import * as assert from 'assert';
 import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import type { UnitAssessmentResult } from './precomputation';
-import { buildAttentionFlags, buildUnitStatusTable } from './briefingFormatter';
+import { buildAttentionFlags } from './briefing/attentionFlags';
+import { buildUnitStatusTable } from './briefing/unitStatusTable';
 
 /**
  * A healthy march that recedes from the nearest enemy is a worklist row.

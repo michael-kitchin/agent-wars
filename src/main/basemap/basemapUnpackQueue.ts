@@ -12,7 +12,7 @@
 
 import * as path from 'path';
 import { Worker } from 'worker_threads';
-import { logDebug, logError } from '../logger';
+import { logDebug, logError, logTrace } from '../logger';
 import { writePartitionFromZip, type PartitionWriteRequest, type PartitionWriteResult } from './basemapPartitionWrite';
 
 /**
@@ -265,7 +265,7 @@ export function runPartitionWrite(args: {
   const job = createJob(args.lock, args.request);
   state.byLock.set(args.lock, job);
   (args.priority === 'now' ? state.now : state.background).push(job);
-  logDebug('basemapUnpackQueue enqueue', {
+  logTrace('basemapUnpackQueue enqueue', {
     folderName: args.request.folderName,
     priority: args.priority,
     nowQueued: state.now.length,
@@ -401,7 +401,7 @@ function finishRunningJob(result: PartitionWriteResult): void {
   if (!job) return;
   state.running = null;
   state.byLock.delete(job.lock);
-  logDebug('basemapUnpackQueue finished', {
+  logTrace('basemapUnpackQueue finished', {
     folderName: job.request.folderName,
     wrote: result.wrote,
     memberCount: result.memberCount,

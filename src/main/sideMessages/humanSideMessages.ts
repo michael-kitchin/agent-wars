@@ -9,8 +9,9 @@
 
 import { logDebug, logError } from '../logger';
 import { isHumanMessagingEnabled } from './sideMessageModeGate';
-import { gameDbOps, getDbHandle, hasDbHandle } from '../gameDb/dbConnection';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
+import { runInTransaction } from '../gameDb/dbTransaction';
+import { readActiveHumanSeatId, readSeatRoster } from '../gameDb/seatRosterStore';
 import {
   deleteStagedSideMessage,
   listStagedSideMessages,
@@ -20,7 +21,6 @@ import {
 import { readTurnNumberOrFirst } from '../gameDb/turnStateReads';
 import { recordSideMessageSent } from '../recorder/matchRecordingEvents';
 import { strategicStep, type StepKey } from '../../shared/matchRecording';
-import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { isAiSeatId } from '../../shared/seatIds';
 import { isSeatActive } from '../../shared/seatRoster';
 import { cleanSideMessageText, SIDE_MESSAGE_MAX_CHARS } from '../../shared/sideMessages';
@@ -88,7 +88,7 @@ export function stageHumanSideMessage(toSeatId: string, rawText: unknown): Stage
     logDebug('humanSideMessages stageHumanSideMessage refused', { toSeatId, reason: 'messaging-off' });
     return { success: false, reason: SIDE_MESSAGES_TURNED_OFF };
   }
-  const humanSeatId = activeHumanSeatId(readSeatRoster(gameDbOps));
+  const humanSeatId = readActiveHumanSeatId(gameDbOps);
   if (!humanSeatId) {
     logDebug('humanSideMessages stageHumanSideMessage refused', { reason: 'no-player' });
     return { success: false, reason: SIDE_MESSAGE_NO_PLAYER };
@@ -122,7 +122,7 @@ export function stageHumanSideMessage(toSeatId: string, rawText: unknown): Stage
  * Exceptions: Propagates a SQLite error.
  */
 export function cancelStagedHumanSideMessage(toSeatId: string): void {
-  const humanSeatId = activeHumanSeatId(readSeatRoster(gameDbOps));
+  const humanSeatId = readActiveHumanSeatId(gameDbOps);
   logDebug('humanSideMessages cancelStagedHumanSideMessage', { toSeatId, hasPlayer: humanSeatId !== null });
   if (!humanSeatId) return;
   deleteStagedSideMessage(gameDbOps, humanSeatId, toSeatId);
@@ -145,39 +145,37 @@ export function sendStagedHumanSideMessages(step: StepKey): number {
     logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: 0, hasPlayer: false });
     return 0;
   }
-  const ownTransaction = getDbHandle()?.inTransaction !== true;
   try {
-    const humanSeatId = activeHumanSeatId(readSeatRoster(gameDbOps));
+    const humanSeatId = readActiveHumanSeatId(gameDbOps);
     if (!humanSeatId) {
       logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: 0, hasPlayer: false });
       return 0;
     }
-    if (ownTransaction) gameDbOps.run('BEGIN');
-    const active = new Set<string>(readSeatRoster(gameDbOps).filter((seat) => isSeatActive(seat)).map((seat) => seat.seatId));
-    for (const staged of listStagedSideMessages(gameDbOps, humanSeatId)) {
-      if (!active.has(staged.toSeatId)) deleteStagedSideMessage(gameDbOps, humanSeatId, staged.toSeatId);
-    }
-    const sent = sendStagedSideMessages(gameDbOps, humanSeatId, step);
-    for (const row of sent) {
-      recordSideMessageSent({
-        step,
-        messageId: row.messageId,
-        fromSeatId: row.fromSeatId,
-        toSeatId: row.toSeatId,
-        text: row.body,
-      });
-    }
-    if (ownTransaction) gameDbOps.run('COMMIT');
-    logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: sent.length, turnNumber: step.turnNumber });
-    return sent.length;
+    const sentCount = runInTransaction({
+      ops: gameDbOps,
+      label: 'humanSideMessages sendStagedHumanSideMessages',
+      joinOpenTransaction: true,
+      change: () => {
+        const active = new Set<string>(readSeatRoster(gameDbOps).filter((seat) => isSeatActive(seat)).map((seat) => seat.seatId));
+        for (const staged of listStagedSideMessages(gameDbOps, humanSeatId)) {
+          if (!active.has(staged.toSeatId)) deleteStagedSideMessage(gameDbOps, humanSeatId, staged.toSeatId);
+        }
+        const sent = sendStagedSideMessages(gameDbOps, humanSeatId, step);
+        for (const row of sent) {
+          recordSideMessageSent({
+            step,
+            messageId: row.messageId,
+            fromSeatId: row.fromSeatId,
+            toSeatId: row.toSeatId,
+            text: row.body,
+          });
+        }
+        return sent.length;
+      },
+    });
+    logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: sentCount, turnNumber: step.turnNumber });
+    return sentCount;
   } catch (err) {
-    if (ownTransaction) {
-      try {
-        gameDbOps.run('ROLLBACK');
-      } catch (rollbackErr) {
-        logError('humanSideMessages rollback failed', { err: rollbackErr });
-      }
-    }
     logError('humanSideMessages sendStagedHumanSideMessages failed', err);
     return 0;
   }

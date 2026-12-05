@@ -5,6 +5,7 @@ import { parseStartMonth } from '../../shared/weatherBonusRules';
 import { NEW_GAME_AGREEMENT_SELECT_IDS } from './newGameAgreementSelectIds';
 import { AI_MESSAGES_CHECKBOX_ID, syncAgreementSelectsWithAiMessages } from './newGameAiMessagesUi';
 import { syncNewGameSightCuesWithFog } from './newGameSightCuesUi';
+import { typedElementById } from '../chrome/domLookup';
 
 /** Re-exported so existing importers keep using the agreement dropdown ids from this module. */
 export { NEW_GAME_AGREEMENT_SELECT_IDS };
@@ -69,37 +70,37 @@ export type NewGameOptionChoices = Readonly<
 /**
  * Looks up the Fog of war checkbox.
  *
- * Purpose: Keeps the element cast in one place.
+ * Purpose: Keeps the lookup and its type check in one place.
  * When to use: Inside this module.
  * Expected outcome: The input element, or null when the markup lacks it.
  * Exceptions: None.
  */
 function fogCheckbox(): HTMLInputElement | null {
-  return document.getElementById(NEW_GAME_FOG_CHECKBOX_ID) as HTMLInputElement | null;
+  return typedElementById(NEW_GAME_FOG_CHECKBOX_ID, HTMLInputElement);
 }
 
 /**
  * Looks up the Auto-start AI checkbox.
  *
- * Purpose: Keeps the element cast in one place.
+ * Purpose: Keeps the lookup and its type check in one place.
  * When to use: Inside this module, from the reset.
  * Expected outcome: The input element, or null when the markup lacks it.
  * Exceptions: None.
  */
 function autoStartCheckbox(): HTMLInputElement | null {
-  return document.getElementById(NEW_GAME_AUTO_START_CHECKBOX_ID) as HTMLInputElement | null;
+  return typedElementById(NEW_GAME_AUTO_START_CHECKBOX_ID, HTMLInputElement);
 }
 
 /**
  * Looks up one select control by id.
  *
- * Purpose: Keeps the element cast in one place for the bonus and month dropdowns.
+ * Purpose: Keeps the lookup and its type check in one place for the bonus, agreement, and month dropdowns.
  * When to use: Inside this module.
  * Expected outcome: The select element, or null when the markup lacks it.
  * Exceptions: None.
  */
 function optionSelect(id: string): HTMLSelectElement | null {
-  return document.getElementById(id) as HTMLSelectElement | null;
+  return typedElementById(id, HTMLSelectElement);
 }
 
 /**

@@ -16,7 +16,7 @@ import { buildAiOnlyBattleOffer } from './aiOnlyBattleOffer';
 import { withoutStrategicHeadOnHolderMoves } from './strategicHeadOnContact';
 import { buildLatLngCoordinateMap, getOrderedHexList } from '../mapData';
 import { createCombatRng, runMeleePhase, runRangedPhase, type CombatUnit } from '../combatResolution';
-import { logDebug, logError } from '../logger';
+import { logDebug, logError, logInfo } from '../logger';
 import type { ReadyResult, AirStrikeTargetType } from '../../shared/ipcTypes';
 import { resolveAirStrikePhase } from './airStrikeResolution';
 import { resolveStrategicFerryOrders, airCargoFollowMoves } from './airFerryResolution';
@@ -176,7 +176,7 @@ export function executeReadyStrategicTurn(
   ordersByOwner: TurnOrdersByOwner,
   constants: ReadyStrategicPlanningConstants
 ): ReadyResult {
-  logDebug('executeReadyStrategicTurn', { ownerCount: ordersByOwner.size, turnNumber: constants.turnNumber });
+  logInfo('strategic turn resolving', { turnNumber: constants.turnNumber, ownerCount: ordersByOwner.size });
 
   dbRun('UPDATE turn_state SET phase = ? WHERE id = 1', ['resolution']);
 

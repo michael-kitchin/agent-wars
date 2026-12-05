@@ -8,23 +8,9 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'fs';
-import * as path from 'path';
 import { test } from 'node:test';
 import { SIDE_AGREEMENT_KINDS } from '../shared/sideAgreements';
-import { getFunctionSource, readRendererSource } from './testSupport/rendererSourceAssertions';
-
-/**
- * Reads a file from the repo root.
- *
- * Purpose: The contract checks the page markup and stylesheet, which the renderer bundle does not contain.
- * When to use: Each test that reads HTML or CSS.
- * Expected outcome: The file's UTF-8 text.
- * Exceptions: Throws when the file cannot be read.
- */
-function readRepoFile(...segments: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), ...segments), 'utf8');
-}
+import { getFunctionSource, readRendererSource, readRepoFile } from './testSupport/rendererSourceAssertions';
 
 /**
  * The id of one kind's dropdown.

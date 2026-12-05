@@ -9,7 +9,7 @@
 
 import { logError, logTrace } from '../../logger';
 import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
-import { readActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
+import { tryReadActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 import { seatsMayExchangeMessages } from '../../../shared/sideMessageMode';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { isFogOfWarEnabled } from '../../gameDb/fogState';
@@ -17,7 +17,7 @@ import { readVictorySettings } from '../../gameDb/gameConfigKv';
 import { knockoutStatusForSeat, type KnockoutStatusForSeat } from '../../gameActions/knockoutStatus';
 import { readSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
 import { listSideMessageThread, listSideStances } from '../../gameDb/sideMessageStore';
-import { readSeatRoster } from '../../gameDb/seatRosterStore';
+import { readSeatRosterInOrder } from '../../gameDb/seatRosterStore';
 import { getRecentTurnNotes } from '../../gameDb/turnNotesHistory';
 import { buildRecentTurnNotesSection, SECTION_TITLE_RECENT_BEAT_NOTES } from '../../briefing/recentTurnNotesSection';
 import { readSideCombatRecords, type SideCombatRecordView } from '../../briefing/sideCombatRecordRead';
@@ -25,7 +25,7 @@ import { formatStanceConflict } from '../../briefing/sideCombatRecordText';
 import { readTurnNumberOrFirst } from '../../gameDb/turnStateReads';
 import { SECTION_TITLE_RECENT_TURN_NOTES } from '../promptSpec/sectionHeadings';
 import { isSeatId, type AiSeatId, type SeatId } from '../../../shared/seatIds';
-import { isSeatActive, sortSeatsByOrder, type SeatRecord } from '../../../shared/seatRoster';
+import { isSeatActive, type SeatRecord } from '../../../shared/seatRoster';
 import { SIDE_MESSAGE_THREAD_PROMPT_LINES } from '../../../shared/aiConsultationLimits';
 import { sideMessageVisibleTo } from '../../../shared/sideMessages';
 import type { VictorySettings } from '../../../shared/victoryRules';
@@ -54,7 +54,7 @@ import type { TalkPromptInput, TalkPromptSide, TalkPromptThread } from './talkPr
  */
 function messagePartnerTest(seatId: AiSeatId): (otherSeatId: string) => boolean {
   const mode = readSideMessageMode();
-  const activeHumanSeatId = readActiveHumanSeatId();
+  const activeHumanSeatId = tryReadActiveHumanSeatId();
   return (otherSeatId) => seatsMayExchangeMessages({ mode, firstSeatId: seatId, secondSeatId: otherSeatId, activeHumanSeatId });
 }
 
@@ -110,7 +110,7 @@ function sideFromRoster(
  */
 export function readSideMessageThreads(seatId: AiSeatId): TalkPromptThread[] {
   const isPartner = messagePartnerTest(seatId);
-  const roster = sortSeatsByOrder(readSeatRoster(gameDbOps)).filter((seat) => isSeatId(seat.seatId) && isPartner(seat.seatId));
+  const roster = readSeatRosterInOrder(gameDbOps).filter((seat) => isSeatId(seat.seatId) && isPartner(seat.seatId));
   const fogOfWarEnabled = isFogOfWarEnabled(gameDbOps);
   const threads = roster.map((seat) => {
     const rows = listSideMessageThread(gameDbOps, seatId, seat.seatId, SIDE_MESSAGE_THREAD_PROMPT_LINES).filter((row) =>
@@ -168,7 +168,7 @@ export function countUnreadPromptMessages(seatId: AiSeatId): number {
  * Exceptions: Propagates a SQLite error. `playerIdCodeFor` throws when a roster id is not a seat.
  */
 export function readTalkSides(seatId: AiSeatId): TalkPromptSide[] {
-  const roster = sortSeatsByOrder(readSeatRoster(gameDbOps)).filter((seat) => isSeatId(seat.seatId));
+  const roster = readSeatRosterInOrder(gameDbOps).filter((seat) => isSeatId(seat.seatId));
   const stanceByTarget = new Map(listSideStances(gameDbOps, seatId).map((row) => [row.towardSeatId, { stance: row.stance, reason: row.reason, trust: row.trust, threat: row.threat }] as const));
   const currentTurnNumber = readTurnNumberOrFirst(gameDbOps.getOne);
   const records = readSideCombatRecords(seatId, currentTurnNumber);
@@ -378,7 +378,7 @@ export function readTalkPromptInput(args: {
   readonly turnNumber: number;
   readonly battle: TacticalBattleSnapshot | null;
 }): { readonly input: TalkPromptInput; readonly addressableSeatIds: SeatId[]; readonly sideCodes: string[] } {
-  const roster = sortSeatsByOrder(readSeatRoster(gameDbOps)).filter((seat) => isSeatId(seat.seatId));
+  const roster = readSeatRosterInOrder(gameDbOps).filter((seat) => isSeatId(seat.seatId));
   const own = roster.find((seat) => seat.seatId === args.seatId);
   const sides = readTalkSides(args.seatId);
   const activeSeatIds = roster.filter((seat) => isSeatActive(seat)).map((seat) => seat.seatId);

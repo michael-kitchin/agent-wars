@@ -8,22 +8,8 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'fs';
-import * as path from 'path';
 import { test } from 'node:test';
-import { assertMatches, getFunctionSource, readRendererSource } from './testSupport/rendererSourceAssertions';
-
-/**
- * Reads a file from the repo root.
- *
- * Purpose: The contract checks static files the renderer bundle does not contain.
- * When to use: Each test that reads HTML or CSS.
- * Expected outcome: The file's UTF-8 text.
- * Exceptions: Throws when the file cannot be read.
- */
-function readRepoFile(...segments: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), ...segments), 'utf8');
-}
+import { assertMatches, getFunctionSource, readRendererSource, readRepoFile } from './testSupport/rendererSourceAssertions';
 
 test('applying a snapshot ignores live work during replay and leaves the last-seen markers to replay', () => {
   const source = readRendererSource('core', 'stateSnapshot.ts');
@@ -342,7 +328,7 @@ test('a step button that a draw disables hands its focus to the slider or anothe
   assertMatches(getFunctionSource(panel, 'renderReplayPanel'), /const focused = document\.activeElement;[\s\S]*keepFocusInPanel\(focused, \[rewind, back, forward, play, fastForward\]\);\r?\n\}$/, 'the draw reads focus first and hands it on last');
   const keep = getFunctionSource(panel, 'keepFocusInPanel');
   assertMatches(keep, /!focused\.disabled \|\| !buttons\.includes\(focused\)\) return;/, 'focus moves only off a bar button that is now disabled');
-  assertMatches(keep, /expanded \? byId<HTMLInputElement>\('replay-slider'\)/, 'the slider is the first choice while it is shown');
+  assertMatches(keep, /expanded \? typedElementById\('replay-slider', HTMLInputElement\)/, 'the slider is the first choice while it is shown');
 });
 
 test('the replay slider keeps focus, and p and Escape still reach replay from it', () => {

@@ -26,6 +26,7 @@ import { showReplayStep } from './replayMode';
 import { requestReplayPlaybackStop, startReplayPlayback } from './replayPlayback';
 import { wireReplayResultsScreen } from './replayResultsScreen';
 import { currentReplay, onReplayChange, type ReplayState } from './replayState';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Tip and name of the expand control while the seek row is hidden.
@@ -168,18 +169,6 @@ let expanded = false;
 let slide: Animation | null = null;
 
 /**
- * Looks up an element by id.
- *
- * Purpose: The panel's controls are found the same way everywhere.
- * When to use: Any read of the panel's markup.
- * Expected outcome: The element, or null when the page lacks it.
- * Exceptions: None.
- */
-function byId<T extends HTMLElement>(id: string): T | null {
-  return document.getElementById(id) as T | null;
-}
-
-/**
  * Sets the expand control's state, name, and tip from the player's choice.
  *
  * Purpose: Assistive technology and the tip must say what the next click does.
@@ -288,8 +277,8 @@ function syncPlayButton(play: HTMLButtonElement, position: ReplayPosition): void
  */
 function keepFocusInPanel(focused: Element | null, buttons: readonly (HTMLButtonElement | null)[]): void {
   if (!(focused instanceof HTMLButtonElement) || !focused.disabled || !buttons.includes(focused)) return;
-  const slider = expanded ? byId<HTMLInputElement>('replay-slider') : null;
-  const candidates = [slider, ...buttons, byId<HTMLButtonElement>('replay-panel-expand')];
+  const slider = expanded ? typedElementById('replay-slider', HTMLInputElement) : null;
+  const candidates = [slider, ...buttons, typedElementById('replay-panel-expand', HTMLButtonElement)];
   candidates.find((control) => control !== null && !control.disabled)?.focus({ preventScroll: true });
 }
 
@@ -302,7 +291,7 @@ function keepFocusInPanel(focused: Element | null, buttons: readonly (HTMLButton
  * Exceptions: None. Missing elements are skipped.
  */
 export function renderReplayPanel(): void {
-  const panel = byId('replay-panel');
+  const panel = document.getElementById('replay-panel');
   if (!panel) return;
   const focused = document.activeElement;
   const state = currentReplay();
@@ -315,29 +304,29 @@ export function renderReplayPanel(): void {
     panel.removeAttribute('hidden');
     keepReplayPanelInArea(panel);
   }
-  byId('replay-follow-units')?.setAttribute('aria-pressed', String(S.replayFollowUnits));
-  const label = byId('replay-panel-label');
+  document.getElementById('replay-follow-units')?.setAttribute('aria-pressed', String(S.replayFollowUnits));
+  const label = document.getElementById('replay-panel-label');
   if (label) label.textContent = replayLabel(state.timeline.steps, state.index, state.timeline.scope);
   const unit = state.timeline.scope === 'tactical' ? BEAT_NOUN : TURN_NOUN;
-  const slider = byId<HTMLInputElement>('replay-slider');
+  const slider = typedElementById('replay-slider', HTMLInputElement);
   if (slider) {
     slider.setAttribute('aria-label', unit);
     slider.max = String(Math.max(0, position.stepCount - 1));
     if (!sliderThumbPinned()) slider.value = String(state.index);
     slider.disabled = !canSeek(position);
   }
-  const field = byId<HTMLInputElement>('replay-turn-input');
+  const field = typedElementById('replay-turn-input', HTMLInputElement);
   field?.setAttribute('aria-label', unit);
   if (field && document.activeElement !== field && !sliderThumbPinned()) {
     field.value = shownNumberText(state);
     field.removeAttribute('aria-invalid');
   }
   if (field) field.disabled = !canSeek(position);
-  const rewind = byId<HTMLButtonElement>('replay-rewind');
-  const back = byId<HTMLButtonElement>('replay-step-back');
-  const forward = byId<HTMLButtonElement>('replay-step-forward');
-  const play = byId<HTMLButtonElement>('replay-play');
-  const fastForward = byId<HTMLButtonElement>('replay-fast-forward');
+  const rewind = typedElementById('replay-rewind', HTMLButtonElement);
+  const back = typedElementById('replay-step-back', HTMLButtonElement);
+  const forward = typedElementById('replay-step-forward', HTMLButtonElement);
+  const play = typedElementById('replay-play', HTMLButtonElement);
+  const fastForward = typedElementById('replay-fast-forward', HTMLButtonElement);
   if (rewind) rewind.disabled = !canStepBack(position);
   if (back) back.disabled = !canStepBack(position);
   if (forward) forward.disabled = !canStepForward(position);
@@ -442,35 +431,35 @@ function wireTurnField(field: HTMLInputElement): void {
  * Exceptions: None. Does nothing when the markup is missing.
  */
 export function wireReplayPanel(): void {
-  const panel = byId('replay-panel');
-  const bar = byId('replay-panel-bar');
-  const button = byId('replay-panel-expand');
-  const field = byId<HTMLInputElement>('replay-turn-input');
-  const slider = byId<HTMLInputElement>('replay-slider');
+  const panel = document.getElementById('replay-panel');
+  const bar = document.getElementById('replay-panel-bar');
+  const button = document.getElementById('replay-panel-expand');
+  const field = typedElementById('replay-turn-input', HTMLInputElement);
+  const slider = typedElementById('replay-slider', HTMLInputElement);
   if (!panel || !bar || !button || !field || !slider) return;
   settlePanel(panel);
   syncExpandControl(button);
   button.addEventListener('click', () => toggleExpanded(panel, bar, button));
-  byId('replay-follow-units')?.addEventListener('click', () => {
+  document.getElementById('replay-follow-units')?.addEventListener('click', () => {
     setReplayFollowUnits(!S.replayFollowUnits);
     renderReplayPanel();
   });
-  byId('replay-rewind')?.addEventListener('click', () => {
+  document.getElementById('replay-rewind')?.addEventListener('click', () => {
     if (currentReplay()) void showReplayStep(0);
   });
-  byId('replay-step-back')?.addEventListener('click', () => {
+  document.getElementById('replay-step-back')?.addEventListener('click', () => {
     const state = currentReplay();
     if (state) void showReplayStep(state.index - 1);
   });
-  byId('replay-step-forward')?.addEventListener('click', () => {
+  document.getElementById('replay-step-forward')?.addEventListener('click', () => {
     const state = currentReplay();
     if (state) void showReplayStep(state.index + 1);
   });
-  byId('replay-fast-forward')?.addEventListener('click', () => {
+  document.getElementById('replay-fast-forward')?.addEventListener('click', () => {
     const state = currentReplay();
     if (state) void showReplayStep(state.timeline.steps.length - 1);
   });
-  byId('replay-play')?.addEventListener('click', () => {
+  document.getElementById('replay-play')?.addEventListener('click', () => {
     if (currentReplay()?.playing) requestReplayPlaybackStop();
     else void startReplayPlayback();
   });

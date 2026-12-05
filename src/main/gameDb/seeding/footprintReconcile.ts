@@ -6,6 +6,7 @@ import {
   getTerrainStrategicKindsFromCache,
 } from '../../terrainClassificationCache';
 import { getAll, hasDbHandle, run } from '../dbConnection';
+import { runInTransaction } from '../dbTransaction';
 import { insertStrategicHexRow, storedStrategicHexTerrain } from './infrastructureSeeding';
 
 /**
@@ -127,7 +128,6 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
   const removed = offMap.filter((h3Index) => !occupied.has(h3Index));
   const keptWithUnits = offMap.filter((h3Index) => occupied.has(h3Index));
   const relabeled: string[] = [];
-  let began = false;
   try {
     const needsTerrain = missing.length > 0 || savedPassageRows.length > 0;
     if (needsTerrain) ensureTerrainClassificationCacheLoaded();
@@ -138,23 +138,19 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
     }
     relabeled.sort();
     if (missing.length === 0 && removed.length === 0 && keptWithUnits.length === 0 && relabeled.length === 0) return empty;
-    run('BEGIN');
-    began = true;
-    for (const h3Index of missing) insertStrategicHexRow(h3Index, byH3, landMassByH3);
-    for (const h3Index of relabeled) {
-      run("UPDATE hexes SET terrain = 'coastal', terrain_kind = 'coastal' WHERE h3_index = ?", [h3Index]);
-    }
-    for (const h3Index of removed) removeOffMapHex(h3Index);
-    run('COMMIT');
+    runInTransaction({
+      ops: { run },
+      label: 'gameDb reconcileSavedHexesWithFootprint',
+      change: () => {
+        for (const h3Index of missing) insertStrategicHexRow(h3Index, byH3, landMassByH3);
+        for (const h3Index of relabeled) {
+          run("UPDATE hexes SET terrain = 'coastal', terrain_kind = 'coastal' WHERE h3_index = ?", [h3Index]);
+        }
+        for (const h3Index of removed) removeOffMapHex(h3Index);
+      },
+    });
   } catch (err) {
     logError('gameDb reconcileSavedHexesWithFootprint: failed', err, { added: missing.length, removed: removed.length });
-    if (began) {
-      try {
-        run('ROLLBACK');
-      } catch (rollbackErr) {
-        logError('gameDb reconcileSavedHexesWithFootprint: rollback failed', rollbackErr);
-      }
-    }
     throw err;
   }
   logInfo('gameDb reconcileSavedHexesWithFootprint: saved hexes now match the map', {

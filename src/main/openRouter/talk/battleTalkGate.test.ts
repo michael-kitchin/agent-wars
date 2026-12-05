@@ -16,6 +16,7 @@ import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
 import { setActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { withFourSideMatch } from '../../testSupport/withFourSideMatch';
 import { isBattleTalkEnabled } from './battleTalkGate';
+import { withEnvValue } from '../../testSupport/withEnvValue';
 
 /**
  * Builds the part of a battle snapshot the gate reads.
@@ -30,9 +31,7 @@ function battleBetween(lead: OwnerId, opposing: OwnerId): TacticalBattleSnapshot
 }
 
 test('in human-only mode, battle talk is on only when the human is fighting', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  delete process.env.AGENT_WARS_DISABLE_TALK;
-  try {
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withFourSideMatch('aw-battle-talk-gate-', () => {
       upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
       try {
@@ -46,8 +45,5 @@ test('in human-only mode, battle talk is on only when the human is fighting', ()
         setActiveTacticalBattleSnapshotRef(null);
       }
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });

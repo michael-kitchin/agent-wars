@@ -9,7 +9,6 @@ import type { NewGameSeatInput } from '../../shared/ipc/ordersTypes';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID, NEUTRAL_OWNER_ID } from '../../shared/seatIds';
 import { applyKnockout } from '../gameActions/knockoutConsequences';
 import { dbGetAll, dbGetOne, dbRun, resetGameForNewMatch } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
@@ -21,23 +20,9 @@ import {
   removeSeatFromHoldAutomaticFireAgainst,
   writeHoldAutomaticFireAgainstSeatIds,
 } from './holdAutomaticFireAgainstMemory';
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 const [FIRST_AI, SECOND_AI, THIRD_AI] = AI_SEAT_IDS;
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Knockout needs a second AI seat whose list stays.
- * When to use: Before opening the temporary match.
- * Expected outcome: The map id and three group ids, or null when none is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
 
 /**
  * The stored list of one seat, as a sorted array.

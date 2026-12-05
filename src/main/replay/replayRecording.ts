@@ -8,7 +8,7 @@
  */
 
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { readActiveHumanSeatId } from '../gameDb/seatRosterStore';
 import { omniscientSnapshot, playerViewSnapshot } from '../ipc/matchViewSnapshot';
 import type { ReadyResolutionIpcMirrorSource } from '../ipc/readyIpcResolutionMapping';
 import { pickReadyResolutionIpcMirrorFields } from '../ipc/readyIpcResolutionMapping';
@@ -16,7 +16,6 @@ import { logDebug, logError } from '../logger';
 import { isRecorderEnabled, recordMatchEvent } from '../recorder/matchRecorder';
 import { lastFrameHeader, lastRecordIdOfType } from '../recorder/matchRecordStore';
 import { stepKeyText, type RecordVisibility, type StepKey } from '../../shared/matchRecording';
-import { activeHumanSeatId } from '../../shared/observeModeControls';
 import type { GameStateSnapshot, ReadyResult } from '../../shared/ipcTypes';
 import { HUMAN_SEAT_ID } from '../../shared/seatIds';
 
@@ -59,7 +58,7 @@ export function recordReplayViewsIfNeeded(): void {
     const lastView = lastRecordIdOfType(gameDbOps, 'view_snapshot');
     if (lastView !== null && lastView > frame.recordId) return;
     recordViewSnapshot(frame.step, 'all', null, storedSnapshot(omniscientSnapshot(), true), 'engine');
-    const seatId = activeHumanSeatId(readSeatRoster(gameDbOps));
+    const seatId = readActiveHumanSeatId(gameDbOps);
     if (seatId === null) return;
     recordViewSnapshot(
       frame.step,

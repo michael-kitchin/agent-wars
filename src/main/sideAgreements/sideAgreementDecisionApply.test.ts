@@ -10,33 +10,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS } from '../../shared/seatIds';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { getSideAgreement, insertSideAgreement, type SideAgreementRow } from '../gameDb/sideAgreementStore';
 import { buildTalkSituationText } from '../openRouter/talk/talkPrompt';
 import { readTalkPromptInput } from '../openRouter/talk/talkPromptInput';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { applySideAgreementDecisions } from './sideAgreementDecisionApply';
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 const OWN = AI_SEAT_IDS[0];
 const OTHER = AI_SEAT_IDS[1];
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the match in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
 
 /**
  * Runs a case on a match with one human and two AI seats.

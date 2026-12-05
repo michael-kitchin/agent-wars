@@ -12,7 +12,6 @@ import { beforeEach, test } from 'node:test';
 import { strategicStep, tacticalStep } from '../../shared/matchRecording';
 import type { TurnStatistics } from '../../shared/matchStatistics';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { writePosture } from '../gameDb/postureMemory';
 import { readSeatRoster } from '../gameDb/seatRosterStore';
@@ -23,23 +22,7 @@ import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { noteSpentMissile, takeSpentMissileIds } from './spentMissiles';
 import { recordTurnStatistics, refreshedTurnStatistics } from './statisticsRecording';
 import { forgetTurnOwnershipForTests } from './turnDifferences';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the match in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * Lists the payloads of every recorded statistics event.

@@ -21,6 +21,7 @@ import { setPlanningTogglePressed } from './openRouterRunToggle';
 import { isNewGameOverlayOpen } from '../gameplay/newGameBanner';
 import { isMatchWaitingUnderNewGame } from '../gameplay/newGameReturn';
 import { notifyOpenRouterModelListUpdated, setOpenRouterModelRefresh, setOpenRouterPopoverLog } from './openRouterModelRefresh';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Documents the `OpenRouterUiDeps` interface as a named contract surface (interface OpenRouterUiDeps).
@@ -308,7 +309,7 @@ export function initOpenRouterUI(deps: OpenRouterUiDeps): void {
     }
   })();
 
-  const modelSelect = document.getElementById('openrouter-model') as HTMLSelectElement | null;
+  const modelSelect = typedElementById('openrouter-model', HTMLSelectElement);
   const newBtn = document.getElementById('openrouter-new-btn');
   let persistedSelectedModelId = '';
   let startupModelKey = '';
@@ -347,7 +348,7 @@ export function initOpenRouterUI(deps: OpenRouterUiDeps): void {
    * Exceptions: None.
    */
   let playerChangedModel = false;
-  const reasoningEffortSelectEl = document.getElementById('openrouter-reasoning-effort') as HTMLSelectElement | null;
+  const reasoningEffortSelectEl = typedElementById('openrouter-reasoning-effort', HTMLSelectElement);
   const reasoningEffortSelect = reasoningEffortSelectEl
     ? attachReasoningEffortSelect({
         select: reasoningEffortSelectEl,
@@ -506,7 +507,7 @@ export function initOpenRouterUI(deps: OpenRouterUiDeps): void {
     });
   }
 
-  const tacticalBattlesCb = document.getElementById('openrouter-tactical-battles') as HTMLInputElement | null;
+  const tacticalBattlesCb = typedElementById('openrouter-tactical-battles', HTMLInputElement);
   if (tacticalBattlesCb) {
     tacticalBattlesCb.checked = readTacticalBattlesInterceptPromptEnabled();
     tacticalBattlesCb.addEventListener('change', () => {

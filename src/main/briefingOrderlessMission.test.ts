@@ -12,7 +12,9 @@ import * as assert from 'assert';
 import { gridDisk } from 'h3-js';
 import type { UnitAssessmentResult } from './precomputation';
 import { ORIGIN_BONUS_OFF } from '../shared/originBonusRules';
-import { buildAttentionFlags, buildStrategicNarrative, buildUnitStatusTable } from './briefingFormatter';
+import { buildAttentionFlags } from './briefing/attentionFlags';
+import { buildStrategicNarrative } from './briefing/strategicNarrative';
+import { buildUnitStatusTable } from './briefing/unitStatusTable';
 import {
   buildLandChainState,
   findGeodesicLandMassChain,

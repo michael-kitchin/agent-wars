@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAttentionFlags } from './briefingFormatter';
+import { buildAttentionFlags } from './briefing/attentionFlags';
 import type { UnitAssessmentResult } from './precomputation';
 
 /**

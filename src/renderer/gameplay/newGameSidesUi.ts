@@ -47,6 +47,7 @@ import {
   reanchorCommanderPopover,
   replaceOpenCommanderDraft,
 } from '../openRouter/commanderPopover';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * The remembered match used to fill the first AI key and the copy button.
@@ -153,8 +154,8 @@ function homesForTab(): readonly HomeOption[] {
  * Exceptions: None.
  */
 function defaultCommander(): NewGameCommanderInput {
-  const modelSelect = document.getElementById('openrouter-model') as HTMLSelectElement | null;
-  const effortSelect = document.getElementById('openrouter-reasoning-effort') as HTMLSelectElement | null;
+  const modelSelect = typedElementById('openrouter-model', HTMLSelectElement);
+  const effortSelect = typedElementById('openrouter-reasoning-effort', HTMLSelectElement);
   const modelId = modelSelect?.value?.trim() ? modelSelect.value : null;
   const effortHidden = effortSelect == null || effortSelect.hidden || effortSelect.parentElement?.hidden === true;
   const reasoningEffort = !effortHidden && effortSelect?.value ? effortSelect.value : null;
@@ -170,7 +171,7 @@ function defaultCommander(): NewGameCommanderInput {
  * Exceptions: None.
  */
 function commanderButtonLabel(commander: NewGameCommanderInput | null): string {
-  const modelSelect = document.getElementById('openrouter-model') as HTMLSelectElement | null;
+  const modelSelect = typedElementById('openrouter-model', HTMLSelectElement);
   const option = commander?.modelId
     ? [...(modelSelect?.options ?? [])].find((entry) => entry.value === commander.modelId)
     : undefined;
@@ -221,7 +222,7 @@ export function bindNewGameSides(): void {
   setPreviewHomeKeyReader(previewHomeKeys);
   document.getElementById('new-game-observe-only')?.addEventListener('change', () => {
     if (!sidesState) return;
-    const box = document.getElementById('new-game-observe-only') as HTMLInputElement | null;
+    const box = typedElementById('new-game-observe-only', HTMLInputElement);
     closeCommanderPopover();
     sidesState = prefillFirstAiApiKey(
       setObserveOnly(sidesState, box?.checked === true, defaultCommander(), homesForTab()),
@@ -300,7 +301,7 @@ function renderNewGameSides(): void {
   const homes = homesForTab();
   const caption = document.getElementById('new-game-sides-caption');
   if (caption && sidesState) caption.textContent = sidesCaption(sidesState, homes);
-  const observe = document.getElementById('new-game-observe-only') as HTMLInputElement | null;
+  const observe = typedElementById('new-game-observe-only', HTMLInputElement);
   if (observe && sidesState) observe.checked = sidesState.observeOnly;
   const host = document.getElementById('new-game-side-rows');
   if (host && sidesState) {
@@ -313,7 +314,7 @@ function renderNewGameSides(): void {
     }
   }
   const blocked = sidesState ? addRowBlockedReason(sidesState, homes) : 'No free side on this map';
-  const add = document.getElementById('new-game-add-side-btn') as HTMLButtonElement | null;
+  const add = typedElementById('new-game-add-side-btn', HTMLButtonElement);
   const addHost = document.querySelector('.new-game-add-side-host');
   if (add && sidesState) {
     add.disabled = blocked != null;
@@ -329,7 +330,7 @@ function renderNewGameSides(): void {
   }
   if (addHost) addHost.setAttribute('data-control-tooltip', blocked ?? 'Add a side on the next free home.');
   const startBlocked = startBlockedReason(sidesState);
-  const start = document.getElementById('new-game-btn') as HTMLButtonElement | null;
+  const start = typedElementById('new-game-btn', HTMLButtonElement);
   if (start) {
     start.disabled = startBlocked != null;
     start.setAttribute(

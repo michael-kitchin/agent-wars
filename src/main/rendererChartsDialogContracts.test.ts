@@ -8,24 +8,10 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'fs';
-import * as path from 'path';
 import { test } from 'node:test';
-import { assertMatches, getFunctionSource, readRendererSource } from './testSupport/rendererSourceAssertions';
+import { assertMatches, getFunctionSource, readRendererSource, readRepoFile } from './testSupport/rendererSourceAssertions';
 
 const DIALOG_IDS = ['charts-overlay', 'charts-dialog', 'charts-dialog-title', 'charts-dialog-close', 'charts-dialog-body'] as const;
-
-/**
- * Reads a file from the repo root.
- *
- * Purpose: The contract checks static files the renderer bundle does not contain.
- * When to use: Each test that reads HTML or CSS.
- * Expected outcome: The file's UTF-8 text.
- * Exceptions: Throws when the file cannot be read.
- */
-function readRepoFile(...segments: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), ...segments), 'utf8');
-}
 
 test('the markup holds each dialog id once and links both stylesheets', () => {
   const html = readRepoFile('static', 'index.html');

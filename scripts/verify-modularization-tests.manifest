@@ -12,7 +12,8 @@ dist/main/briefing/map/hexCodeTranslator.test.js
 dist/main/openRouter/promptHexExclusiveAudit.test.js
 dist/main/gameActions/orderPlanSanitize.test.js
 dist/main/gameActionsMultiSelect.test.js
-dist/main/gameActionsProduction.test.js
+dist/main/gameActions/buildQueue.test.js
+dist/main/gameActions/controlAndProduction.test.js
 dist/main/productionRules.test.js
 dist/main/productionOrders.test.js
 dist/main/openRouter/openRouterToolResultHex.test.js

@@ -10,12 +10,9 @@ import { buildTacticalOperationalMapSectionMarkdown } from '../briefing/map/brie
 import type { CoordinateContext } from '../briefing/map/coordinateContext';
 import { getSubscriptions } from '../callbackSubscriptions';
 import { buildActiveCallbacksSection } from '../briefing/activeCallbacksSection';
-import {
-  buildAttentionFlags,
-  buildUnitStatusTable,
-  markdownHeading1,
-  markdownHeading2,
-} from '../briefingFormatter';
+import { buildAttentionFlags } from '../briefing/attentionFlags';
+import { markdownHeading1, markdownHeading2 } from '../briefing/briefingMarkdown';
+import { buildUnitStatusTable } from '../briefing/unitStatusTable';
 import { logDebug } from '../logger';
 import {
   SECTION_TITLE_ACTIVE_CALLBACKS,

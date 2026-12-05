@@ -14,26 +14,11 @@ import { clearMeleeInterceptPendingSnapshot } from '../gameActions/meleeIntercep
 import { applyKnockout } from '../gameActions/knockoutConsequences';
 import { ready } from '../gameActions';
 import { dbGetAll, dbGetOne, dbRun } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { setActiveTacticalBattleSnapshotRef } from './activeTacticalBattleRef';
 import { endTacticalBattleSession, startTacticalBattleForEnclosingHex } from './tacticalBattleSession';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: These cases need a second AI seat and a home for Neutral's former units.
- * When to use: Before opening the temporary match.
- * Expected outcome: The map id and three group ids, or null when none is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 /**
  * One infantry of a player, with the hex it stands on.

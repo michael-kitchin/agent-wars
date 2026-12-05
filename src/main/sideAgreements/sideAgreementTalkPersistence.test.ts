@@ -18,7 +18,6 @@ import {
   type SideAgreementOptions,
 } from '../../shared/sideAgreementOptions';
 import { SIDE_AGREEMENT_MAX_OPEN_PER_SIDE } from '../../shared/sideAgreements';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { getSideAgreement, insertSideAgreement, listSideAgreementsForSeat } from '../gameDb/sideAgreementStore';
 import type { TalkReplyAgreement } from '../openRouter/talk/sideAgreementReply';
@@ -26,6 +25,7 @@ import { decodeRecordPayload } from '../recorder/matchRecordCodec';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { persistTalkAgreements } from './sideAgreementTalkPersistence';
 import type { ZoneCodeTranslator } from './sideAgreementZoneCodes';
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 const OWN = AI_SEAT_IDS[0];
 const OTHER = AI_SEAT_IDS[1];
@@ -47,23 +47,6 @@ const EXCLUSIVE_PACTS = limitsFor({ non_aggression: 'exclusive' });
 function limitsFor(overrides: Partial<SideAgreementOptions>): SideAgreementLimits {
   const options = { ...UNLIMITED_SIDE_AGREEMENT_OPTIONS, ...overrides };
   return { caps: sideAgreementCaps(options, 2), onePerSideKinds: sideAgreementOnePerSideKinds(options) };
-}
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the match in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
 }
 
 /**

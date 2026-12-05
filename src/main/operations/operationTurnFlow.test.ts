@@ -24,6 +24,7 @@ import type { LatLng } from '../tools/h3LatLng';
 import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { buildLiftTerrain } from './liftTerrain';
 import { advanceOperationsAfterTurn, advanceOperationsForSeat } from './operationTurnFlow';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 const SEAT = 'opponent' as const;
 
@@ -261,9 +262,7 @@ test('blitz records one defender and launches that sea city on the next turn', (
 });
 
 test('the engine does not raid a city it knows only as a pact partner home, until talk is off', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withTempGameDb('aw-operation-turn-pact-', () => {
       const landMass = loadCampaignLandMass(SEAT);
       assert.ok(landMass, 'expected the terrain cache');
@@ -287,8 +286,5 @@ test('the engine does not raid a city it knows only as a pact partner home, unti
       }
       assert.equal(readOperations({ getOne: dbGetOne }).get(SEAT)?.[0]?.objectiveH3, city);
     }, AGREEMENTS_OPEN_TEMP_DB_OPTIONS);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });

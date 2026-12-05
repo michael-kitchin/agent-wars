@@ -15,6 +15,7 @@ import { persistSideAgreementOptions } from '../gameDb/sideAgreementOptionsConfi
 import { withFourSideMatch } from '../testSupport/withFourSideMatch';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { holdAutomaticFireAgainstWording, offeredPactKinds, sideAgreementKindsOffered, sideAgreementsEnabled, sideAgreementsShownInBattle } from './sideAgreementGate';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 /**
  * Runs a case on a fresh match with the talk stage on.
@@ -25,42 +26,27 @@ import { holdAutomaticFireAgainstWording, offeredPactKinds, sideAgreementKindsOf
  * Exceptions: Propagates a case error after cleanup.
  */
 function withTalkOnMatch(runCase: () => void): void {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     withFourSideMatch('aw-agreement-gate-', runCase);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 }
 
 test('tactical is always off, and strategic follows the talk switch', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     assert.equal(sideAgreementsEnabled('strategic'), true);
     assert.equal(sideAgreementsEnabled('tactical'), false);
     process.env.AGENT_WARS_DISABLE_TALK = '1';
     assert.equal(sideAgreementsEnabled('strategic'), false);
     assert.equal(sideAgreementsEnabled('tactical'), false);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('a battle shows agreements only while talk is enabled', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     assert.equal(sideAgreementsShownInBattle(), true);
     process.env.AGENT_WARS_DISABLE_TALK = '1';
     assert.equal(sideAgreementsShownInBattle(), false);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('with default choices the gates are open and both pact kinds are offered', () => {

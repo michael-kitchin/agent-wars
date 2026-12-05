@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strategicStep } from '../../shared/matchRecording';
 import { HUMAN_SEAT_ID } from '../../shared/seatIds';
-import { getGameState, getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
+import { getGameState, } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { MACHINE_LOCAL_CONFIG_KEYS } from '../gameDb/machineLocalConfigKeys';
@@ -22,23 +22,7 @@ import { recordStepBoundary } from '../recorder/matchRecorder';
 import { listMatchEventsOfType, listMatchRecords } from '../recorder/matchRecordStore';
 import { withSeatedTempGameDb, withSeatedTempGameDbAsync } from '../testSupport/withSeatedTempGameDb';
 import { recordReplayViewsIfNeeded, recordResolutionView } from './replayRecording';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before each seated start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((left, right) => right.hexes - left.hexes || left.name.localeCompare(right.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * Match options with one human seat, fog of war, and weather.

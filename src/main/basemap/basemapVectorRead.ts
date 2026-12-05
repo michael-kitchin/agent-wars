@@ -11,7 +11,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { BasemapVectorName } from '../../shared/vectorPackTypes';
 import { logDebug, logError, logInfo } from '../logger';
-import { resolveBasemapRoot, unzipMember } from './basemapPackRead';
+import { unzipMember } from '../zipMemberRead';
+import { resolveBasemapRoot } from './basemapPackRead';
 
 const textByRootAndName = new Map<string, string>();
 const missingLogged = new Set<string>();

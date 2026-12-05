@@ -9,7 +9,7 @@
 
 import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { logTrace } from '../../logger';
-import { readActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
+import { tryReadActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 
 /**
  * Reads the mode and the open battle, and answers for talk in that battle.
@@ -24,7 +24,7 @@ export function isBattleTalkEnabled(): boolean {
   if (mode === 'all') return true;
   if (mode === 'off') return false;
   const battle = getActiveTacticalBattleSnapshotRef();
-  const human = readActiveHumanSeatId();
+  const human = tryReadActiveHumanSeatId();
   const enabled = battle !== null && human !== null && (battle.leadPartyId === human || battle.opposingPartyId === human);
   logTrace('battleTalkGate isBattleTalkEnabled', { mode, enabled });
   return enabled;

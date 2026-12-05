@@ -63,6 +63,7 @@ import {
   drawTerrainHexes as drawTerrainHexesFromModule,
 } from './terrainRendering';
 import { drawStaleEnemyIntel, drawUnits } from './unitDrawing';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Entry-module callbacks the scene still calls by their original names.
@@ -700,7 +701,7 @@ function drawGameScene(
  */
 function resizeAndRedraw(): void {
   const container = document.getElementById('canvas-container');
-  const canvas = document.getElementById('map-overlay') as HTMLCanvasElement | null;
+  const canvas = typedElementById('map-overlay', HTMLCanvasElement);
   if (!container || !canvas) return;
   invalidateLeafletMapSizes();
 
@@ -736,7 +737,7 @@ function resizeAndRedraw(): void {
  */
 function redraw(): void {
   const container = document.getElementById('canvas-container');
-  const canvas = document.getElementById('map-overlay') as HTMLCanvasElement | null;
+  const canvas = typedElementById('map-overlay', HTMLCanvasElement);
   if (!container || !canvas) return;
 
   const ctx = canvas.getContext('2d');

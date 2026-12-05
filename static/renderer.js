@@ -18895,18 +18895,18 @@
     return `${unitDisplayOwner(unit)}:${unit.unitType}`;
   }
   function uniqueUnitsPreferringPersistedOrder(units) {
-    const byId2 = /* @__PURE__ */ new Map();
+    const byId = /* @__PURE__ */ new Map();
     for (const unit of units) {
-      const existing = byId2.get(unit.id);
+      const existing = byId.get(unit.id);
       if (!existing) {
-        byId2.set(unit.id, unit);
+        byId.set(unit.id, unit);
         continue;
       }
       const existingOrder = resolvePersistedDisplayOrderForUnitLabel(existing);
       const nextOrder = resolvePersistedDisplayOrderForUnitLabel(unit);
-      if (existingOrder === void 0 && nextOrder !== void 0) byId2.set(unit.id, unit);
+      if (existingOrder === void 0 && nextOrder !== void 0) byId.set(unit.id, unit);
     }
-    return [...byId2.values()];
+    return [...byId.values()];
   }
   function formatOrdinalLabel(value, locale) {
     const normalized = Math.max(1, Math.trunc(value));
@@ -21180,18 +21180,18 @@ ${bonuses}`;
     requireIdentity(record, "admin_borders");
     const groupsValue = record.groups;
     if (!Array.isArray(groupsValue)) throw new Error("groups is not an array");
-    const byId2 = /* @__PURE__ */ new Map();
+    const byId = /* @__PURE__ */ new Map();
     for (const group of groupsValue) {
       if (!isNonArrayObject(group)) throw new Error("group is not an object");
       const id = group.id;
       if (!isBorderGroupId(id)) throw new Error(`id ${String(id)} is not a border group`);
-      byId2.set(id, parseLodList(group.lods));
+      byId.set(id, parseLodList(group.lods));
     }
     return {
       schemaVersion: SCHEMA_VERSION,
       kind: "admin_borders",
       quantumDeg: requireNumber(record, "quantum_deg"),
-      groups: ADMIN_BORDER_GROUP_IDS.map((id) => ({ id, lods: byId2.get(id) ?? [] }))
+      groups: ADMIN_BORDER_GROUP_IDS.map((id) => ({ id, lods: byId.get(id) ?? [] }))
     };
   }
   function appendCells(refs, seen, south, north, lo, hi, lngOffset, cellDeg, maxCells) {
@@ -27332,6 +27332,12 @@ ${bonuses}`;
     };
   }
 
+  // src/renderer/chrome/domLookup.ts
+  function typedElementById(id, type) {
+    const element = document.getElementById(id);
+    return element instanceof type ? element : null;
+  }
+
   // src/renderer/openRouter/commanderPopover.ts
   var popover = null;
   var anchor = null;
@@ -27560,7 +27566,7 @@ ${bonuses}`;
   }
   function copyModelOptions(select, modelId) {
     select.replaceChildren();
-    const source = document.getElementById("openrouter-model");
+    const source = typedElementById("openrouter-model", HTMLSelectElement);
     if (!source) {
       select.appendChild(new Option("\u2014 Select model \u2014", ""));
       return;
@@ -27572,7 +27578,7 @@ ${bonuses}`;
     select.value = modelId ?? "";
   }
   function saveAppWideModel(modelId) {
-    const select = document.getElementById("openrouter-model");
+    const select = typedElementById("openrouter-model", HTMLSelectElement);
     const next = modelId ?? "";
     if (!select) {
       void window.gameApi?.openRouter?.setSelectedModel(next);
@@ -28273,7 +28279,7 @@ ${bonuses}`;
 
   // src/renderer/openRouter/openRouterUiHelpers.ts
   function updateReadyButtonState() {
-    const readyBtn = document.getElementById("ready-btn");
+    const readyBtn = typedElementById("ready-btn", HTMLButtonElement);
     if (!readyBtn) return;
     const gameOver = rendererSharedState.gameState?.gameOver ?? false;
     const deferredConsult = isDeferredResolutionPlaybackConsultPending();
@@ -28290,7 +28296,7 @@ ${bonuses}`;
         rendererSharedState.readyBtnAiWaitStartTime = now;
         rendererSharedState.readyBtnAiWaitIntervalId = setInterval(() => {
           if (rendererSharedState.readyBtnAiWaitStartTime === null) return;
-          const btn = document.getElementById("ready-btn");
+          const btn = typedElementById("ready-btn", HTMLButtonElement);
           if (btn) setReadyButtonLabelAiWait(btn, Date.now() - rendererSharedState.readyBtnAiWaitStartTime, planningCommanderCount());
         }, 1e3);
       }
@@ -28321,7 +28327,7 @@ ${bonuses}`;
     const label = document.getElementById("commander-status-label");
     if (label) label.textContent = commanderFooterLabel({ status, ready, active: active2.length, observing });
     renderCommanderCards();
-    const modelSelect = document.getElementById("openrouter-model");
+    const modelSelect = typedElementById("openrouter-model", HTMLSelectElement);
     const selectedOption = modelSelect && modelSelect.value ? modelSelect.selectedOptions[0] : void 0;
     const model = document.getElementById("commander-status-model");
     if (model) model.textContent = modelNameFromOptionLabel(selectedOption?.textContent ?? "");
@@ -29294,13 +29300,13 @@ ${bonuses}`;
   };
   var NEW_GAME_START_MONTH_ID = "new-game-start-month";
   function fogCheckbox() {
-    return document.getElementById(NEW_GAME_FOG_CHECKBOX_ID);
+    return typedElementById(NEW_GAME_FOG_CHECKBOX_ID, HTMLInputElement);
   }
   function autoStartCheckbox() {
-    return document.getElementById(NEW_GAME_AUTO_START_CHECKBOX_ID);
+    return typedElementById(NEW_GAME_AUTO_START_CHECKBOX_ID, HTMLInputElement);
   }
   function optionSelect(id) {
-    return document.getElementById(id);
+    return typedElementById(id, HTMLSelectElement);
   }
   function readNewGameOptionChoices() {
     const levelOf = (id) => parseBonusLevel(optionSelect(id)?.value, "off");
@@ -30341,7 +30347,7 @@ ${bonuses}`;
     return { gameMapId: gameMapId2, request: { scope: "regional", gameMapId: gameMapId2, homeKeys } };
   }
   function selectValue(id) {
-    const select = document.getElementById(id);
+    const select = typedElementById(id, HTMLSelectElement);
     return select?.value ?? "";
   }
   function zoomGlobalPreviewInOneLevel() {
@@ -30408,7 +30414,7 @@ ${bonuses}`;
     syncNewGameBannerToTab(which);
   }
   function fillRegionSelect(regions) {
-    const select = document.getElementById("new-game-region-select");
+    const select = typedElementById("new-game-region-select", HTMLSelectElement);
     if (!select) return;
     select.innerHTML = "";
     for (const region of regions) {
@@ -30426,7 +30432,7 @@ ${bonuses}`;
     onRegionalRegionChanged();
   }
   function pickRandomRegionIndex() {
-    const select = document.getElementById("new-game-region-select");
+    const select = typedElementById("new-game-region-select", HTMLSelectElement);
     if (!select || select.options.length <= 0) return false;
     select.selectedIndex = Math.floor(Math.random() * select.options.length);
     return true;
@@ -30471,7 +30477,7 @@ ${bonuses}`;
     return regionalTabSelected() ? "regional" : "global";
   }
   function selectValue2(id) {
-    return document.getElementById(id)?.value ?? "";
+    return typedElementById(id, HTMLSelectElement)?.value ?? "";
   }
 
   // src/shared/aiOnlyBeatLimit.ts
@@ -30695,15 +30701,15 @@ ${bonuses}`;
     return cachedScenarioHomeRegionNames().map((name) => ({ key: name, label: name }));
   }
   function defaultCommander() {
-    const modelSelect = document.getElementById("openrouter-model");
-    const effortSelect = document.getElementById("openrouter-reasoning-effort");
+    const modelSelect = typedElementById("openrouter-model", HTMLSelectElement);
+    const effortSelect = typedElementById("openrouter-reasoning-effort", HTMLSelectElement);
     const modelId = modelSelect?.value?.trim() ? modelSelect.value : null;
     const effortHidden = effortSelect == null || effortSelect.hidden || effortSelect.parentElement?.hidden === true;
     const reasoningEffort = !effortHidden && effortSelect?.value ? effortSelect.value : null;
     return { modelId, reasoningEffort, providerSort: DEFAULT_PROVIDER_SORT, doctrineChoice: "balanced", apiKey: "", nickname: "" };
   }
   function commanderButtonLabel(commander) {
-    const modelSelect = document.getElementById("openrouter-model");
+    const modelSelect = typedElementById("openrouter-model", HTMLSelectElement);
     const option2 = commander?.modelId ? [...modelSelect?.options ?? []].find((entry) => entry.value === commander.modelId) : void 0;
     const modelLabel2 = commander?.modelId ? modelNameFromOptionLabel(option2?.textContent ?? commander.modelId) : null;
     return formatCommanderButtonLabel({
@@ -30734,7 +30740,7 @@ ${bonuses}`;
     setPreviewHomeKeyReader(previewHomeKeys);
     document.getElementById("new-game-observe-only")?.addEventListener("change", () => {
       if (!sidesState) return;
-      const box = document.getElementById("new-game-observe-only");
+      const box = typedElementById("new-game-observe-only", HTMLInputElement);
       closeCommanderPopover();
       sidesState = prefillFirstAiApiKey(
         setObserveOnly(sidesState, box?.checked === true, defaultCommander(), homesForTab()),
@@ -30777,7 +30783,7 @@ ${bonuses}`;
     const homes = homesForTab();
     const caption = document.getElementById("new-game-sides-caption");
     if (caption && sidesState) caption.textContent = sidesCaption(sidesState, homes);
-    const observe = document.getElementById("new-game-observe-only");
+    const observe = typedElementById("new-game-observe-only", HTMLInputElement);
     if (observe && sidesState) observe.checked = sidesState.observeOnly;
     const host = document.getElementById("new-game-side-rows");
     if (host && sidesState) {
@@ -30790,7 +30796,7 @@ ${bonuses}`;
       }
     }
     const blocked = sidesState ? addRowBlockedReason(sidesState, homes) : "No free side on this map";
-    const add = document.getElementById("new-game-add-side-btn");
+    const add = typedElementById("new-game-add-side-btn", HTMLButtonElement);
     const addHost = document.querySelector(".new-game-add-side-host");
     if (add && sidesState) {
       add.disabled = blocked != null;
@@ -30806,7 +30812,7 @@ ${bonuses}`;
     }
     if (addHost) addHost.setAttribute("data-control-tooltip", blocked ?? "Add a side on the next free home.");
     const startBlocked = startBlockedReason(sidesState);
-    const start = document.getElementById("new-game-btn");
+    const start = typedElementById("new-game-btn", HTMLButtonElement);
     if (start) {
       start.disabled = startBlocked != null;
       start.setAttribute(
@@ -31198,7 +31204,7 @@ ${bonuses}`;
   // src/renderer/gameplay/newGameSizeUi.ts
   var NEW_GAME_SIZE_SELECT_ID = "new-game-size-select";
   function readSelectedGameSizeFromDocument() {
-    const select = document.getElementById(NEW_GAME_SIZE_SELECT_ID);
+    const select = typedElementById(NEW_GAME_SIZE_SELECT_ID, HTMLSelectElement);
     return parseGameSize(select?.value);
   }
   function syncGameSizeCapPreview() {
@@ -32985,8 +32991,8 @@ ${bonuses}`;
 
   // src/shared/selectionPanelSummary.ts
   function summarizeSelectionPanel(selectedIds, units, isSelectable) {
-    const byId2 = new Map(units.map((unit) => [unit.id, unit]));
-    const selected = selectedIds.map((id) => byId2.get(id)).filter((unit) => unit !== void 0);
+    const byId = new Map(units.map((unit) => [unit.id, unit]));
+    const selected = selectedIds.map((id) => byId.get(id)).filter((unit) => unit !== void 0);
     if (selected.length === 0) return null;
     const panelHex = selected[0].h3Index;
     const selectedHere = selected.filter((unit) => unit.h3Index === panelHex).length;
@@ -33038,9 +33044,9 @@ ${bonuses}`;
   function selectedUnitTypes() {
     const battle = rendererSharedState.tacticalBattleSnapshot;
     const units = battle ? battle.subUnits : rendererSharedState.gameState?.units ?? [];
-    const byId2 = new Map(units.map((unit) => [unit.id, unit.unitType]));
+    const byId = new Map(units.map((unit) => [unit.id, unit.unitType]));
     return rendererSharedState.selectedUnitIds.flatMap((id) => {
-      const unitType = byId2.get(id);
+      const unitType = byId.get(id);
       return unitType === void 0 ? [] : [unitType];
     });
   }
@@ -35224,7 +35230,7 @@ ${bonuses}`;
 
   // src/renderer/tactical/tacticalExitButtonDom.ts
   function syncTacticalExitButtonElementVisibility() {
-    const exitBtn = document.getElementById("tactical-exit-btn");
+    const exitBtn = typedElementById("tactical-exit-btn", HTMLButtonElement);
     const active2 = !!rendererSharedState.tacticalBattleSnapshot;
     const annihilationDialogOpen = rendererSharedState.tacticalAnnihilationOutcomeDialog != null || rendererSharedState.aiOnlyBattleResultSentence != null;
     const playbackDisablesExit = rendererSharedState.tacticalBattleSnapshot != null && rendererSharedState.resolutionMoveAnimation != null;
@@ -37293,9 +37299,9 @@ ${bonuses}`;
     const listEl = document.getElementById("ranged-attacks-list");
     const strikeListEl = document.getElementById("air-strikes-list");
     const launchListEl = document.getElementById("missile-launches-list");
-    const btnEl = document.getElementById("ranged-attack-btn");
+    const btnEl = typedElementById("ranged-attack-btn", HTMLButtonElement);
     const btnHostEl = document.getElementById("ranged-attack-tip-host");
-    const strikeTypeEl = document.getElementById("air-strike-target-type");
+    const strikeTypeEl = typedElementById("air-strike-target-type", HTMLSelectElement);
     const actionNoteEl = document.getElementById("selection-panel-action-note");
     if (!listEl) return;
     const battle = rendererSharedState.tacticalBattleSnapshot;
@@ -37390,7 +37396,7 @@ ${bonuses}`;
         rendererSharedState.missileLaunchModeActive = false;
         if (strikeTypeEl) strikeTypeEl.style.display = "none";
       }
-      const dropButton = document.getElementById("air-drop-btn");
+      const dropButton = typedElementById("air-drop-btn", HTMLButtonElement);
       const dropHost = document.getElementById("air-drop-tip-host");
       const dropState = airDropButtonState();
       if (!dropState.visible) rendererSharedState.airDropModeActive = false;
@@ -38002,9 +38008,9 @@ ${bonuses}`;
     }
   }
   function buildResolutionPlaybackMoves(moves, units) {
-    const byId2 = new Map(units.map((unit) => [unit.id, unit]));
+    const byId = new Map(units.map((unit) => [unit.id, unit]));
     return moves.map((move) => {
-      const unit = byId2.get(move.unitId);
+      const unit = byId.get(move.unitId);
       if (!unit) return null;
       const base = {
         unitId: move.unitId,
@@ -38841,11 +38847,11 @@ ${bonuses}`;
   }
   function mergeTacticalSubUnitsForMarchPlayback(current, pre2) {
     if (!pre2?.length) return current;
-    const byId2 = new Map(current.map((u) => [u.id, u]));
+    const byId = new Map(current.map((u) => [u.id, u]));
     for (const u of pre2) {
-      if (!byId2.has(u.id)) byId2.set(u.id, u);
+      if (!byId.has(u.id)) byId.set(u.id, u);
     }
-    return [...byId2.values()];
+    return [...byId.values()];
   }
   function casualtyDrawInputFromAnimation(anim) {
     return {
@@ -39092,7 +39098,7 @@ ${bonuses}`;
   }
   function resizeAndRedraw() {
     const container = document.getElementById("canvas-container");
-    const canvas = document.getElementById("map-overlay");
+    const canvas = typedElementById("map-overlay", HTMLCanvasElement);
     if (!container || !canvas) return;
     invalidateLeafletMapSizes();
     const dpr = window.devicePixelRatio ?? 1;
@@ -39114,7 +39120,7 @@ ${bonuses}`;
   }
   function redraw() {
     const container = document.getElementById("canvas-container");
-    const canvas = document.getElementById("map-overlay");
+    const canvas = typedElementById("map-overlay", HTMLCanvasElement);
     if (!container || !canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -39310,7 +39316,7 @@ ${bonuses}`;
   var AUTO_START_CHECKBOX_ID = "new-game-auto-start-checkbox";
   var RUN_BUTTON_ID = "openrouter-run-btn";
   function readStartMatchAiInput() {
-    const checkbox2 = document.getElementById(AUTO_START_CHECKBOX_ID);
+    const checkbox2 = typedElementById(AUTO_START_CHECKBOX_ID, HTMLInputElement);
     const input = {
       autoStartChecked: checkbox2?.checked === true,
       runEnabled: newGameHasRunnableCommander()
@@ -39633,11 +39639,11 @@ ${bonuses}`;
     return map;
   }
   function allRemovedSnapshots(args) {
-    const byId2 = /* @__PURE__ */ new Map();
-    for (const s of args.removedUnits ?? []) byId2.set(s.id, s);
-    for (const s of args.missileStrikeRemovedUnits ?? []) byId2.set(s.id, s);
-    for (const s of args.airStrikeRemovedUnits ?? []) byId2.set(s.id, s);
-    return [...byId2.values()];
+    const byId = /* @__PURE__ */ new Map();
+    for (const s of args.removedUnits ?? []) byId.set(s.id, s);
+    for (const s of args.missileStrikeRemovedUnits ?? []) byId.set(s.id, s);
+    for (const s of args.airStrikeRemovedUnits ?? []) byId.set(s.id, s);
+    return [...byId.values()];
   }
   function resolveLostUnit(victimId, snapshots, args) {
     const snap = snapshots.get(victimId);
@@ -40292,17 +40298,17 @@ ${bonuses}`;
     return `${killers} destroyed ${formatDisplayUnitName(kill.victimId)}`;
   }
   function buildTacticalSubUnitKillLabelOverlay(args) {
-    const byId2 = /* @__PURE__ */ new Map();
+    const byId = /* @__PURE__ */ new Map();
     for (const row of args.subUnitsBeforeCommit ?? []) {
-      byId2.set(row.id, row.displayName);
+      byId.set(row.id, row.displayName);
     }
     for (const row of args.subUnitsAfterCommit ?? []) {
-      byId2.set(row.id, row.displayName);
+      byId.set(row.id, row.displayName);
     }
     for (const u of args.removedUnits ?? []) {
-      if (u.displayName) byId2.set(u.id, u.displayName);
+      if (u.displayName) byId.set(u.id, u.displayName);
     }
-    return [...byId2.entries()].map(([id, displayName]) => ({ id, displayName }));
+    return [...byId.entries()].map(([id, displayName]) => ({ id, displayName }));
   }
   function buildKillToastFormatterBundle(state, removedUnits, tacticalSubUnitsForKillLabels, killLabelUnits) {
     const removedUnitsForDisplay = removedUnits ?? [];
@@ -43197,12 +43203,12 @@ ${bonuses}`;
   }
   function seatLookups(snapshot3) {
     const seats = snapshot3.seats.map((seat) => ({ seatId: seat.seatId, seatOrder: seat.seatOrder }));
-    const byId2 = new Map(snapshot3.seats.map((seat) => [seat.seatId, seat]));
+    const byId = new Map(snapshot3.seats.map((seat) => [seat.seatId, seat]));
     return {
-      nameOf: (seatId) => byId2.get(seatId)?.name ?? seatId,
+      nameOf: (seatId) => byId.get(seatId)?.name ?? seatId,
       flagOf: (seatId) => createMessagePartyFlag(seatId, seats),
-      colorOf: (seatId) => seatColor(byId2.get(seatId)?.seatOrder ?? 1),
-      seatNumberOf: (seatId) => byId2.get(seatId)?.seatOrder ?? 1
+      colorOf: (seatId) => seatColor(byId.get(seatId)?.seatOrder ?? 1),
+      seatNumberOf: (seatId) => byId.get(seatId)?.seatOrder ?? 1
     };
   }
   function buildLegend(snapshot3, lookups) {
@@ -49904,7 +49910,7 @@ ${bonuses}`;
     return showSidebarError(message, showMapToast, clearSidebarError);
   }
   async function syncOpenRouterRunToggleInteractable() {
-    const runBtn = document.getElementById("openrouter-run-btn");
+    const runBtn = typedElementById("openrouter-run-btn", HTMLButtonElement);
     if (!runBtn) return;
     try {
       const canEnable = (rendererSharedState.gameState?.seats ?? []).some(
@@ -50261,7 +50267,7 @@ ${bonuses}`;
         deps.renderOpenRouterToolsList();
       }
     })();
-    const modelSelect = document.getElementById("openrouter-model");
+    const modelSelect = typedElementById("openrouter-model", HTMLSelectElement);
     const newBtn = document.getElementById("openrouter-new-btn");
     let persistedSelectedModelId = "";
     let startupModelKey = "";
@@ -50282,7 +50288,7 @@ ${bonuses}`;
     }) : null;
     let persistedReasoningEffort = "";
     let playerChangedModel = false;
-    const reasoningEffortSelectEl = document.getElementById("openrouter-reasoning-effort");
+    const reasoningEffortSelectEl = typedElementById("openrouter-reasoning-effort", HTMLSelectElement);
     const reasoningEffortSelect = reasoningEffortSelectEl ? attachReasoningEffortSelect({
       select: reasoningEffortSelectEl,
       onEffortChange: (persistedEffort) => {
@@ -50423,7 +50429,7 @@ ${bonuses}`;
         })();
       });
     }
-    const tacticalBattlesCb = document.getElementById("openrouter-tactical-battles");
+    const tacticalBattlesCb = typedElementById("openrouter-tactical-battles", HTMLInputElement);
     if (tacticalBattlesCb) {
       tacticalBattlesCb.checked = readTacticalBattlesInterceptPromptEnabled();
       tacticalBattlesCb.addEventListener("change", () => {
@@ -53312,7 +53318,7 @@ ${bonuses}`;
     const state = currentReplay();
     const step = state?.timeline.steps[Number(slider.value)];
     const turn = state && step ? stepNumber(step, state.timeline.scope) : void 0;
-    const field = document.getElementById("replay-turn-input");
+    const field = typedElementById("replay-turn-input", HTMLInputElement);
     if (turn === void 0 || !field) return;
     field.value = String(turn);
     field.removeAttribute("aria-invalid");
@@ -53521,9 +53527,6 @@ ${bonuses}`;
   var BEAT_NOUN = "Beat";
   var expanded5 = false;
   var slide5 = null;
-  function byId(id) {
-    return document.getElementById(id);
-  }
   function syncExpandControl3(button) {
     button.setAttribute("aria-expanded", String(expanded5));
     button.setAttribute("aria-label", expanded5 ? HIDE_SEEK_LABEL : SHOW_SEEK_LABEL);
@@ -53569,12 +53572,12 @@ ${bonuses}`;
   }
   function keepFocusInPanel(focused, buttons) {
     if (!(focused instanceof HTMLButtonElement) || !focused.disabled || !buttons.includes(focused)) return;
-    const slider = expanded5 ? byId("replay-slider") : null;
-    const candidates = [slider, ...buttons, byId("replay-panel-expand")];
+    const slider = expanded5 ? typedElementById("replay-slider", HTMLInputElement) : null;
+    const candidates = [slider, ...buttons, typedElementById("replay-panel-expand", HTMLButtonElement)];
     candidates.find((control) => control !== null && !control.disabled)?.focus({ preventScroll: true });
   }
   function renderReplayPanel() {
-    const panel = byId("replay-panel");
+    const panel = document.getElementById("replay-panel");
     if (!panel) return;
     const focused = document.activeElement;
     const state = currentReplay();
@@ -53587,29 +53590,29 @@ ${bonuses}`;
       panel.removeAttribute("hidden");
       keepReplayPanelInArea(panel);
     }
-    byId("replay-follow-units")?.setAttribute("aria-pressed", String(rendererSharedState.replayFollowUnits));
-    const label = byId("replay-panel-label");
+    document.getElementById("replay-follow-units")?.setAttribute("aria-pressed", String(rendererSharedState.replayFollowUnits));
+    const label = document.getElementById("replay-panel-label");
     if (label) label.textContent = replayLabel(state.timeline.steps, state.index, state.timeline.scope);
     const unit = state.timeline.scope === "tactical" ? BEAT_NOUN : TURN_NOUN;
-    const slider = byId("replay-slider");
+    const slider = typedElementById("replay-slider", HTMLInputElement);
     if (slider) {
       slider.setAttribute("aria-label", unit);
       slider.max = String(Math.max(0, position.stepCount - 1));
       if (!sliderThumbPinned()) slider.value = String(state.index);
       slider.disabled = !canSeek(position);
     }
-    const field = byId("replay-turn-input");
+    const field = typedElementById("replay-turn-input", HTMLInputElement);
     field?.setAttribute("aria-label", unit);
     if (field && document.activeElement !== field && !sliderThumbPinned()) {
       field.value = shownNumberText(state);
       field.removeAttribute("aria-invalid");
     }
     if (field) field.disabled = !canSeek(position);
-    const rewind = byId("replay-rewind");
-    const back = byId("replay-step-back");
-    const forward = byId("replay-step-forward");
-    const play = byId("replay-play");
-    const fastForward = byId("replay-fast-forward");
+    const rewind = typedElementById("replay-rewind", HTMLButtonElement);
+    const back = typedElementById("replay-step-back", HTMLButtonElement);
+    const forward = typedElementById("replay-step-forward", HTMLButtonElement);
+    const play = typedElementById("replay-play", HTMLButtonElement);
+    const fastForward = typedElementById("replay-fast-forward", HTMLButtonElement);
     if (rewind) rewind.disabled = !canStepBack(position);
     if (back) back.disabled = !canStepBack(position);
     if (forward) forward.disabled = !canStepForward(position);
@@ -53660,35 +53663,35 @@ ${bonuses}`;
     field.addEventListener("blur", () => commitTurnField(field));
   }
   function wireReplayPanel() {
-    const panel = byId("replay-panel");
-    const bar = byId("replay-panel-bar");
-    const button = byId("replay-panel-expand");
-    const field = byId("replay-turn-input");
-    const slider = byId("replay-slider");
+    const panel = document.getElementById("replay-panel");
+    const bar = document.getElementById("replay-panel-bar");
+    const button = document.getElementById("replay-panel-expand");
+    const field = typedElementById("replay-turn-input", HTMLInputElement);
+    const slider = typedElementById("replay-slider", HTMLInputElement);
     if (!panel || !bar || !button || !field || !slider) return;
     settlePanel(panel);
     syncExpandControl3(button);
     button.addEventListener("click", () => toggleExpanded(panel, bar, button));
-    byId("replay-follow-units")?.addEventListener("click", () => {
+    document.getElementById("replay-follow-units")?.addEventListener("click", () => {
       setReplayFollowUnits(!rendererSharedState.replayFollowUnits);
       renderReplayPanel();
     });
-    byId("replay-rewind")?.addEventListener("click", () => {
+    document.getElementById("replay-rewind")?.addEventListener("click", () => {
       if (currentReplay()) void showReplayStep(0);
     });
-    byId("replay-step-back")?.addEventListener("click", () => {
+    document.getElementById("replay-step-back")?.addEventListener("click", () => {
       const state = currentReplay();
       if (state) void showReplayStep(state.index - 1);
     });
-    byId("replay-step-forward")?.addEventListener("click", () => {
+    document.getElementById("replay-step-forward")?.addEventListener("click", () => {
       const state = currentReplay();
       if (state) void showReplayStep(state.index + 1);
     });
-    byId("replay-fast-forward")?.addEventListener("click", () => {
+    document.getElementById("replay-fast-forward")?.addEventListener("click", () => {
       const state = currentReplay();
       if (state) void showReplayStep(state.timeline.steps.length - 1);
     });
-    byId("replay-play")?.addEventListener("click", () => {
+    document.getElementById("replay-play")?.addEventListener("click", () => {
       if (currentReplay()?.playing) requestReplayPlaybackStop();
       else void startReplayPlayback();
     });

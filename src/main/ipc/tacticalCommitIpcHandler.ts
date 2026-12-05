@@ -8,7 +8,6 @@
  */
 
 import type { IpcMain } from 'electron';
-import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { fallbackConsultModelId } from './readyIpcResolutionMapping';
 import type { TacticalBeatConsultArgs } from './postResolutionConsultTypes';
 import { commitHumanTacticalDraftOrders } from '../gameActions';
@@ -16,7 +15,7 @@ import { getActiveTacticalBattleSnapshot } from '../tacticalBattle/tacticalBattl
 import { recordTacticalBeat } from '../recorder/matchRecordingEvents';
 import { recordResolutionView } from '../replay/replayRecording';
 import { gameDbOps } from '../gameDb/dbConnection';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { readActiveHumanSeatId } from '../gameDb/seatRosterStore';
 import { sendStagedHumanSideMessages } from '../sideMessages/humanSideMessages';
 import { battleHasPartySeat } from '../tacticalBattle/opposingParty';
 import { currentStepKey } from '../recorder/recorderStepKey';
@@ -86,7 +85,7 @@ export function registerTacticalCommitIpcHandler(ipcMain: Pick<IpcMain, 'handle'
         playback: result.tacticalResolutionPlayback,
       });
       recordResolutionView(beatStep, 'tactical', result);
-      const humanSeatId = activeHumanSeatId(readSeatRoster(gameDbOps));
+      const humanSeatId = readActiveHumanSeatId(gameDbOps);
       // An AI-only beat commits through this channel too. The player's drafts wait for their own commit.
       if (preBattle && humanSeatId && battleHasPartySeat(preBattle, humanSeatId)) {
         sendStagedHumanSideMessages(beatStep);

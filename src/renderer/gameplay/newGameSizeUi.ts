@@ -1,4 +1,5 @@
 import { gameSizeCapPreviewRows, parseGameSize, type GameSize } from '../../shared/gameSize';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * DOM id of the new-game size `<select>`.
@@ -19,7 +20,7 @@ export const NEW_GAME_SIZE_SELECT_ID = 'new-game-size-select';
  * Exceptions: None.
  */
 export function readSelectedGameSizeFromDocument(): GameSize {
-  const select = document.getElementById(NEW_GAME_SIZE_SELECT_ID) as HTMLSelectElement | null;
+  const select = typedElementById(NEW_GAME_SIZE_SELECT_ID, HTMLSelectElement);
   return parseGameSize(select?.value);
 }
 

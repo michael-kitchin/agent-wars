@@ -12,6 +12,7 @@ import { REPLAY_SLIDER_PREVIEW_INTERVAL_MS, createSliderPreviewScheduler, type S
 import { hideAiStrategyToast, hideMapToast } from '../chrome/mapToasts';
 import { previewReplayStep, showReleasedReplayStep } from './replayStepPreview';
 import { currentReplay } from './replayState';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Whether the slider's thumb is held by a pointer.
@@ -114,7 +115,7 @@ function followThumb(slider: HTMLInputElement, scheduler: SliderPreviewScheduler
   const state = currentReplay();
   const step = state?.timeline.steps[Number(slider.value)];
   const turn = state && step ? stepNumber(step, state.timeline.scope) : undefined;
-  const field = document.getElementById('replay-turn-input') as HTMLInputElement | null;
+  const field = typedElementById('replay-turn-input', HTMLInputElement);
   if (turn === undefined || !field) return;
   field.value = String(turn);
   field.removeAttribute('aria-invalid');

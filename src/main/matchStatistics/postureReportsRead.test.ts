@@ -12,7 +12,6 @@ import { test } from 'node:test';
 import type { CampaignObjective } from '../../shared/campaignTypes';
 import type { Operation } from '../../shared/operationTypes';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { writeCampaignObjectiveForSeat } from '../gameDb/campaignObjectiveMemory';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { writeOperationsForSeat } from '../gameDb/operationMemory';
@@ -20,23 +19,7 @@ import { writePosture } from '../gameDb/postureMemory';
 import { readSeatRoster } from '../gameDb/seatRosterStore';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { postureActing, readPostureReports } from './postureReportsRead';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before the match in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * Builds a stored campaign objective.

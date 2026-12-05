@@ -27,8 +27,11 @@ export function recordQueuePause(
   h3Index: string,
   reasons: readonly QueuePauseReason[]
 ): void {
-  logDebug('queuePauseRecording recordQueuePause', { seatId, h3Index, reasonCount: reasons.length });
-  if (reasons.length === 0) return;
+  if (reasons.length === 0) {
+    logTrace('queuePauseRecording recordQueuePause: not paused', { seatId, h3Index });
+    return;
+  }
+  logDebug('queuePauseRecording recordQueuePause', { seatId, h3Index, reasons: [...reasons] });
   const list = byPlayer.get(seatId) ?? [];
   list.push({ h3Index, reasons: [...reasons] });
   byPlayer.set(seatId, list);
@@ -48,12 +51,9 @@ export function pointsKeptAfterPass(
   reasons: readonly QueuePauseReason[]
 ): number {
   const kept = reasons.length > 0 ? 0 : Math.max(0, Math.trunc(points));
-  logDebug('queuePauseRecording pointsKeptAfterPass', {
-    h3Index,
-    points,
-    reasonCount: reasons.length,
-    kept,
-  });
+  const fields = { h3Index, points, reasonCount: reasons.length, kept };
+  if (reasons.length > 0) logDebug('queuePauseRecording pointsKeptAfterPass: paused', fields);
+  else logTrace('queuePauseRecording pointsKeptAfterPass', fields);
   return kept;
 }
 

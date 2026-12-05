@@ -12,6 +12,7 @@ import { unitCostFor } from '../../shared/gameRules';
 import type { SeatId } from '../../shared/seatIds';
 import { isHexExploredForPlayer } from '../gameDb/fogState';
 import { gameDbOps } from '../gameDb/dbConnection';
+import { runInTransaction } from '../gameDb/dbTransaction';
 import {
   deleteAllHireOrders,
   getTreasuryCredits,
@@ -85,15 +86,18 @@ export function resolveMercenariesAtEndOfTurn(args: {
   );
   const hasOrder = gameDbOps.getOne<{ one: number }>('SELECT 1 AS one FROM res_s_hire_orders LIMIT 1');
   if (!hasMercenary && !hasOrder) return emptySummary();
-  gameDbOps.run('BEGIN');
   try {
-    const summary = settleAndHire(args);
-    deleteAllHireOrders(gameDbOps);
-    gameDbOps.run('COMMIT');
-    return summary;
+    return runInTransaction({
+      ops: gameDbOps,
+      label: 'gameActions resolveMercenariesAtEndOfTurn',
+      change: () => {
+        const summary = settleAndHire(args);
+        deleteAllHireOrders(gameDbOps);
+        return summary;
+      },
+    });
   } catch (err) {
     logError('gameActions resolveMercenariesAtEndOfTurn failed', { turnNumber: args.turnNumber, error: err });
-    gameDbOps.run('ROLLBACK');
     throw err;
   }
 }

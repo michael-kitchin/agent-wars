@@ -6,28 +6,13 @@ import { computeGridPathCellsPure } from '../../shared/h3GridRangePure';
 import { AI_SEAT_IDS, NEUTRAL_OWNER_ID, type OwnerId } from '../../shared/seatIds';
 import { playerIdCodeFor } from '../../shared/unitIds';
 import { dbGetAll, dbGetOne, dbRun } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import {
   collectTraversedHexesByPlayer,
   processProductionAfterControlResolution,
   resolveStrategicControlAfterCombatAndMovement,
 } from './controlAndProduction';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Capture and production tests need a roster with a second AI seat.
- * When to use: Before starting the match in this file.
- * Expected outcome: The map id and three group ids, or null when no such pack is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 /**
  * Reads the stored controller of one hex.

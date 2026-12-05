@@ -5,24 +5,9 @@ import type { NewGameSeatInput } from '../../shared/ipc/ordersTypes';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { ready } from '../gameActions';
 import { dbGetAll, dbGetOne, dbRun, getSeatRoster } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { EMPTY_OWNER_TURN_ORDERS } from './ownerTurnOrders';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Turn-resolution tests need a roster with a second AI seat.
- * When to use: Before starting the match in this file.
- * Expected outcome: The map id and three group ids, or null when no such pack is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 /**
  * Three seats on the chosen map.

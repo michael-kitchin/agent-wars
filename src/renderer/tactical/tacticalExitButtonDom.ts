@@ -5,6 +5,7 @@
 import { rendererSharedState as S } from '../core/state';
 import { dismissStaleControlTooltip } from '../chrome/controlTooltip';
 import { replayActive } from '../replay/replayState';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Updates `#tactical-exit-btn` visibility and disabled state from tactical session flags.
@@ -19,7 +20,7 @@ import { replayActive } from '../replay/replayState';
  * Exceptions: None when nodes are missing (no-op for absent elements).
  */
 export function syncTacticalExitButtonElementVisibility(): void {
-  const exitBtn = document.getElementById('tactical-exit-btn') as HTMLButtonElement | null;
+  const exitBtn = typedElementById('tactical-exit-btn', HTMLButtonElement);
   const active = !!S.tacticalBattleSnapshot;
   const annihilationDialogOpen = S.tacticalAnnihilationOutcomeDialog != null || S.aiOnlyBattleResultSentence != null;
   const playbackDisablesExit = S.tacticalBattleSnapshot != null && S.resolutionMoveAnimation != null;

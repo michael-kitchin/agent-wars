@@ -4,6 +4,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { electronAppPath } from './electronAppAccess';
 import { logDebug, logError } from './logger';
 
 /**
@@ -184,14 +185,8 @@ export function pathCandidates(...segments: string[]): string[] {
     roots.push(processResourcesPath);
     roots.push(path.join(processResourcesPath, 'app.asar.unpacked'));
   }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { app } = require('electron') as { app?: { getAppPath?: () => string } };
-    const ap = app?.getAppPath?.();
-    if (ap) roots.push(ap);
-  } catch {
-    /* non-Electron contexts */
-  }
+  const appPath = electronAppPath();
+  if (appPath) roots.push(appPath);
   const uniq = [...new Set(roots)];
   return uniq.map((r) => path.join(r, ...segments));
 }

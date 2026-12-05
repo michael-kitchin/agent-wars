@@ -4,6 +4,7 @@ import { rendererSharedState as S } from '../core/state';
 import { newGameHasRunnableCommander } from './newGameSidesUi';
 import { stopOpponentPlanning } from '../openRouter/openRouterRuntime';
 import { setPlanningTogglePressed } from '../openRouter/openRouterRunToggle';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Id of the Auto-start AI checkbox.
@@ -66,7 +67,7 @@ export interface StartMatchAiDeps {
  * Exceptions: None.
  */
 export function readStartMatchAiInput(): StartMatchAiInput {
-  const checkbox = document.getElementById(AUTO_START_CHECKBOX_ID) as HTMLInputElement | null;
+  const checkbox = typedElementById(AUTO_START_CHECKBOX_ID, HTMLInputElement);
   const input = {
     autoStartChecked: checkbox?.checked === true,
     runEnabled: newGameHasRunnableCommander(),

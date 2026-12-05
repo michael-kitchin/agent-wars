@@ -28,7 +28,7 @@ import { applyKnockout, type KnockoutCoordinates } from './knockoutConsequences'
 import { advanceOperationsAfterTurn } from '../operations/operationTurnFlow';
 import { resolveMercenariesAtEndOfTurn } from './mercenaryTurnStep';
 import { destroyAirUnitsWithInvalidBase } from './invalidAirBase';
-import { logDebug } from '../logger';
+import { logDebug, logInfo } from '../logger';
 import type { BuildUnitType } from '../../shared/ipc/productionTypes';
 import { HUMAN_SEAT_ID, isAiSeatId, isSeatId, type OwnerId, type SeatId } from '../../shared/seatIds';
 import { activeAiSeats } from '../../shared/seatRoster';
@@ -382,6 +382,12 @@ export function finalizeReadyTurnAfterMelee(args: FinalizeReadyAfterMeleeArgs): 
   dbRun('DELETE FROM pending_ferry_orders');
   dbRun('DELETE FROM pending_air_drop_orders');
   dbRun('UPDATE turn_state SET phase = ?, turn_number = ? WHERE id = 1', ['planning', turnNumber + 1]);
+  logInfo('strategic turn resolved, planning begins', {
+    turnNumber,
+    nextTurnNumber: turnNumber + 1,
+    gameOver: endOfTurnOutcome.gameOver,
+    knockoutSeatIds: endOfTurnOutcome.knockouts.map((knockout) => knockout.seatId),
+  });
   const traversedForFog: Partial<Record<SeatId, readonly string[]>> = {};
   for (const [owner, hexes] of traversedHexesByPlayer) {
     if (!isSeatId(owner)) continue;

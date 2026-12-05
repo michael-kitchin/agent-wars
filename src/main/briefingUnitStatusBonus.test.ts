@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildUnitStatusTable } from './briefingFormatter';
+import { buildUnitStatusTable } from './briefing/unitStatusTable';
 import type { UnitAssessmentResult } from './precomputation';
 import type { OriginHitBonus } from '../shared/originBonusTypes';
 

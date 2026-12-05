@@ -13,6 +13,7 @@ import { doctrineChoiceControl, providerChoiceControl } from './commanderPopover
 import { choicePair, fieldLabel, POPOVER_CONTROL_IDS, popoverLabelWidthText } from './commanderPopoverLabels';
 import { openRouterModelById } from './openRouterModelCatalog';
 import { attachReasoningEffortSelect } from './reasoningEffortSelect';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * The commander fields the open popover rewrites as the player edits.
@@ -490,7 +491,7 @@ function copyButton(button: CommanderCopyButton | null): HTMLButtonElement | nul
  */
 function copyModelOptions(select: HTMLSelectElement, modelId: string | null): void {
   select.replaceChildren();
-  const source = document.getElementById('openrouter-model') as HTMLSelectElement | null;
+  const source = typedElementById('openrouter-model', HTMLSelectElement);
   if (!source) {
     select.appendChild(new Option('— Select model —', ''));
     return;
@@ -511,7 +512,7 @@ function copyModelOptions(select: HTMLSelectElement, modelId: string | null): vo
  * Exceptions: None. A missing select still calls `setSelectedModel`.
  */
 function saveAppWideModel(modelId: string | null): void {
-  const select = document.getElementById('openrouter-model') as HTMLSelectElement | null;
+  const select = typedElementById('openrouter-model', HTMLSelectElement);
   const next = modelId ?? '';
   if (!select) {
     void window.gameApi?.openRouter?.setSelectedModel(next);

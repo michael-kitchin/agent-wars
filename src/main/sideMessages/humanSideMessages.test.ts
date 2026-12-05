@@ -11,7 +11,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { tacticalStep } from '../../shared/matchRecording';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { listStagedSideMessages, listUnseenInboundSideMessages } from '../gameDb/sideMessageStore';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
@@ -24,23 +23,8 @@ import {
   sendStagedHumanSideMessages,
   stageHumanSideMessage,
 } from './humanSideMessages';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before a seated start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 test('staging replaces a draft, refuses a bad recipient, and sending records the message', () => {
   const regions = largestHomeRegions(3);
@@ -139,9 +123,7 @@ test('with AI-to-AI messages off, a player can still stage and send a message', 
 test('with the talk env flag set, staging is refused and sending sends nothing', () => {
   const regions = largestHomeRegions(2);
   assert.equal(regions.length, 2);
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  process.env.AGENT_WARS_DISABLE_TALK = '1';
-  try {
+  withEnvValue('AGENT_WARS_DISABLE_TALK', '1', () => {
     withSeatedTempGameDb('aw-human-messages-env-', {
       gameMapId: 'global',
       seats: [
@@ -159,8 +141,5 @@ test('with the talk env flag set, staging is refused and sending sends nothing',
       assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 0);
       assert.equal(listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).length, 0);
     });
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });

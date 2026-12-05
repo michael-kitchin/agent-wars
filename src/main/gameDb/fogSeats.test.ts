@@ -10,23 +10,8 @@ import {
   getSeatRoster,
   refreshFogOfWarIntelFromCurrentState,
 } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Fog tests need three homes read from an installed pack.
- * When to use: Before starting the match in this file.
- * Expected outcome: The map id and three group ids, or null when no such pack is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 test('each seat keeps its own fog', (t) => {
   const map = threeGroupMap();

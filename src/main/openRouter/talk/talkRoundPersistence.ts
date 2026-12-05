@@ -9,9 +9,10 @@
 
 import { logDebug, logError } from '../../logger';
 import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
-import { readActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
+import { tryReadActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 import { seatsMayExchangeMessages } from '../../../shared/sideMessageMode';
-import { gameDbOps, getDbHandle, hasDbHandle } from '../../gameDb/dbConnection';
+import { gameDbOps, hasDbHandle } from '../../gameDb/dbConnection';
+import { runInTransaction } from '../../gameDb/dbTransaction';
 import { readSeatRoster } from '../../gameDb/seatRosterStore';
 import { writeSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
 import { insertSentSideMessage, upsertSideStance } from '../../gameDb/sideMessageStore';
@@ -57,74 +58,71 @@ export function persistTalkRound(
     logDebug('talkRoundPersistence persistTalkRound skipped', { mode });
     return new Map();
   }
-  const activeHumanSeatId = readActiveHumanSeatId();
+  const activeHumanSeatId = tryReadActiveHumanSeatId();
   const mayExchange = (firstSeatId: string, secondSeatId: string): boolean =>
     seatsMayExchangeMessages({ mode, firstSeatId, secondSeatId, activeHumanSeatId });
   const agreementsStored = areAiMessagesEnabled();
-  const ownTransaction = getDbHandle()?.inTransaction !== true;
   try {
-    if (ownTransaction) gameDbOps.run('BEGIN');
-    const active = activeSeatIds();
-    const limits = readSideAgreementAvailability();
-    const stored = new Map<AiSeatId, StoredTalkMessage[]>();
-    const seats = [...results.keys()].sort((left, right) => AI_SEAT_IDS.indexOf(left) - AI_SEAT_IDS.indexOf(right));
-    for (const seatId of seats) {
-      const result = results.get(seatId);
-      if (!result || result.kind !== 'spoke') continue;
-      const messages: StoredTalkMessage[] = [];
-      for (const message of result.reply.messages) {
-        if (!mayExchange(seatId, message.toSeatId) || !active.has(message.toSeatId)) continue;
-        const messageId = insertSentSideMessage(gameDbOps, {
-          fromSeatId: seatId,
-          toSeatId: message.toSeatId,
-          body: message.text,
-          step,
-        });
-        recordSideMessageSent({ step, messageId, fromSeatId: seatId, toSeatId: message.toSeatId, text: message.text });
-        messages.push({ messageId, toSeatId: message.toSeatId, text: message.text });
-      }
-      for (const stance of result.reply.stances) {
-        if (!isSeatId(stance.towardSeatId) || !mayExchange(seatId, stance.towardSeatId)) continue;
-        const written = upsertSideStance(gameDbOps, {
-          seatId,
-          towardSeatId: stance.towardSeatId,
-          stance: stance.stance,
-          reason: stance.reason,
-          trust: stance.trust,
-          threat: stance.threat,
-          turnNumber: step.turnNumber,
-        });
-        if (written.changed) {
-          recordSideStanceDeclared({
-            step,
-            seatId,
-            towardSeatId: stance.towardSeatId,
-            stance: stance.stance,
-            reason: stance.reason,
-            trust: stance.trust,
-            threat: stance.threat,
-            previousStance: written.previousStance,
-          });
+    return runInTransaction({
+      ops: gameDbOps,
+      label: 'talkRoundPersistence persistTalkRound',
+      joinOpenTransaction: true,
+      change: () => {
+        const active = activeSeatIds();
+        const limits = readSideAgreementAvailability();
+        const stored = new Map<AiSeatId, StoredTalkMessage[]>();
+        const seats = [...results.keys()].sort((left, right) => AI_SEAT_IDS.indexOf(left) - AI_SEAT_IDS.indexOf(right));
+        for (const seatId of seats) {
+          const result = results.get(seatId);
+          if (!result || result.kind !== 'spoke') continue;
+          const messages: StoredTalkMessage[] = [];
+          for (const message of result.reply.messages) {
+            if (!mayExchange(seatId, message.toSeatId) || !active.has(message.toSeatId)) continue;
+            const messageId = insertSentSideMessage(gameDbOps, {
+              fromSeatId: seatId,
+              toSeatId: message.toSeatId,
+              body: message.text,
+              step,
+            });
+            recordSideMessageSent({ step, messageId, fromSeatId: seatId, toSeatId: message.toSeatId, text: message.text });
+            messages.push({ messageId, toSeatId: message.toSeatId, text: message.text });
+          }
+          for (const stance of result.reply.stances) {
+            if (!isSeatId(stance.towardSeatId) || !mayExchange(seatId, stance.towardSeatId)) continue;
+            const written = upsertSideStance(gameDbOps, {
+              seatId,
+              towardSeatId: stance.towardSeatId,
+              stance: stance.stance,
+              reason: stance.reason,
+              trust: stance.trust,
+              threat: stance.threat,
+              turnNumber: step.turnNumber,
+            });
+            if (written.changed) {
+              recordSideStanceDeclared({
+                step,
+                seatId,
+                towardSeatId: stance.towardSeatId,
+                stance: stance.stance,
+                reason: stance.reason,
+                trust: stance.trust,
+                threat: stance.threat,
+                previousStance: written.previousStance,
+              });
+            }
+          }
+          if (step.scope === 'strategic' && agreementsStored) {
+            const outcome = result.reply.agreements.length > 0
+              ? persistTalkAgreements({ seatId, step, agreements: result.reply.agreements, activeSeatIds: active, limits })
+              : null;
+            writeSideAgreementLimitNote(gameDbOps, seatId, { turnNumber: step.turnNumber, entries: outcome?.notRecorded ?? [] });
+          }
+          if (messages.length > 0) stored.set(seatId, messages);
         }
-      }
-      if (step.scope === 'strategic' && agreementsStored) {
-        const outcome = result.reply.agreements.length > 0
-          ? persistTalkAgreements({ seatId, step, agreements: result.reply.agreements, activeSeatIds: active, limits })
-          : null;
-        writeSideAgreementLimitNote(gameDbOps, seatId, { turnNumber: step.turnNumber, entries: outcome?.notRecorded ?? [] });
-      }
-      if (messages.length > 0) stored.set(seatId, messages);
-    }
-    if (ownTransaction) gameDbOps.run('COMMIT');
-    return stored;
+        return stored;
+      },
+    });
   } catch (err) {
-    if (ownTransaction) {
-      try {
-        gameDbOps.run('ROLLBACK');
-      } catch (rollbackErr) {
-        logError('talkRoundPersistence persistTalkRound: rollback failed', { err: rollbackErr });
-      }
-    }
     logError('talkRoundPersistence persistTalkRound failed', { seatCount: results.size, err });
     return new Map();
   }

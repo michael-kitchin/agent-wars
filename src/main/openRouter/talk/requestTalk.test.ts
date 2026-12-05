@@ -16,7 +16,6 @@ import { AI_SEAT_IDS, NEUTRAL_OWNER_ID, type AiSeatId } from '../../../shared/se
 import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { strategicStep } from '../../../shared/matchRecording';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
 import { persistSideAgreementOptions } from '../../gameDb/sideAgreementOptionsConfig';
@@ -30,29 +29,13 @@ import { beginModelCall } from '../modelCallControl';
 import { BASELINE_ORDERS_REQUEST_PROFILE } from '../ordersRequestProfile';
 import { requestTalk, sentMessagesLogLine, type RequestTalkDeps } from './requestTalk';
 import { persistTalkRound } from './talkRoundPersistence';
+import { largestHomeRegions } from '../../testSupport/scenarioFixtures';
 
 test('one sent message is singular', () => {
   assert.equal(sentMessagesLogLine(0), 'Sent no messages.');
   assert.equal(sentMessagesLogLine(1), 'Sent 1 message.');
   assert.equal(sentMessagesLogLine(2), 'Sent 2 messages.');
 });
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before a three-seat start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
 
 /**
  * Opens a global match with three AI seats.

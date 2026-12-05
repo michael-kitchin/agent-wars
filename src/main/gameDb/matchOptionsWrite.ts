@@ -18,6 +18,7 @@ import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY } from '../../sh
 import { TURN_LIMIT_OPTIONS, VICTORY_RULES, victorySettingsForRequest } from '../../shared/victoryRules';
 import { logDebug, logError, logInfo } from '../logger';
 import { gameDbOps } from './dbConnection';
+import { runInTransaction } from './dbTransaction';
 import { readAiMessagesEnabled, readAiOnlyBattles, readAiOnlyBeatLimit, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
 import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { persistOriginBonusSettings, readPersistedOriginBonusSettings } from './originBonusConfig';
@@ -140,36 +141,31 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
     startMonth: before.startMonth,
   });
   const victory = victorySettingsForRequest(update.victoryRule, update.turnLimit ?? undefined);
-  let began = false;
   try {
-    run('BEGIN');
-    began = true;
-    upsertGameConfigValue({ run }, 'victory_rule', victory.rule);
-    if (victory.turnLimit === null) {
-      run("DELETE FROM game_config WHERE key = 'turn_limit'");
-    } else {
-      upsertGameConfigValue({ run }, 'turn_limit', String(victory.turnLimit));
-    }
-    upsertGameConfigValue({ run }, 'ai_only_battles', update.aiOnlyBattles);
-    upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(update.aiOnlyBeatLimit));
-    upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, update.sightCues ? '1' : '0');
-    upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, update.aiMessages ? '1' : '0');
-    if (!aiMessagesBefore && update.aiMessages) markAiToAiSideMessagesSeen({ run });
-    persistOriginBonusSettings({ run }, bonusSettings);
-    persistSideAgreementOptions({ run }, update.sideAgreementOptions);
-    if (sideAgreementOptionsToStored(optionsBefore.sideAgreementOptions) !== sideAgreementOptionsToStored(update.sideAgreementOptions)) {
-      clearSideAgreementLimitNotes({ run });
-    }
-    if (!sightCuesBefore && update.sightCues) deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
-    run('COMMIT');
+    runInTransaction({
+      ops: gameDbOps,
+      label: 'matchOptionsWrite writeMatchOptions',
+      change: () => {
+        upsertGameConfigValue({ run }, 'victory_rule', victory.rule);
+        if (victory.turnLimit === null) {
+          run("DELETE FROM game_config WHERE key = 'turn_limit'");
+        } else {
+          upsertGameConfigValue({ run }, 'turn_limit', String(victory.turnLimit));
+        }
+        upsertGameConfigValue({ run }, 'ai_only_battles', update.aiOnlyBattles);
+        upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(update.aiOnlyBeatLimit));
+        upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, update.sightCues ? '1' : '0');
+        upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, update.aiMessages ? '1' : '0');
+        if (!aiMessagesBefore && update.aiMessages) markAiToAiSideMessagesSeen({ run });
+        persistOriginBonusSettings({ run }, bonusSettings);
+        persistSideAgreementOptions({ run }, update.sideAgreementOptions);
+        if (sideAgreementOptionsToStored(optionsBefore.sideAgreementOptions) !== sideAgreementOptionsToStored(update.sideAgreementOptions)) {
+          clearSideAgreementLimitNotes({ run });
+        }
+        if (!sightCuesBefore && update.sightCues) deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
+      },
+    });
   } catch (err) {
-    if (began) {
-      try {
-        run('ROLLBACK');
-      } catch (rollbackErr) {
-        logError('matchOptionsWrite writeMatchOptions: rollback failed', rollbackErr);
-      }
-    }
     logError('matchOptionsWrite writeMatchOptions: failed', err);
     throw err;
   }

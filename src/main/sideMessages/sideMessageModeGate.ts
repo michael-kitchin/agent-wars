@@ -10,9 +10,8 @@
 
 import { isEnvFlagEnabled } from '../envFlag';
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { readActiveHumanSeatId } from '../gameDb/seatRosterStore';
 import { logError, logTrace } from '../logger';
-import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { seatsMayExchangeMessages, sideMessageModeFor, type SideMessageMode } from '../../shared/sideMessageMode';
 import { areAiMessagesEnabled } from './aiMessagesGate';
 
@@ -38,14 +37,14 @@ export function isHumanMessagingEnabled(): boolean {
  * Expected outcome: The seat id, or null when no database is open, no human seat exists, or the human is out.
  * Exceptions: None. A roster read failure returns null and is logged.
  */
-export function readActiveHumanSeatId(): string | null {
+export function tryReadActiveHumanSeatId(): string | null {
   if (!hasDbHandle()) return null;
   try {
-    const seatId = activeHumanSeatId(readSeatRoster(gameDbOps));
-    logTrace('sideMessageModeGate readActiveHumanSeatId', { found: seatId !== null });
+    const seatId = readActiveHumanSeatId(gameDbOps);
+    logTrace('sideMessageModeGate tryReadActiveHumanSeatId', { found: seatId !== null });
     return seatId;
   } catch (err) {
-    logError('sideMessageModeGate readActiveHumanSeatId: roster unreadable', err);
+    logError('sideMessageModeGate tryReadActiveHumanSeatId: roster unreadable', err);
     return null;
   }
 }
@@ -62,7 +61,7 @@ export function readSideMessageMode(): SideMessageMode {
   const mode = sideMessageModeFor({
     talkDisabledByEnv: !isHumanMessagingEnabled(),
     aiToAiMessages: areAiMessagesEnabled(),
-    humanSeatActive: readActiveHumanSeatId() !== null,
+    humanSeatActive: tryReadActiveHumanSeatId() !== null,
   });
   logTrace('sideMessageModeGate readSideMessageMode', { mode });
   return mode;
@@ -81,6 +80,6 @@ export function mayExchangeSideMessages(firstSeatId: string, secondSeatId: strin
     mode: readSideMessageMode(),
     firstSeatId,
     secondSeatId,
-    activeHumanSeatId: readActiveHumanSeatId(),
+    activeHumanSeatId: tryReadActiveHumanSeatId(),
   });
 }

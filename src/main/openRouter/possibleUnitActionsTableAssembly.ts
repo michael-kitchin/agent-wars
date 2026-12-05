@@ -9,7 +9,7 @@
 
 import { buildPromptTableLines } from '../promptTableHelpers';
 import { compareHexIds } from './possibleUnitActionsPartition';
-import { logDebug } from '../logger';
+import { logDebug, logTrace } from '../logger';
 import { compareUnitIdsNaturally } from '../../shared/unitIds';
 
 /**
@@ -443,7 +443,7 @@ export function bestOptionsActionLabels(actionTypes: string): string[] {
     if (!ordered.includes(label)) ordered.push(label);
   }
   const labels = ordered.length > 0 ? ordered : [actionTypes];
-  logDebug('possibleUnitActionsTableAssembly bestOptionsActionLabels', {
+  logTrace('possibleUnitActionsTableAssembly bestOptionsActionLabels', {
     actionTypes,
     labelCount: labels.length,
   });

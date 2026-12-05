@@ -17,18 +17,14 @@ import { closeGameDatabaseForTests, openGameDatabaseAtPathForTests, resetGameFor
 import { gameDbOps } from '../gameDb/dbConnection';
 import { isTalkStageEnabled, openCommanderTalkRoundAt, setCommanderTalkRunnerForTests } from './commanderPoolRounds';
 import { runCommanderTalk } from './commanderPoolTalk';
+import { withEnvValue } from '../testSupport/withEnvValue';
 
 test('the talk switch follows the environment flag', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     assert.equal(isTalkStageEnabled(), true);
     process.env.AGENT_WARS_DISABLE_TALK = '1';
     assert.equal(isTalkStageEnabled(), false);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('a round is not opened without seats or without a runner', () => {

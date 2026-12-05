@@ -14,6 +14,7 @@ import { BATTLE_TRUCE_ORDERS_BULLETS, SIDE_AGREEMENT_ORDERS_BULLETS } from './di
 import { buildOperationRuleBlock } from './operationRuleText';
 import { POSTURE_SETTINGS } from '../../../shared/postureTypes';
 import { buildPostureRuleBlock } from './postureRuleText';
+import { withEnvValue } from '../../testSupport/withEnvValue';
 
 /**
  * Fully enabled strategic gates used as the baseline for presence assertions.
@@ -424,33 +425,23 @@ test('the strategic context carries the first agreement orders bullet and the ta
 });
 
 test('only a battle between two commanders with talk on gets the truce bullets', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
   const context = (extra: Partial<CoachingGates>): string => buildContextCoaching(tacticalGates(extra));
-  try {
-    delete process.env.AGENT_WARS_DISABLE_TALK;
+  withEnvValue('AGENT_WARS_DISABLE_TALK', undefined, () => {
     for (const bullet of BATTLE_TRUCE_ORDERS_BULLETS) {
       assert.ok(context({ includeExitBattle: true }).includes(bullet));
       assert.equal(context({}).includes(bullet), false);
     }
     process.env.AGENT_WARS_DISABLE_TALK = '1';
     assert.equal(context({ includeExitBattle: true }).includes(BATTLE_TRUCE_ORDERS_BULLETS[0]), false);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('with talk off the exit bullet does not mention agreeing to stop', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    process.env.AGENT_WARS_DISABLE_TALK = '1';
+  withEnvValue('AGENT_WARS_DISABLE_TALK', '1', () => {
     const text = joined(tacticalGates({ includeExitBattle: true }));
     assert.ok(text.includes('Set exitBattle to true when your side has an overwhelming numerical advantage, or when you have no order you can legally give.'));
     assert.equal(text.includes('agreed to stop fighting'), false);
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });
 
 test('repeating the current campaign target is described as not restarting its phase', () => {
@@ -467,16 +458,11 @@ test('repeating the current campaign target is described as not restarting its p
 });
 
 test('with AI messages off, neither context carries the message rules or a stray blank line', () => {
-  const previous = process.env.AGENT_WARS_DISABLE_TALK;
-  try {
-    process.env.AGENT_WARS_DISABLE_TALK = '1';
+  withEnvValue('AGENT_WARS_DISABLE_TALK', '1', () => {
     for (const context of [buildContextCoaching(strategicGates()), buildContextCoaching(tacticalGates({ includeExitBattle: true }))]) {
       assert.equal(context.includes('Messages from other sides:'), false);
       assert.equal(context.includes('\n\n\n'), false);
       assert.equal(context.endsWith('\n'), false);
     }
-  } finally {
-    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
-    else process.env.AGENT_WARS_DISABLE_TALK = previous;
-  }
+  });
 });

@@ -8,20 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import * as fs from 'fs';
-import * as path from 'path';
-
-/**
- * Reads a renderer source file relative to the repository root.
- *
- * Purpose: Keeps path plumbing out of the assertions.
- * When to use: Each case in this file.
- * Expected outcome: UTF-8 file contents.
- * Exceptions: Throws when the file has moved.
- */
-function readRendererSource(...segments: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), 'src', 'renderer', ...segments), 'utf8');
-}
+import { readRendererSource } from './testSupport/rendererSourceAssertions';
 
 /**
  * Returns the balanced `{...}` block that follows the first occurrence of `marker`.

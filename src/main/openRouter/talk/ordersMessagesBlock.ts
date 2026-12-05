@@ -10,7 +10,7 @@
 import { logTrace } from '../../logger';
 import { readSideCombatRecords } from '../../briefing/sideCombatRecordRead';
 import { gameDbOps } from '../../gameDb/dbConnection';
-import { readSeatRoster } from '../../gameDb/seatRosterStore';
+import { readSeatRosterInOrder } from '../../gameDb/seatRosterStore';
 import { readTurnNumberOrFirst } from '../../gameDb/turnStateReads';
 import { mayExchangeSideMessages, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 import { readPactContactLines } from '../../sideAgreements/pactContactLines';
@@ -18,7 +18,6 @@ import { readSideAgreementViews } from '../../sideAgreements/sideAgreementLedger
 import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import { HUMAN_SEAT_ID, isSeatId, type AiSeatId } from '../../../shared/seatIds';
-import { sortSeatsByOrder } from '../../../shared/seatRoster';
 import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHeadings';
 import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
 import { formatSideAgreementLines } from './sideAgreementPromptLines';
@@ -131,7 +130,7 @@ function strategicContactText(
 function buildSideRecordsBlock(args: { readonly seatId: AiSeatId; readonly inBattle: boolean }): OrdersMessagesBlock {
   const turnNumber = readTurnNumberOrFirst(gameDbOps.getOne);
   const records = readSideCombatRecords(args.seatId, turnNumber);
-  const recordLines = sortSeatsByOrder(readSeatRoster(gameDbOps)).flatMap((seat) => {
+  const recordLines = readSeatRosterInOrder(gameDbOps).flatMap((seat) => {
     const view = isSeatId(seat.seatId) && seat.seatId !== args.seatId ? records.get(seat.seatId) : undefined;
     return view === undefined || !isSeatId(seat.seatId) ? [] : [`- ${seat.homeRegion} (${playerIdCodeFor(seat.seatId)}): ${view.text}`];
   });

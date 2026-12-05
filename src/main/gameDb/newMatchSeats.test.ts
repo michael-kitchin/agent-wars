@@ -12,11 +12,11 @@ import {
   getGameState,
   getScenarioHomeRegionHexes,
   getSeatRoster,
-  listScenarioHomeRegions,
 } from '../gameDb';
 import { readAiOnlyBeatLimit, setGameOutcomeWithOps } from './gameConfigKv';
 import { listGameMaps } from '../gameMap/listGameMaps';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * The first regional map that has at least `count` side groups.
@@ -31,23 +31,6 @@ function regionalMapWithGroups(count: number): { id: string; sideGroupIds: strin
     ?? listGameMaps().find((entry) => entry.sideGroups.length >= count);
   if (!map) return null;
   return { id: map.id, sideGroupIds: map.sideGroups.slice(0, count).map((group) => group.id) };
-}
-
-/**
- * Listed home regions with the most hexes.
- *
- * Purpose: A global start needs regions large enough to hold a side's opening units.
- * When to use: Before a global start in this file.
- * Expected outcome: Up to `count` names, largest first.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((a, b) => b.hexes - a.hexes || a.name.localeCompare(b.name))
-    .slice(0, count)
-    .map((region) => region.name);
 }
 
 test('four regional seats each start in their own home', (t) => {

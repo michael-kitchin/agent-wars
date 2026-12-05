@@ -12,6 +12,7 @@ import type { SideAgreementGameCloseCause } from '../../shared/sideAgreementOpti
 import { AI_SEAT_IDS, type SeatId } from '../../shared/seatIds';
 import { isOpenSideAgreementStanding, sideAgreementStanding } from '../../shared/sideAgreements';
 import { gameDbOps } from '../gameDb/dbConnection';
+import { runInTransaction } from '../gameDb/dbTransaction';
 import { selectGameConfigValue } from '../gameDb/gameConfigRows';
 import { listSideAgreementsForSeat, type SideAgreementRow } from '../gameDb/sideAgreementStore';
 import { readTurnNumberOrFirst } from '../gameDb/turnStateReads';
@@ -67,30 +68,6 @@ function enforceForSeat(seatId: SeatId, turnNumber: number, availability: SideAg
 }
 
 /**
- * Runs a change of the database so that all of it happens or none of it does.
- *
- * Purpose: A failure partway must not leave some agreements ended and others open.
- * When to use: Around the whole re-check, outside any other transaction.
- * Expected outcome: The result of `change`, committed.
- * Exceptions: Propagates the error that stopped the change, after rolling it back. Throws without rolling anything back when a transaction is already open.
- */
-function asOneChange<Result>(change: () => Result): Result {
-  gameDbOps.run('BEGIN');
-  try {
-    const result = change();
-    gameDbOps.run('COMMIT');
-    return result;
-  } catch (err) {
-    try {
-      gameDbOps.run('ROLLBACK');
-    } catch (rollbackErr) {
-      logError('sideAgreementLimitEnforcement rollback failed', rollbackErr);
-    }
-    throw err;
-  }
-}
-
-/**
  * Ends the agreements the match no longer allows.
  *
  * Purpose: Stored agreements always fit the choices in force and the number of sides still playing.
@@ -108,12 +85,16 @@ export function enforceSideAgreementLimits(args: {
     // A finished match stays as it was recorded.
     if (args.cause === 'match_opened' && selectGameConfigValue(gameDbOps, 'game_over') === '1') return { closedCount: 0 };
     const turnNumber = readTurnNumberOrFirst(gameDbOps.getOne);
-    const closed = asOneChange(() =>
-      AI_SEAT_IDS.filter((seatId) => availability.activeSeatIds.has(seatId)).map((seatId) => ({
-        seatId,
-        agreementIds: enforceForSeat(seatId, turnNumber, availability),
-      }))
-    );
+    // One change, so a failure partway never leaves some agreements ended and others open.
+    const closed = runInTransaction({
+      ops: gameDbOps,
+      label: 'sideAgreementLimitEnforcement',
+      change: () =>
+        AI_SEAT_IDS.filter((seatId) => availability.activeSeatIds.has(seatId)).map((seatId) => ({
+          seatId,
+          agreementIds: enforceForSeat(seatId, turnNumber, availability),
+        })),
+    });
     const closedCount = closed.reduce((count, entry) => count + entry.agreementIds.length, 0);
     logInfo('sideAgreementLimitEnforcement enforce', {
       cause: args.cause,

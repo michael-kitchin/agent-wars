@@ -5,6 +5,7 @@ import { selectTabPanel, type TabPanelBinding } from '../chrome/selectTabPanel';
 import { rendererSharedState as S } from '../core/state';
 import { refreshNewGameMapPreview } from './newGameMapPreviewUi';
 import { syncNewGameBannerToTab } from './newGameBanner';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Tab buttons and panels on the new-game dialog.
@@ -157,7 +158,7 @@ function selectNewGameTab(which: 'global' | 'regional'): void {
  * Exceptions: None.
  */
 function fillRegionSelect(regions: readonly GameMapListEntry[]): void {
-  const select = document.getElementById('new-game-region-select') as HTMLSelectElement | null;
+  const select = typedElementById('new-game-region-select', HTMLSelectElement);
   if (!select) return;
   select.innerHTML = '';
   for (const region of regions) {
@@ -202,7 +203,7 @@ function randomizeSelectedRegion(): void {
  * Exceptions: None.
  */
 function pickRandomRegionIndex(): boolean {
-  const select = document.getElementById('new-game-region-select') as HTMLSelectElement | null;
+  const select = typedElementById('new-game-region-select', HTMLSelectElement);
   if (!select || select.options.length <= 0) return false;
   select.selectedIndex = Math.floor(Math.random() * select.options.length);
   return true;
@@ -328,5 +329,5 @@ export function selectedNewGameTab(): 'global' | 'regional' {
  * Exceptions: None.
  */
 function selectValue(id: string): string {
-  return (document.getElementById(id) as HTMLSelectElement | null)?.value ?? '';
+  return typedElementById(id, HTMLSelectElement)?.value ?? '';
 }

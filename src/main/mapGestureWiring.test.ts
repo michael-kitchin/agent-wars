@@ -4,21 +4,7 @@
  */
 
 import * as assert from 'assert';
-import * as fs from 'fs';
-import * as path from 'path';
-import { getFunctionSource } from './testSupport/rendererSourceAssertions';
-
-/**
- * Reads a renderer source file as UTF-8 text.
- *
- * Purpose: The renderer has no DOM test harness, so these contracts are checked against source text.
- * When to use: Inside this file only, to keep the path building in one place.
- * Expected outcome: File contents for a path relative to `src/renderer`.
- * Exceptions: Throws if the file is missing, which is the intended signal that a module was moved.
- */
-function readRendererSource(...relativeParts: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), 'src', 'renderer', ...relativeParts), 'utf8');
-}
+import { getFunctionSource, readRendererSource } from './testSupport/rendererSourceAssertions';
 
 /**
  * Checks that the gesture selection snapshot survives the second press of a double-click.

@@ -12,6 +12,7 @@
  */
 
 import * as path from 'path';
+import { electronUserDataRoot } from '../electronAppAccess';
 import { logDebug, logError, logTrace } from '../logger';
 import type { PartitionWriteResult } from './basemapPartitionWrite';
 import { partitionWriteLock, runPartitionWrite, type BasemapUnpackPriority } from './basemapUnpackQueue';
@@ -67,24 +68,7 @@ export function basemapUserDataRoot(): string | null {
     logTrace('basemapPartitionExtract basemapUserDataRoot', { source: 'override' });
     return userDataRootOverride;
   }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const electron = require('electron') as Record<string, unknown> | string | undefined;
-    if (!electron || typeof electron !== 'object') {
-      logTrace('basemapPartitionExtract basemapUserDataRoot', { source: 'no-electron' });
-      return null;
-    }
-    const app = electron.app as { getPath?: (name: string) => string } | undefined;
-    if (!app || typeof app.getPath !== 'function') {
-      logTrace('basemapPartitionExtract basemapUserDataRoot', { source: 'no-app-path' });
-      return null;
-    }
-    logTrace('basemapPartitionExtract basemapUserDataRoot', { source: 'electron' });
-    return app.getPath('userData');
-  } catch (err) {
-    logError('basemapPartitionExtract basemapUserDataRoot: failed', err);
-    return null;
-  }
+  return electronUserDataRoot();
 }
 
 /**
@@ -200,7 +184,7 @@ async function unpackFolder(args: UnpackArgs & { readonly folderName: string; re
     logTrace('basemapPartitionExtract unpack: known current', { destination });
     return destination;
   }
-  logDebug('basemapPartitionExtract unpack', { mapId: args.mapId, folderName: args.folderName, zipPath: args.zipPath });
+  logTrace('basemapPartitionExtract unpack', { mapId: args.mapId, folderName: args.folderName, zipPath: args.zipPath });
   const request = {
     zipPath: args.zipPath,
     parentDirectory,

@@ -11,7 +11,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { strategicStep } from '../../shared/matchRecording';
-import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { insertSentSideMessage, listStagedSideMessages, replaceStagedSideMessage } from '../gameDb/sideMessageStore';
@@ -19,23 +18,7 @@ import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { IPC_GAME } from '../../shared/ipc/channels';
 import type { IpcMain } from 'electron';
 import { buildSideMessageThreadSnapshot, registerSideMessageIpcHandler } from './sideMessageIpcHandler';
-
-/**
- * The largest listed home regions.
- *
- * Purpose: A global start needs regions that can hold opening units.
- * When to use: Before a seated start in this file.
- * Expected outcome: Up to `count` names.
- * Exceptions: None.
- */
-function largestHomeRegions(count: number): string[] {
-  return listScenarioHomeRegions()
-    .map((name) => ({ name, hexes: getScenarioHomeRegionHexes(name).length }))
-    .filter((region) => region.hexes > 0)
-    .sort((left, right) => right.hexes - left.hexes || left.name.localeCompare(right.name))
-    .slice(0, count)
-    .map((region) => region.name);
-}
+import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
 /**
  * Stores the three messages the visibility cases share.

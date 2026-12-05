@@ -8,22 +8,8 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { test } from 'node:test';
-import { getFunctionSource } from './testSupport/rendererSourceAssertions';
-
-/**
- * Reads a repository file as text.
- *
- * Purpose: The contracts check source and markup, not a running page.
- * When to use: Each test below.
- * Expected outcome: The file's text.
- * Exceptions: Throws when the file is missing.
- */
-function readRepoFile(...parts: string[]): string {
-  return fs.readFileSync(path.resolve(process.cwd(), ...parts), 'utf8');
-}
+import { getFunctionSource, readRepoFile } from './testSupport/rendererSourceAssertions';
 
 test('every sealift render path adds or removes the tabs with the Transport section', () => {
   const source = readRepoFile('src', 'renderer', 'map', 'stackCalloutSealift.ts');

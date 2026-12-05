@@ -9,6 +9,7 @@
 
 import { logDebug, logError, logTrace } from '../logger';
 import { providerSortOrDefault } from '../../shared/openRouterProviderSort';
+import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { isSeatId, type AiSeatId, type SeatId } from '../../shared/seatIds';
 import {
   AI_SEAT_KIND,
@@ -22,6 +23,7 @@ import {
   type SeatKind,
   type SeatOutReason,
   type SeatRecord,
+  sortSeatsByOrder,
 } from '../../shared/seatRoster';
 import type { BasicDbOps, DbReadOps, DbWriteOps } from './dbOps';
 
@@ -185,6 +187,32 @@ export function readSeatRoster(ops: Pick<DbReadOps, 'getAll'>): SeatRecord[] {
     const seat = seatFromRow(row);
     return seat === null ? [] : [seat];
   });
+}
+
+/**
+ * Reads the roster sorted by the shared seat order.
+ *
+ * Purpose: Prompt and report builders list seats in the order the rest of the game uses, and say so in one call.
+ * When to use: Instead of `sortSeatsByOrder(readSeatRoster(ops))`, after the database is open.
+ * Expected outcome: Every valid row, in `sortSeatsByOrder` order.
+ * Exceptions: Propagates SQLite errors from `getAll`.
+ */
+export function readSeatRosterInOrder(ops: Pick<DbReadOps, 'getAll'>): SeatRecord[] {
+  logTrace('seatRosterStore readSeatRosterInOrder');
+  return sortSeatsByOrder(readSeatRoster(ops));
+}
+
+/**
+ * Reads the id of the human seat that is still in the match.
+ *
+ * Purpose: Code that sends or shows messages, replays, and recordings asks whether a player is present without each caller reading the roster.
+ * When to use: After the database is open. Callers that must not throw use `tryReadActiveHumanSeatId` in `sideMessageModeGate.ts`.
+ * Expected outcome: The active human seat id, or null for an observer, a knocked-out player, or a match with no human.
+ * Exceptions: Propagates SQLite errors from `getAll`.
+ */
+export function readActiveHumanSeatId(ops: Pick<DbReadOps, 'getAll'>): string | null {
+  logTrace('seatRosterStore readActiveHumanSeatId');
+  return activeHumanSeatId(readSeatRoster(ops));
 }
 
 /**

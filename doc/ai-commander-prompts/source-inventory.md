@@ -65,6 +65,8 @@ Present stats: `infantry: 3 attack / 7 defense, melee only; armor: 10 attack / 7
 
 Emit order as coded. All headings quoted exactly (`promptSpec/sectionHeadings.ts` and `promptSpec/subsectionHeadings.ts`).
 
+`formatBriefing` is in `src/main/briefingFormatter.ts`. It calls `buildStrategicNarrative` (`src/main/briefing/strategicNarrative.ts`), `buildUnitStatusTable` (`src/main/briefing/unitStatusTable.ts`), and `buildAttentionFlags` (`src/main/briefing/attentionFlags.ts`). The tactical briefing calls the last two, and shares the heading helpers in `src/main/briefing/briefingMarkdown.ts`.
+
 | Heading | Builder | Include condition | Empty-state |
 | --- | --- | --- | --- |
 | `# Commander's Briefing` | `formatBriefing` | always when a briefing is supplied | n/a |
@@ -109,7 +111,7 @@ Table columns as coded:
 - Campaign Orders, when a plan exists: `Unit ID` | `Unit Type` | `Current Order` | `Campaign Order`. Built by `buildCampaignOrderRows`. A row appears only when the stored order differs, or when a home defender's stored march goes to the target or staging hex; that row names `defend` on the defender's hex.
 - Active Callbacks: `Event` | `Details` (parameters, not just the event name). A stored H3 index that is not in the active registry is written `specified territory`. A value that is already a two-character code is left as written.
 
-Attention Flags is a bullet list: rank-sorted, capped at 5. The armed-units sentence is `armedUnitsBulletText` in `src/main/briefing/briefingArmedUnits.ts`. The armed-units bullet names at most `ATTENTION_ARMED_UNITS_LISTED` (12) ids plus overflow.
+Attention Flags is a bullet list: rank-sorted, capped at 5. The armed-units sentence is `armedUnitsBulletText` in `src/main/briefing/briefingArmedUnits.ts`. The armed-units bullet names at most 12 ids plus overflow (`ATTENTION_ARMED_UNITS_LISTED` in `src/main/briefing/attentionFlags.ts`).
 
 On the strategic map it includes every non-infantry unit with an in-range attack, including same-hex contact, and leaves infantry off. A Best Options air-strike row counts, including a strike whose target is infrastructure and including an air unit that already has a standing defend order. Same-hex armor and naval are told not to order a ranged_attack, that they are already in contact, and that melee resolves if they stay. The shot clause tells the model to copy a Best Options ranged row for each and not invent a target, and names a ranged or air-strike row when an air shooter is listed. In a battle it includes only a ranged attack or an air strike already expressed as `canAttackThisTurn`.
 

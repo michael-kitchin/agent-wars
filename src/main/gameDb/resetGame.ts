@@ -3,6 +3,7 @@ import { clearAttackMixOnNewGame } from '../attackMixReset';
 import { logDebug, logError } from '../logger';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../regionScenario';
 import type { GuardedDbRunAndGetAllOps } from './dbOps';
+import { runInTransaction } from './dbTransaction';
 import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { MATCH_ID_CONFIG_KEY, PLAYTHROUGH_ID_CONFIG_KEY } from './gameConfigKv';
 import { persistGameSize } from './gameSizeConfig';
@@ -320,114 +321,109 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   const previousMapId = loadedGameMapId();
   ensureGameMapLoaded(mapId);
   const { run } = deps;
-  let began = false;
   try {
-  const mapKind = mapId === 'global' ? 'global' : 'regional';
-  const resolved = resolveNewMatchSeats({
-    mapKind,
-    seats: options?.seats ?? defaultTwoSeatInputs(),
-    humanNickname: options?.humanNickname,
-  }).map(seatRecordFromResolved);
-  logDebug('gameDb resetGameForNewMatch: map', {
-    mapId,
-    previousMapId,
-    seatIds: resolved.map((seat) => seat.seatId),
-  });
-  run('BEGIN');
-  began = true;
-  run('DELETE FROM units');
-  run('DELETE FROM hexes');
-  upsertGameConfigValue({ run }, 'game_map_id', mapId);
-  upsertGameConfigValue({ run }, 'fog_of_war_enabled', fogOfWarEnabled ? '1' : '0');
-  const victory = victorySettingsForRequest(options?.victoryRule, options?.turnLimit);
-  upsertGameConfigValue({ run }, 'victory_rule', victory.rule);
-  if (victory.turnLimit === null) {
-    run("DELETE FROM game_config WHERE key = 'turn_limit'");
-  } else {
-    upsertGameConfigValue({ run }, 'turn_limit', String(victory.turnLimit));
-  }
-  upsertGameConfigValue({ run }, 'ai_only_battles', aiOnlyBattles);
-  persistSideAgreementOptions({ run }, sideAgreementOptions);
-  upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(aiOnlyBeatLimit));
-  upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, sightCues ? '1' : '0');
-  upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, aiMessages ? '1' : '0');
-  persistGameSize({ run, hasDb: deps.hasDb }, gameSize);
-  persistOriginBonusSettings({ run, hasDb: deps.hasDb }, originBonusSettings);
-  persistRegionVsRegionScenarioId({ run });
-  run('DELETE FROM seats');
-  replaceSeatRoster({ run }, resolved);
-  run("DELETE FROM game_config WHERE key = 'game_seed'");
-  if (typeof options?.gameSeed === 'number' && Number.isFinite(options.gameSeed)) {
-    run("INSERT INTO game_config (key, value) VALUES ('game_seed', ?)", [String(options.gameSeed >>> 0)]);
-  }
-  run("DELETE FROM game_config WHERE key LIKE 'unit_display_sequence_%'");
-  // Identifier ordinals may restart at 1 because `DELETE FROM units` already ran above.
-  run("DELETE FROM game_config WHERE key LIKE 'unit_id_sequence_%'");
-  deps.seedGameSeedIfMissing();
-  drawRandomDoctrines(deps);
-  deps.seedHexesFromTerrainMetadata();
-  deps.seedInfrastructureStateFromMetadata();
-  deps.seedUnits();
-  run('DELETE FROM pending_orders');
-  run('DELETE FROM pending_ranged_orders');
-  run('DELETE FROM pending_air_orders');
-  run('DELETE FROM pending_missile_launches');
-  run('DELETE FROM pending_ferry_orders');
-  run('DELETE FROM pending_air_drop_orders');
-  run('DELETE FROM match_records');
-  run('DELETE FROM side_messages');
-  run('DELETE FROM side_stances');
-  run('DELETE FROM side_agreements');
-  run('DELETE FROM commander_propaganda');
-  upsertGameConfigValue({ run }, MATCH_ID_CONFIG_KEY, randomUUID());
-  upsertGameConfigValue({ run }, PLAYTHROUGH_ID_CONFIG_KEY, randomUUID());
-  run('DELETE FROM unit_transport_assignments');
-  run('UPDATE turn_state SET phase = ?, turn_number = 1 WHERE id = 1', ['planning']);
-  deps.clearGameOver();
-  run("DELETE FROM game_config WHERE key LIKE 'ai_tool_limit_exceeded_last_turn_%'");
-  run('DELETE FROM ai_callback_subscriptions');
-  run('DELETE FROM ai_pending_orders');
-  run('DELETE FROM ai_combat_since_consultation');
-  run('DELETE FROM ai_loss_events_since_consultation');
-  run("DELETE FROM game_config WHERE key LIKE 'ai_last_consultation_turn_%'");
-  run("DELETE FROM game_config WHERE key LIKE 'fog_new_contacts_%'");
-  clearSideAgreementLimitNotes({ run });
-  deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
-  deleteGameConfigRow({ run }, QUEUE_PAUSED_HEXES_CONFIG_KEY);
-  deleteGameConfigRow({ run }, CAMPAIGN_OBJECTIVES_CONFIG_KEY);
-  deleteGameConfigRow({ run }, OPERATIONS_CONFIG_KEY);
-  deleteGameConfigRow({ run }, POSTURES_CONFIG_KEY);
-  deleteGameConfigRow({ run }, HOLD_AUTOMATIC_FIRE_AGAINST_CONFIG_KEY);
-  deleteGameConfigRow({ run }, HOLD_AUTOMATIC_FIRE_AGAINST_PLAN_PICKS_CONFIG_KEY);
-  deleteGameConfigRow({ run }, OPERATION_OFFERS_CONFIG_KEY);
-  deleteGameConfigRow({ run }, OPERATION_EVENTS_CONFIG_KEY);
-  deleteGameConfigRow({ run }, OPERATION_NOTES_CONFIG_KEY);
-  run("DELETE FROM game_config WHERE key = 'tactical_battle_snapshot_json_v1'");
-  run('DELETE FROM standing_orders');
-  run('DELETE FROM ai_memory');
-  run('DELETE FROM player_hex_intel');
-  run('DELETE FROM player_unit_intel');
-  run('DELETE FROM res_s_control');
-  run('DELETE FROM res_s_build_queue');
-  run('DELETE FROM res_s_build_progress');
-  run('DELETE FROM res_s_treasury');
-  run('DELETE FROM res_s_hire_orders');
-  seedInitialHexControlFromUnitOccupancy(deps);
-  seedInitialHexControlFromHomeRegions(deps, resolved);
-  logHomeRegionControlParity(deps, resolved.map((seat) => ({
-    seatId: seat.seatId,
-    hexes: new Set(getScenarioHomeRegionHexes(seat.homeRegion)),
-  })));
-  deps.refreshFogOfWarIntelFromCurrentState();
-  run('COMMIT');
+    const mapKind = mapId === 'global' ? 'global' : 'regional';
+    const resolved = resolveNewMatchSeats({
+      mapKind,
+      seats: options?.seats ?? defaultTwoSeatInputs(),
+      humanNickname: options?.humanNickname,
+    }).map(seatRecordFromResolved);
+    logDebug('gameDb resetGameForNewMatch: map', {
+      mapId,
+      previousMapId,
+      seatIds: resolved.map((seat) => seat.seatId),
+    });
+    runInTransaction({
+      ops: deps,
+      label: 'gameDb resetGameForNewMatch',
+      change: () => {
+        run('DELETE FROM units');
+        run('DELETE FROM hexes');
+        upsertGameConfigValue({ run }, 'game_map_id', mapId);
+        upsertGameConfigValue({ run }, 'fog_of_war_enabled', fogOfWarEnabled ? '1' : '0');
+        const victory = victorySettingsForRequest(options?.victoryRule, options?.turnLimit);
+        upsertGameConfigValue({ run }, 'victory_rule', victory.rule);
+        if (victory.turnLimit === null) {
+          run("DELETE FROM game_config WHERE key = 'turn_limit'");
+        } else {
+          upsertGameConfigValue({ run }, 'turn_limit', String(victory.turnLimit));
+        }
+        upsertGameConfigValue({ run }, 'ai_only_battles', aiOnlyBattles);
+        persistSideAgreementOptions({ run }, sideAgreementOptions);
+        upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(aiOnlyBeatLimit));
+        upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, sightCues ? '1' : '0');
+        upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, aiMessages ? '1' : '0');
+        persistGameSize({ run, hasDb: deps.hasDb }, gameSize);
+        persistOriginBonusSettings({ run, hasDb: deps.hasDb }, originBonusSettings);
+        persistRegionVsRegionScenarioId({ run });
+        run('DELETE FROM seats');
+        replaceSeatRoster({ run }, resolved);
+        run("DELETE FROM game_config WHERE key = 'game_seed'");
+        if (typeof options?.gameSeed === 'number' && Number.isFinite(options.gameSeed)) {
+          run("INSERT INTO game_config (key, value) VALUES ('game_seed', ?)", [String(options.gameSeed >>> 0)]);
+        }
+        run("DELETE FROM game_config WHERE key LIKE 'unit_display_sequence_%'");
+        // Identifier ordinals may restart at 1 because `DELETE FROM units` already ran above.
+        run("DELETE FROM game_config WHERE key LIKE 'unit_id_sequence_%'");
+        deps.seedGameSeedIfMissing();
+        drawRandomDoctrines(deps);
+        deps.seedHexesFromTerrainMetadata();
+        deps.seedInfrastructureStateFromMetadata();
+        deps.seedUnits();
+        run('DELETE FROM pending_orders');
+        run('DELETE FROM pending_ranged_orders');
+        run('DELETE FROM pending_air_orders');
+        run('DELETE FROM pending_missile_launches');
+        run('DELETE FROM pending_ferry_orders');
+        run('DELETE FROM pending_air_drop_orders');
+        run('DELETE FROM match_records');
+        run('DELETE FROM side_messages');
+        run('DELETE FROM side_stances');
+        run('DELETE FROM side_agreements');
+        run('DELETE FROM commander_propaganda');
+        upsertGameConfigValue({ run }, MATCH_ID_CONFIG_KEY, randomUUID());
+        upsertGameConfigValue({ run }, PLAYTHROUGH_ID_CONFIG_KEY, randomUUID());
+        run('DELETE FROM unit_transport_assignments');
+        run('UPDATE turn_state SET phase = ?, turn_number = 1 WHERE id = 1', ['planning']);
+        deps.clearGameOver();
+        run("DELETE FROM game_config WHERE key LIKE 'ai_tool_limit_exceeded_last_turn_%'");
+        run('DELETE FROM ai_callback_subscriptions');
+        run('DELETE FROM ai_pending_orders');
+        run('DELETE FROM ai_combat_since_consultation');
+        run('DELETE FROM ai_loss_events_since_consultation');
+        run("DELETE FROM game_config WHERE key LIKE 'ai_last_consultation_turn_%'");
+        run("DELETE FROM game_config WHERE key LIKE 'fog_new_contacts_%'");
+        clearSideAgreementLimitNotes({ run });
+        deleteGameConfigRow({ run }, SIGHT_CUE_SEEN_UNITS_CONFIG_KEY);
+        deleteGameConfigRow({ run }, QUEUE_PAUSED_HEXES_CONFIG_KEY);
+        deleteGameConfigRow({ run }, CAMPAIGN_OBJECTIVES_CONFIG_KEY);
+        deleteGameConfigRow({ run }, OPERATIONS_CONFIG_KEY);
+        deleteGameConfigRow({ run }, POSTURES_CONFIG_KEY);
+        deleteGameConfigRow({ run }, HOLD_AUTOMATIC_FIRE_AGAINST_CONFIG_KEY);
+        deleteGameConfigRow({ run }, HOLD_AUTOMATIC_FIRE_AGAINST_PLAN_PICKS_CONFIG_KEY);
+        deleteGameConfigRow({ run }, OPERATION_OFFERS_CONFIG_KEY);
+        deleteGameConfigRow({ run }, OPERATION_EVENTS_CONFIG_KEY);
+        deleteGameConfigRow({ run }, OPERATION_NOTES_CONFIG_KEY);
+        run("DELETE FROM game_config WHERE key = 'tactical_battle_snapshot_json_v1'");
+        run('DELETE FROM standing_orders');
+        run('DELETE FROM ai_memory');
+        run('DELETE FROM player_hex_intel');
+        run('DELETE FROM player_unit_intel');
+        run('DELETE FROM res_s_control');
+        run('DELETE FROM res_s_build_queue');
+        run('DELETE FROM res_s_build_progress');
+        run('DELETE FROM res_s_treasury');
+        run('DELETE FROM res_s_hire_orders');
+        seedInitialHexControlFromUnitOccupancy(deps);
+        seedInitialHexControlFromHomeRegions(deps, resolved);
+        logHomeRegionControlParity(deps, resolved.map((seat) => ({
+          seatId: seat.seatId,
+          hexes: new Set(getScenarioHomeRegionHexes(seat.homeRegion)),
+        })));
+        deps.refreshFogOfWarIntelFromCurrentState();
+      },
+    });
   } catch (err) {
-    if (began) {
-      try {
-        run('ROLLBACK');
-      } catch (rollbackErr) {
-        logError('gameDb resetGameForNewMatch: rollback failed', rollbackErr);
-      }
-    }
     logError('gameDb resetGameForNewMatch: failed after map load', err);
     if (previousMapId && previousMapId !== mapId) {
       try {

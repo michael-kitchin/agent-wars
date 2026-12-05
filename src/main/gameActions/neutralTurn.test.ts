@@ -10,27 +10,12 @@ import type { NewGameSeatInput } from '../../shared/ipc/ordersTypes';
 import { AI_SEAT_IDS, NEUTRAL_OWNER_ID } from '../../shared/seatIds';
 import { ready } from '../gameActions';
 import { dbGetAll, dbGetOne, dbRun, getSeatRoster } from '../gameDb';
-import { listGameMaps } from '../gameMap/listGameMaps';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { applyKnockout } from './knockoutConsequences';
 import { canManualDebarkFromHex } from './sealift';
 import { buildNeutralTurnOrders, prepareNeutralTransportsForTurn } from './neutralTurn';
-
-/**
- * A regional map with at least three side groups.
- *
- * Purpose: Neutral units in these tests come from knocking out the second AI seat.
- * When to use: Before opening the temporary match.
- * Expected outcome: The map id and three group ids, or null when none is listed.
- * Exceptions: None.
- */
-function threeGroupMap(): { id: string; sideGroupIds: string[] } | null {
-  const map = listGameMaps().find((entry) => entry.id === 'western_asia_north' && entry.sideGroups.length >= 3)
-    ?? listGameMaps().find((entry) => entry.sideGroups.length >= 3);
-  if (!map) return null;
-  return { id: map.id, sideGroupIds: map.sideGroups.slice(0, 3).map((group) => group.id) };
-}
+import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
 /**
  * Three seats on the chosen map.

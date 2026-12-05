@@ -22,6 +22,7 @@ export type { TacticalOrderDeps } from './tacticalOrderDeps';
 export type { RefreshHoverRoutePreviewOptions } from './hoverRoutePreviewTypes';
 import { refreshHoverRoutePreview } from './hoverRoutePreviewRefresh';
 import { renderSelectionBarState, selectedUnitTypes } from './selectionBar';
+import { typedElementById } from '../chrome/domLookup';
 export { refreshHoverRoutePreview };
 
 /**
@@ -427,9 +428,9 @@ export function updateRangedSidebar(deps: TacticalOrderDeps): void {
   const listEl = document.getElementById('ranged-attacks-list');
   const strikeListEl = document.getElementById('air-strikes-list');
   const launchListEl = document.getElementById('missile-launches-list');
-  const btnEl = document.getElementById('ranged-attack-btn') as HTMLButtonElement | null;
+  const btnEl = typedElementById('ranged-attack-btn', HTMLButtonElement);
   const btnHostEl = document.getElementById('ranged-attack-tip-host');
-  const strikeTypeEl = document.getElementById('air-strike-target-type') as HTMLSelectElement | null;
+  const strikeTypeEl = typedElementById('air-strike-target-type', HTMLSelectElement);
   const actionNoteEl = document.getElementById('selection-panel-action-note');
   if (!listEl) return;
 
@@ -530,7 +531,7 @@ export function updateRangedSidebar(deps: TacticalOrderDeps): void {
       S.missileLaunchModeActive = false;
       if (strikeTypeEl) strikeTypeEl.style.display = 'none';
     }
-    const dropButton = document.getElementById('air-drop-btn') as HTMLButtonElement | null;
+    const dropButton = typedElementById('air-drop-btn', HTMLButtonElement);
     const dropHost = document.getElementById('air-drop-tip-host');
     const dropState = airDropButtonState();
     if (!dropState.visible) S.airDropModeActive = false;

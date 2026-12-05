@@ -85,7 +85,7 @@ export interface BasemapTileResult {
  * Exceptions: Throws when a pack on disk is corrupt. Callers log that and return 404.
  */
 export async function resolveBasemapTile(rawUrl: string): Promise<BasemapTileResult> {
-  logDebug('basemapTileResolve resolveBasemapTile', { rawUrl });
+  logTrace('basemapTileResolve resolveBasemapTile', { rawUrl });
   if (rawUrl.includes('..') || rawUrl.includes('\\') || rawUrl.includes('%')) return missing();
   let url: URL;
   try {

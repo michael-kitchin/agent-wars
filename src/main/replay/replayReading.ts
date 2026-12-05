@@ -9,7 +9,7 @@
 
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
 import { selectGameConfigValue } from '../gameDb/gameConfigRows';
-import { readSeatRoster } from '../gameDb/seatRosterStore';
+import { readActiveHumanSeatId, readSeatRoster } from '../gameDb/seatRosterStore';
 import { getGameState } from '../gameDb';
 import { withEveryHexVisible } from '../ipc/matchViewSnapshot';
 import { logDebug, logError, logTrace } from '../logger';
@@ -23,7 +23,6 @@ import {
 import type { CommanderDispatch, CommanderDispatchMessage } from '../../shared/commanderStatus';
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
 import { stepKeyText, strategicStep, tacticalStep, type MatchRecord, type StepKey } from '../../shared/matchRecording';
-import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { replayViewFor } from '../../shared/replayNavigation';
 import type { ReplayStepRef, ReplayStepView, ReplayTimeline, ReplayView } from '../../shared/replayTypes';
 import { isAiSeatId } from '../../shared/seatIds';
@@ -41,7 +40,7 @@ import { getActiveTacticalBattleSnapshotRef } from '../tacticalBattle/activeTact
 export function currentReplayView(): ReplayView {
   logTrace('replayReading currentReplayView');
   return replayViewFor({
-    humanSeatActive: activeHumanSeatId(readSeatRoster(gameDbOps)) !== null,
+    humanSeatActive: readActiveHumanSeatId(gameDbOps) !== null,
     gameOver: selectGameConfigValue(gameDbOps, 'game_over') === '1',
   });
 }

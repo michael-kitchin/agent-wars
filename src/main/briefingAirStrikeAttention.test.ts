@@ -10,7 +10,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ORIGIN_BONUS_OFF } from '../shared/originBonusRules';
-import { buildAttentionFlags, buildUnitStatusTable } from './briefingFormatter';
+import { buildAttentionFlags } from './briefing/attentionFlags';
+import { buildUnitStatusTable } from './briefing/unitStatusTable';
 import type { UnitAssessmentResult } from './precomputation';
 
 /**

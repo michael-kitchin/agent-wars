@@ -11,6 +11,7 @@ import {
   resetNewGameMapPreviewZoom,
   storeNewGameMapPreview,
 } from '../map/newGameMapPreviewRendering';
+import { typedElementById } from '../chrome/domLookup';
 
 /**
  * Reads the side-row home keys.
@@ -218,7 +219,7 @@ function readPreviewDialogRequest(): PreviewDialogRequest | null {
  * Exceptions: None.
  */
 function selectValue(id: string): string {
-  const select = document.getElementById(id) as HTMLSelectElement | null;
+  const select = typedElementById(id, HTMLSelectElement);
   return select?.value ?? '';
 }
 

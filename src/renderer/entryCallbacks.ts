@@ -42,6 +42,7 @@ import { paintTerrainSwatches } from './rendering/terrainVisualStyles';
 import { applyStrategicBaselineUrbanHexCounts, applyTacticalCityOverlayRows } from './rendererTacticalHydration';
 import { applyGameStateSnapshot as applyGameStateSnapshotFromModule, refreshGameStateAfterBuildQueueChange as refreshGameStateAfterBuildQueueChangeFromModule, updateClientStaleEnemyIntel } from './core/stateSnapshot';
 import { applySelectionFromSidebarUnitButton as applySelectionFromSidebarUnitButtonFromModule, clearSidebarError, showSidebarError as showSidebarErrorFromModule, syncUiAfterSelectionChange as syncUiAfterSelectionChangeFromModule } from './gameplay/sidebarSupport';
+import { typedElementById } from './chrome/domLookup';
 
 /**
  * Entry callbacks that still live in renderer.ts.
@@ -890,7 +891,7 @@ export function showSidebarError(message: string): void {
  * Exceptions: None.
  */
 export async function syncOpenRouterRunToggleInteractable(): Promise<void> {
-  const runBtn = document.getElementById('openrouter-run-btn') as HTMLButtonElement | null;
+  const runBtn = typedElementById('openrouter-run-btn', HTMLButtonElement);
   if (!runBtn) return;
   try {
     const canEnable = (S.gameState?.seats ?? []).some(

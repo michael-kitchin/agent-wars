@@ -11,7 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { IPC_GAME } from '../../shared/ipc/channels';
 import { BASEMAP_VECTOR_NAMES, type BasemapVectorName } from '../../shared/vectorPackTypes';
-import { logDebug, logError, logInfo } from '../logger';
+import { logDebug, logError, logInfo, logTrace } from '../logger';
 import { readBasemapVectorText } from './basemapVectorRead';
 import { resolveGeneratedRegionsDirectory } from '../gameMap/regionManifestRead';
 import { regionalPackDirectory } from './basemapPackRead';
@@ -50,7 +50,7 @@ export function registerBasemapIpc(ipcMain: { handle: (channel: string, listener
  * Exceptions: None.
  */
 export function nativeZoomForMap(mapId: unknown): { nativeZoom: 7 | 9 } {
-  logDebug('basemapIpc nativeZoomForMap', { mapId });
+  logTrace('basemapIpc nativeZoomForMap', { mapId });
   if (typeof mapId === 'string' && regionalPackDirectory(mapId)) {
     void startBasemapWarmup(mapId).catch((err) => logError('basemapIpc nativeZoomForMap: warm-up failed', err));
     return { nativeZoom: 9 };
