@@ -1,6 +1,7 @@
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
 import { MISSILE_HOLD_CANNOT_BE_CANCELLED_REASON, isMissileUnitType } from '../../shared/missileRules';
 import { HUMAN_SEAT_ID } from '../../shared/seatIds';
+import { isLatLngPair } from '../../shared/latLngPair';
 import { dbRun, dbGetOne, dbGetAll, saveDatabase } from '../gameDb';
 import { createPathfindingSession, executePlanRouteWithSession } from './pathfinding';
 import type { LatLng } from './pathfinding';
@@ -114,11 +115,19 @@ function assignOrder(
 
   if (orderType === 'march') {
     const dest = order.destination;
-    if (!Array.isArray(dest) || dest.length < 2) {
+    if (!isLatLngPair(dest)) {
       return {
         status: 'error',
         error: 'March requires destination coordinates that resolve to an on-map cell.',
       };
+    }
+  }
+
+  if (orderType === 'defend' && order.defendHex !== undefined) {
+    const post: unknown = order.defendHex;
+    const postH3 = isLatLngPair(post) ? resolveToH3(post[0], post[1]) : undefined;
+    if (!postH3 || !hexSet.has(postH3)) {
+      return { status: 'error', error: 'Defend requires defendHex coordinates that resolve to an on-map cell.' };
     }
   }
 

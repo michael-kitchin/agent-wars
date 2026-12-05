@@ -60,6 +60,33 @@ const SIDE_AGREEMENT_KIND_DESCRIPTIONS: Readonly<Record<SideAgreementKind, strin
 };
 
 /**
+ * The bullet that keeps each kind to its own purpose.
+ *
+ * Purpose: A commander must not write one kind's terms into another kind, or record a deal no offered kind covers.
+ * When to use: Directly after the kinds bullet in `sideAgreementTalkBullets`.
+ * Expected outcome: One bullet, without the leading hyphen. No digits.
+ * Exceptions: None.
+ */
+const SIDE_AGREEMENT_KIND_USE_BULLET =
+  'Use each kind only for what its description says. Never write the terms of a different kind of deal into an agreement, such as a promise to stop fighting in an agreement that is only about sharing information. When no kind you can use fits a deal, there is nothing to record for it.';
+
+/**
+ * What each kind of agreement is called in plain words.
+ *
+ * Purpose: The unavailable-deals bullet names a kind that is off without using its identifier or the word agreement.
+ * When to use: `unavailableDealsBullet`.
+ * Expected outcome: A noun phrase for each kind.
+ * Exceptions: None.
+ */
+const SIDE_AGREEMENT_KIND_PLAIN_NAMES: Readonly<Record<SideAgreementKind, string>> = {
+  non_aggression: "pacts not to strike each other or enter each other's hexes",
+  ceasefire_in_place: 'ceasefires that hold the current lines',
+  no_entry_zone: 'zones that a side promises not to enter',
+  joint_action: 'joint attacks on a third side',
+  information_sharing: 'sharing what each side sees',
+};
+
+/**
  * The heading of the limits table in the diplomacy situation text.
  *
  * Purpose: The bullet that points at the table quotes its heading, so both come from one value.
@@ -82,14 +109,14 @@ export const SIDE_AGREEMENT_NOT_RECORDED_TITLE = 'Not recorded in your last dipl
 /**
  * The bullets about limits that depend on the match.
  *
- * Purpose: Says what the limits table is, what happens past a limit, and what happens when a limit drops.
+ * Purpose: Says what the limits table is, what happens past a limit, how to replace a held agreement of a kind that is at its limit, and what happens when a limit drops.
  * When to use: After the per-side limit bullet, only when the situation text carries the table.
  * Expected outcome: Three bullets, without the leading hyphen.
  * Exceptions: None.
  */
 const SIDE_AGREEMENT_LIMIT_BULLETS = [
   `The ${SIDE_AGREEMENT_LIMITS_TITLE} table in the Your agreements section lists each kind you can use, how many sides you may hold it with at one time, the sides you hold it with now, and how many more sides you may add. A proposed agreement counts the same as an active one.`,
-  'The game does not record a new agreement that would pass a limit in that table, and your next diplomacy step lists what was not recorded for that reason. To hold a kind with a different side when you may add no more, set the status of your agreement of that kind with a current side to ended in the same reply.',
+  'The game does not record a new agreement that would pass a limit in that table, and your next diplomacy step lists what was not recorded for that reason. When a kind is at its limit, do not seek it with another side unless you mean to replace one you hold. To replace one, set the status of your agreement of that kind with a current side to ended and record the new one in the same reply.',
   'The limits can change during a match. When a limit drops, the game ends your agreements that no longer fit, starting with the ones that began earliest, and shows each as ended by the game.',
 ] as const;
 
@@ -113,9 +140,9 @@ function sideAgreementKindsBullet(kinds: readonly SideAgreementKind[]): string {
 /**
  * The bullets that explain agreements in the strategic talk system text.
  *
- * Purpose: Explains what an agreement is, its kinds, statuses, limits, and how to change one.
+ * Purpose: Explains what an agreement is, its kinds and what each is for, statuses, limits, and how to change one.
  * When to use: The "Agreements:" block of the strategic talk system text only.
- * Expected outcome: Nine bullets, without the leading hyphen, or twelve with `includeLimits`, which adds the limits bullets after the per-side limit. The kinds bullet follows `kinds`. They hold only fixed limits, never a turn number or a count that changes during a match.
+ * Expected outcome: Ten bullets, without the leading hyphen, or thirteen with `includeLimits`, which adds the limits bullets after the per-side limit. The kinds bullet follows `kinds`. They hold only fixed limits, never a turn number or a count that changes during a match.
  * Exceptions: None.
  */
 export function sideAgreementTalkBullets(
@@ -125,6 +152,7 @@ export function sideAgreementTalkBullets(
   const bullets = [
     'An agreement is your private record of what you believe you and one other side have agreed to. That side keeps its own record, which may differ from yours. No other commander sees your record, and the game does not enforce any agreement.',
     sideAgreementKindsBullet(kinds),
+    SIDE_AGREEMENT_KIND_USE_BULLET,
     'Record an agreement when you propose one, or when you believe one has been made. Use status proposed until you believe the other side has accepted, then active. When an agreement ends early, set its status to ended, broken_by_them, or broken_by_me.',
     `An agreement covers the turns from the turn you record it through its endTurn, at most ${SIDE_AGREEMENT_MAX_TURNS} turns. After its endTurn it has expired. To continue it, record a new one.`,
     `You may hold at most ${SIDE_AGREEMENT_MAX_OPEN_PER_SIDE} proposed or active agreements with any one side.`,
@@ -136,6 +164,25 @@ export function sideAgreementTalkBullets(
   ];
   logTrace('diplomacyRuleText sideAgreementTalkBullets', { bulletCount: bullets.length });
   return bullets;
+}
+
+/**
+ * The bullet that tells a commander which deals the match does not allow.
+ *
+ * Purpose: A commander must not propose, ask for, or bargain for a kind the match does not offer, in a message or in an agreement's terms.
+ * When to use: The end of the "What you may do in this step:" list of the strategic talk system text.
+ * Expected outcome: Null when every kind is offered. Otherwise one sentence naming the missing kinds in plain words, in `SIDE_AGREEMENT_KINDS` order, joined with `and` for two and a final `, and` for three or more. An empty `kinds` lists all five. The text never contains the word agree.
+ * Exceptions: None.
+ */
+export function unavailableDealsBullet(kinds: readonly SideAgreementKind[]): string | null {
+  const missing = SIDE_AGREEMENT_KINDS.filter((kind) => !kinds.includes(kind));
+  logTrace('diplomacyRuleText unavailableDealsBullet', { missingCount: missing.length });
+  if (missing.length === 0) return null;
+  const names = missing.map((kind) => SIDE_AGREEMENT_KIND_PLAIN_NAMES[kind]);
+  const last = names.at(-1);
+  const leading = names.slice(0, -1);
+  const list = leading.length === 0 ? `${last}` : leading.length === 1 ? `${leading[0]} and ${last}` : `${leading.join(', ')}, and ${last}`;
+  return `This match does not allow these deals between sides: ${list}. Do not propose, ask for, or bargain for any of them, in your messages or anywhere else. When another side asks for one, decline it.`;
 }
 
 /**

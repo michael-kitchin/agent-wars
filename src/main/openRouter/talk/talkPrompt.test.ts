@@ -19,6 +19,7 @@ import {
   SIDE_AGREEMENT_REPLY_RULES,
   sideAgreementTalkBullets,
   STANDINGS_TALK_BULLET,
+  unavailableDealsBullet,
 } from '../promptSpec/diplomacyRuleText';
 import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET } from '../promptSpec/holdAutomaticFireAgainstRuleText';
 import { sideStatusWithCityHexes } from '../../testSupport/knockoutStatusFixtures';
@@ -82,6 +83,7 @@ function input(extra: Partial<TalkPromptInput> = {}): TalkPromptInput {
       { sideCode: 'a2', lines: [] },
     ],
     agreements: null,
+    broadcasts: null,
     ...extra,
   };
 }
@@ -337,4 +339,34 @@ test('a battle with no agreement kind heads its truce text Last beat', () => {
   assert.equal(lines[lines.indexOf('## Last beat') - 1], '');
   assertHeadingsNest(headingOutline(text));
   assertNoTripleBlankLines(text);
+});
+
+test('a situation text with broadcasts places Broadcasts directly before Messages and nests its headings', () => {
+  const broadcasts = '## Broadcasts\nEach commander writes propaganda.\n\n### Yours\n- Turn 3: "Hold fast."';
+  const text = buildTalkSituationText(input({ broadcasts }));
+  assert.ok(text.includes(`\n\n${broadcasts}\n\n## Messages\n\n### With `), text);
+  assert.ok(text.indexOf('## Your last plan') < text.indexOf('## Broadcasts'));
+  assertHeadingsNest(headingOutline(text));
+  assertNoTripleBlankLines(text);
+});
+
+test('a situation text without broadcasts has no Broadcasts heading', () => {
+  assert.equal(buildTalkSituationText(input()).includes('Broadcasts'), false);
+});
+
+test('a strategic system text ends its what-you-may-do list with the unavailable-deals bullet only when a kind is left out', () => {
+  const limited = buildTalkSystemText('Iberia', 'strategic', { agreementKinds: ['information_sharing'] });
+  const bullet = unavailableDealsBullet(['information_sharing'])!;
+  assert.ok(limited.includes(`\n- ${bullet}\n\nAgreements:\n`), limited);
+  const lines = limited.split('\n');
+  const list = lines.indexOf('What you may do in this step:');
+  assert.equal(lines.indexOf(`- ${bullet}`) > list, true);
+  assert.equal(lines.slice(list + 1, lines.indexOf(`- ${bullet}`)).includes(''), false);
+  assertNoTripleBlankLines(limited);
+  assert.equal(buildTalkSystemText('Iberia', 'strategic', { agreementKinds: [...SIDE_AGREEMENT_KINDS] }).includes('This match does not allow'), false);
+  assert.equal(buildTalkSystemText('Iberia', 'strategic').includes('This match does not allow'), false);
+  assert.equal(buildTalkSystemText('Iberia', 'tactical', { agreementKinds: ['information_sharing'] }).includes('This match does not allow'), false);
+  const none = buildTalkSystemText('Iberia', 'strategic', { agreementKinds: [] });
+  assert.ok(none.includes('sharing what each side sees.'), none);
+  assert.equal(none.toLowerCase().includes('agreement'), false, none);
 });

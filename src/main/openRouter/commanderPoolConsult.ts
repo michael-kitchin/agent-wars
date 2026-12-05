@@ -120,6 +120,7 @@ async function runCommanderConsult(request: CommanderConsultRequest): Promise<Co
       embarkOrders: value.embarkOrders ?? [],
       missileLaunchOrders: value.missileLaunches ?? [],
       strategy: prose(value.strategy),
+      propaganda: prose(value.propaganda),
       costUsd: typeof value.cost === 'number' && Number.isFinite(value.cost) ? value.cost : 0,
       modelId: usedModelId,
       tacticalPlan: request.theater === 'tactical' ? tacticalOpponentPlanFromRequestOrdersSuccess(value) : null,

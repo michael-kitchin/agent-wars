@@ -14,6 +14,7 @@ import { strategicStep } from '../../../shared/matchRecording';
 import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
+import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
 import { listSentSideMessages, listSideStances } from '../../gameDb/sideMessageStore';
 import { advanceMatchGeneration, getMatchGeneration } from '../../matchGeneration';
 import { decodeRecordPayload } from '../../recorder/matchRecordCodec';
@@ -209,5 +210,19 @@ test('a round notes what the limits left out, keeps the note while the seat is s
 
     persistTalkRound(strategicStep(6), new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'quiet', false)]]), generation);
     assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
+  });
+});
+
+test('a round that finishes after AI messages were turned off stores nothing', () => {
+  withAgreementMatch(() => {
+    const generation = getMatchGeneration();
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    const results = new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'too late', true, [agreementEntry()])]]);
+    const stored = persistTalkRound(step, results, generation);
+    assert.equal(stored.size, 0);
+    assert.equal(listSentSideMessages(gameDbOps).length, 0);
+    assert.equal(listSideStances(gameDbOps, AI_SEAT_IDS[0]).length, 0);
+    assert.equal(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).length, 0);
+    assert.deepEqual(eventTypes(), []);
   });
 });

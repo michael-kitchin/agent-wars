@@ -31,6 +31,8 @@ import { applyHoldAutomaticFireAgainstChoice } from '../holdAutomaticFireAgainst
 import { countUnreadPromptMessages, readTalkPromptInput, readTalkSides } from './talkPromptInput';
 import { buildTalkSituationText } from './talkPrompt';
 import { buildOrdersMessagesBlock } from './ordersMessagesBlock';
+import { topLevelHeading } from '../promptSpec/sectionHeadings';
+import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
 
 tacticalDbFixtureRegisterDefaultAfterEach();
 
@@ -127,6 +129,52 @@ test('a record lists every other side with its stance, and the record sentence f
     assert.ok(text.includes('  Record, turn 1: no losses either way.'), text);
     assert.ok(text.includes('Each record is counted by the game from the loss lines in Recent Turn Notes. It is not a claim by any side.'), text);
     assertHeadingsNest(headingOutline('# Current Situation' + String.fromCharCode(10, 10) + text));
+  });
+});
+
+test('with AI messages off, the section holds only records and shows no thread, stance, or claim', async () => {
+  await withThreeAi(async () => {
+    const lost = { unitType: 'infantry', displayName: 'a1-i1', unitId: 'a1-i1', attribution: { ownerId: seatA, lossH3Index: null, responsibleOwnerIds: [seatB], killerUnits: [] } };
+    const none = { ranged: [], melee: [], returnFire: [], airStrike: [], missileStrike: [], other: [] };
+    upsertTurnLossNote(seatA, 'strategic', '', 1, JSON.stringify({ ...none, ranged: [lost] }), JSON.stringify(none));
+    upsertSideStance(gameDbOps, { seatId: seatA, towardSeatId: seatB, stance: 'friendly', reason: 'ally', trust: 3, threat: 1, turnNumber: 1 });
+    const unreadId = sent(seatB, seatA, 1, 'from-b-unread');
+    dbRun('UPDATE turn_state SET turn_number = 2 WHERE id = 1');
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    const block = buildOrdersMessagesBlock({ seatId: seatA, inBattle: false, includeAgreements: true });
+    const text = block.text ?? '';
+    assert.ok(text.startsWith(topLevelHeading(SECTION_TITLE_SIDE_RECORDS)), text);
+    assert.ok(text.includes('- ' + readTalkSides(seatA).find((side) => side.code === 'a2')?.label + ' (a2): Record, turn 1: a2 destroyed 1 of your units'), text);
+    assert.ok(text.includes('Each record is counted by the game from the loss lines in Recent Turn Notes. It is not a claim by any side.'), text);
+    assert.equal(text.includes('from-b-unread'), false, text);
+    assert.equal(/stance/i.test(text), false, text);
+    assert.equal(/claim/.test(text.replace('It is not a claim by any side.', '')), false, text);
+    assert.equal(text.includes('Messages'), false, text);
+    assert.deepEqual([...block.shownMessageIds], []);
+    assert.deepEqual(listUnseenInboundSideMessages(gameDbOps, seatA).map((row) => row.messageId), [unreadId]);
+    assert.equal(text.includes('\n\n\n'), false);
+    assertHeadingsNest(headingOutline('# Current Situation' + String.fromCharCode(10, 10) + text));
+  });
+});
+
+test('with AI messages off and nothing to show, the section is null', async () => {
+  await withThreeAi(async () => {
+    sent(seatB, seatA, 1, 'from-b');
+    upsertSideStance(gameDbOps, { seatId: seatA, towardSeatId: seatB, stance: 'friendly', reason: 'ally', trust: 3, threat: 1, turnNumber: 1 });
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    const block = buildOrdersMessagesBlock({ seatId: seatA, inBattle: false, includeAgreements: true });
+    assert.equal(block.text, null);
+    assert.deepEqual([...block.shownMessageIds], []);
+  });
+});
+
+test('with AI messages off, the automatic-fire text alone opens the Side Records section', async () => {
+  await withThreeAi(async () => {
+    writeHoldAutomaticFireAgainstSeatIds(gameDbOps, seatA, [seatB], 1);
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    const text = buildOrdersMessagesBlock({ seatId: seatA, inBattle: false, includeAgreements: false }).text ?? '';
+    assert.ok(text.startsWith(topLevelHeading(SECTION_TITLE_SIDE_RECORDS)), text);
+    assert.ok(text.includes('Holding automatic fire: your units do not fire on their own at '), text);
   });
 });
 

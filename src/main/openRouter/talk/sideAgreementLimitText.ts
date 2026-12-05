@@ -70,11 +70,26 @@ function notRecordedBullet(turnNumber: number, entry: SideAgreementNotRecorded, 
 }
 
 /**
+ * Words the kinds that have no room left.
+ *
+ * Purpose: The commander is told which kinds are at their limit and how to make one with another side.
+ * When to use: `formatSideAgreementLimits`, when a row may add no more sides.
+ * Expected outcome: The line `At their limit now:` and one bullet per kind, in the order given.
+ * Exceptions: None.
+ */
+function atLimitParagraph(kinds: readonly string[]): string {
+  const lines = kinds.map(
+    (kind) => `- ${kind}: you hold it with as many sides as allowed. To make it with another side, end one you hold in the same reply.`
+  );
+  return `At their limit now:\n${lines.join('\n')}`;
+}
+
+/**
  * Writes the limits table and what was not recorded.
  *
  * Purpose: One section answers what may be recorded now.
  * When to use: With the rows of one commander and the other sides still in the match, in table order.
- * Expected outcome: The limits heading, the count of other sides, the table, the closing paragraph, the one-agreement-per-side paragraph when a row has it, and the not-recorded list when the note has an entry about a listed side. No blank line at either end.
+ * Expected outcome: The limits heading, the count of other sides, the table, the at-limit lines when a row may add no more sides, the closing paragraph, the one-agreement-per-side paragraph when a row has it, and the not-recorded list when the note has an entry about a listed side. No blank line at either end.
  * Exceptions: None.
  */
 export function formatSideAgreementLimits(args: {
@@ -94,9 +109,11 @@ export function formatSideAgreementLimits(args: {
       return [row.kind, row.cap, partners.length > 0 ? partners.join(', ') : 'none', row.freeCount];
     })
   );
+  const atLimit = rows.filter((row) => row.freeCount === 0).map((row) => row.kind);
   const blocks = [
     `### ${SIDE_AGREEMENT_LIMITS_TITLE}\nYou have ${counted} in this match: ${sideList}.`,
     table.join('\n'),
+    ...(atLimit.length > 0 ? [atLimitParagraph(atLimit)] : []),
     `These are the only kinds of agreement you can record. With any one side you may hold at most ${SIDE_AGREEMENT_MAX_OPEN_PER_SIDE} proposed or active agreements of all kinds together.`,
   ];
   const onePerSide = rows.filter((row) => row.onePerSide).map((row) => row.kind);

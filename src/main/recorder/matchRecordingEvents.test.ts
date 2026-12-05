@@ -20,6 +20,7 @@ import { readHumanOrderTables } from './matchFrameCapture';
 import { listMatchRecords } from './matchRecordStore';
 import {
   recordAttributedLosses,
+  recordCommanderPropaganda,
   recordCommanderStrategy,
   recordConsultation,
   recordStrategicOrders,
@@ -155,6 +156,20 @@ test('a consult and a strategy record the summary that was already built', () =>
     assert.equal(listMatchRecords(gameDbOps).length, count);
     assert.deepEqual(stepForConsult(4, { battleId: 'b', tacticalTurnNumber: 2 }), tacticalStep(4, 'b', 2));
     assert.deepEqual(stepForConsult(4, null), strategicStep(4));
+  });
+});
+
+test('a broadcast is one event visible to everyone, and a blank one writes none', () => {
+  withTempGameDb('aw-match-propaganda-', () => {
+    recordCommanderPropaganda({ step: strategicStep(1), seatId: 'opponent', propaganda: 'We stand firm.' });
+    const last = listMatchRecords(gameDbOps).at(-1);
+    assert.equal(last?.recordType, 'commander_propaganda');
+    assert.equal(last?.visibility, 'everyone');
+    assert.equal(last?.displayText, 'We stand firm.');
+    assert.deepEqual(last?.payload, { seatId: 'opponent', propaganda: 'We stand firm.' });
+    const count = listMatchRecords(gameDbOps).length;
+    recordCommanderPropaganda({ step: strategicStep(1), seatId: 'opponent', propaganda: '  ' });
+    assert.equal(listMatchRecords(gameDbOps).length, count);
   });
 });
 

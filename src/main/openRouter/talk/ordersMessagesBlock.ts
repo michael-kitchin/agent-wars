@@ -3,20 +3,25 @@
  *
  * Purpose: An orders consult shows the same history the talk step shows, and names the unread lines it will mark seen.
  * When to use: `requestOrdersFlow`, once per orders consult, before the prompt is assembled.
- * Expected outcome: `text` is null when this commander has no messages, no stances, no combat record, no agreements, no contact lines, no battle truce text, and no automatic-fire list to show. Otherwise the section, and the ids of the lines marked new.
+ * Expected outcome: `text` is null when this commander has no messages, no stances, no combat record, no agreements, no contact lines, no battle truce text, and no automatic-fire list to show. Otherwise the section, and the ids of the lines marked new. While AI messages are off, the section is Side Records and no id is marked.
  * Exceptions: Propagates a SQLite error from the message tables.
  */
 
 import { logTrace } from '../../logger';
+import { readSideCombatRecords } from '../../briefing/sideCombatRecordRead';
 import { gameDbOps } from '../../gameDb/dbConnection';
+import { readSeatRoster } from '../../gameDb/seatRosterStore';
 import { readTurnNumberOrFirst } from '../../gameDb/turnStateReads';
+import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
 import { readPactContactLines } from '../../sideAgreements/pactContactLines';
 import { readSideAgreementViews } from '../../sideAgreements/sideAgreementLedger';
 import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { isTalkStageEnabled } from '../commanderPoolRounds';
 import { playerIdCodeFor } from '../../../shared/unitIds';
 import { isSeatId, type AiSeatId } from '../../../shared/seatIds';
+import { sortSeatsByOrder } from '../../../shared/seatRoster';
 import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHeadings';
+import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
 import { formatSideAgreementLines } from './sideAgreementPromptLines';
 import { formatSideMessageThreads, formatStanceScores, type TalkPromptSide } from './talkPrompt';
 import {
@@ -118,11 +123,48 @@ function strategicContactText(
 }
 
 /**
+ * Builds the Side Records section for an orders consult while AI messages are off.
+ *
+ * Purpose: With no messages, the commander still sees the game's own count of what each other side destroyed, and the sides it holds automatic fire against.
+ * When to use: `buildOrdersMessagesBlock`, when AI messages are off.
+ * Expected outcome: The heading, one `- {label} ({code}): {record}` line for each other side that has a record in seat order, the sentence saying the game counted each record, and the automatic-fire text when the list is not empty. No thread, stance, stance-conflict sentence, or caution is read or printed, so `shownMessageIds` is empty and no message is marked seen. Null text when there is neither a record nor automatic-fire text.
+ * Exceptions: Propagates a SQLite error.
+ */
+function buildSideRecordsBlock(args: { readonly seatId: AiSeatId; readonly inBattle: boolean }): OrdersMessagesBlock {
+  const turnNumber = readTurnNumberOrFirst(gameDbOps.getOne);
+  const records = readSideCombatRecords(args.seatId, turnNumber);
+  const recordLines = sortSeatsByOrder(readSeatRoster(gameDbOps)).flatMap((seat) => {
+    const view = isSeatId(seat.seatId) && seat.seatId !== args.seatId ? records.get(seat.seatId) : undefined;
+    return view === undefined || !isSeatId(seat.seatId) ? [] : [`- ${seat.homeRegion} (${playerIdCodeFor(seat.seatId)}): ${view.text}`];
+  });
+  const holdAutomaticFireAgainstText = readHoldAutomaticFireAgainstText({
+    seatId: args.seatId,
+    sides: readTalkSides(args.seatId),
+    turnNumber,
+    battle: args.inBattle ? getActiveTacticalBattleSnapshotRef() : null,
+  });
+  logTrace('ordersMessagesBlock buildSideRecordsBlock', {
+    seatId: args.seatId,
+    inBattle: args.inBattle,
+    recordCount: recordLines.length,
+    hasHoldAutomaticFireAgainstText: holdAutomaticFireAgainstText !== null,
+  });
+  if (recordLines.length === 0 && holdAutomaticFireAgainstText === null) return { text: null, shownMessageIds: [] };
+  const parts = [topLevelHeading(SECTION_TITLE_SIDE_RECORDS)];
+  if (recordLines.length > 0) {
+    parts.push(recordLines.join('\n'));
+    parts.push('Each record is counted by the game from the loss lines in Recent Turn Notes. It is not a claim by any side.');
+  }
+  if (holdAutomaticFireAgainstText !== null) parts.push(holdAutomaticFireAgainstText);
+  return { text: parts.join('\n\n'), shownMessageIds: [] };
+}
+
+/**
  * Builds the Messages section for one orders consult.
  *
- * Purpose: The commander sees its recent messages with each side and its private stances.
+ * Purpose: The commander sees its recent messages with each side and its private stances. While AI messages are off, it sees the Side Records section instead.
  * When to use: Before `buildConsultPromptParts`. `inBattle` records which theater asked. The `Your agreements:` list is read only when `includeAgreements` is true and `inBattle` is false. A battle between two commanders shows its truce text instead.
- * Expected outcome: Null when nothing is stored, no side has a record, no agreement is shown, there is neither contact nor truce text, and the automatic-fire list is empty. Otherwise the section under `SECTION_TITLE_MESSAGES`, with thread headings one level deeper. A stance list is included only when a stance is stored, and each stance line shows this commander's own trust and threat (`not reported` when missing). When any side has a combat record, the list is headed `Your stances and records:`, names every other side (`no stance set.` when it has none), prints each record on an indented line, and ends with a sentence saying the game counted it. The contact lines follow the agreements. The battle truce text, when there is one, follows them. The automatic-fire text, when the list is not empty, comes directly before the final caution. `shownMessageIds` lists the unread lines the text includes.
+ * Expected outcome: Null when nothing is stored, no side has a record, no agreement is shown, there is neither contact nor truce text, and the automatic-fire list is empty. Otherwise the section under `SECTION_TITLE_MESSAGES`, with thread headings one level deeper. A stance list is included only when a stance is stored, and each stance line shows this commander's own trust and threat (`not reported` when missing). When any side has a combat record, the list is headed `Your stances and records:`, names every other side (`no stance set.` when it has none), prints each record on an indented line, and ends with a sentence saying the game counted it. The contact lines follow the agreements. The battle truce text, when there is one, follows them. The automatic-fire text, when the list is not empty, comes directly before the final caution. `shownMessageIds` lists the unread lines the text includes. While AI messages are off, no thread or stance is read, and the result is the Side Records section from `buildSideRecordsBlock` with no ids marked.
  * Exceptions: Propagates a SQLite error.
  */
 export function buildOrdersMessagesBlock(args: {
@@ -130,6 +172,7 @@ export function buildOrdersMessagesBlock(args: {
   readonly inBattle: boolean;
   readonly includeAgreements: boolean;
 }): OrdersMessagesBlock {
+  if (!areAiMessagesEnabled()) return buildSideRecordsBlock(args);
   const threads = readSideMessageThreads(args.seatId).filter((thread) => thread.lines.length > 0);
   const sides = readTalkSides(args.seatId);
   const stances = sides.filter((side) => !side.isOwn && side.stance != null);

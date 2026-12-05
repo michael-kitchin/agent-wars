@@ -73,6 +73,7 @@ function isSubsequence(actual: readonly string[], expected: readonly string[]): 
 test('ENVELOPE_FIELD_ORDER is the canonical field sequence', () => {
   assert.deepEqual(ENVELOPE_FIELD_ORDER, [
     'strategy',
+    'propaganda',
     'orders',
     'exitBattle',
     'airStrikes',
@@ -121,7 +122,7 @@ test('envelopeFieldsForGates drops tails by flag and always drops memory and pro
     includeMemoryUpdates: false,
     includeProductionOrders: false,
   });
-  assert.deepEqual(noTails, ['strategy', 'orders', 'callbacks', 'holdAutomaticFireAgainst']);
+  assert.deepEqual(noTails, ['strategy', 'propaganda', 'orders', 'callbacks', 'holdAutomaticFireAgainst']);
 
   const tacticalWithFlagsOn = envelopeFieldsForGates({
     coordinateMode: 'tactical',
@@ -217,6 +218,7 @@ test('every gate combination returns a subsequence of ENVELOPE_FIELD_ORDER', () 
       `reordered fields for ${JSON.stringify(gates)}: ${fields.join(',')}`
     );
     assert.ok(fields.includes('strategy'));
+    assert.ok(fields.includes('propaganda'));
     assert.ok(fields.includes('orders'));
     assert.ok(fields.includes('callbacks'));
   }

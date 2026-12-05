@@ -241,10 +241,10 @@ export interface ApplyParsedRequestOrdersArgs {
    *
    * Contract: Same helper the budget-exceeded path uses with nulls.
    * When to use: After validation, before returning success.
-   * Expected outcome: Last-consultation turn and strategy note are written.
+   * Expected outcome: Last-consultation turn and strategy note are written. A non-empty broadcast is stored and recorded when the consult is still on the open match.
    * Exceptions: None.
    */
-  readonly markSuccessfulConsultation: (strategyText?: string | null) => void;
+  readonly markSuccessfulConsultation: (strategyText?: string | null, propagandaText?: string | null) => void;
 }
 
 /**
@@ -657,7 +657,7 @@ export function applyParsedRequestOrders(args: ApplyParsedRequestOrdersArgs): Re
     dropReasons.push(...campaignResult.dropReasons);
   }
 
-  markSuccessfulConsultation(parsed.strategy);
+  markSuccessfulConsultation(parsed.strategy, parsed.propaganda);
   logDebug('openRouter requestOrders: orders applied', {
     turnNumber: state.turnNumber,
     tacticalBattleId: tacticalBattle?.battleId ?? null,
@@ -717,7 +717,7 @@ export function applyParsedRequestOrders(args: ApplyParsedRequestOrdersArgs): Re
     airDropOrders: validatedAirDrops.length > 0 ? validatedAirDrops : undefined,
     embarkOrders: outEmbark.length > 0 ? outEmbark : undefined,
     missileLaunches: outMissile.length > 0 ? outMissile : undefined,
-    strategy: parsed.strategy,
+    strategy: parsed.strategy, propaganda: parsed.propaganda,
     ...(parsed.exitBattle ? { exitBattle: true } : {}),
     dropped: dropReasons.length,
     dropReasons: dropReasons.length > 0 ? dropReasons : undefined,

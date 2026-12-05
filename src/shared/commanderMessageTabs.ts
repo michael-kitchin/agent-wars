@@ -15,7 +15,7 @@ import { aiIndexForSeatId } from './seatIds';
  *
  * Purpose: The dialog needs the label, whether the player can open it, and the prose it shows.
  * When to use: `CommanderMessageTabState.tabs`.
- * Expected outcome: Disabled until a non-empty message, a strategy, or an absence line arrives.
+ * Expected outcome: Disabled until a non-empty message, a strategy, a broadcast, or an absence line arrives.
  * Exceptions: None.
  */
 export interface CommanderMessageTab {
@@ -73,6 +73,15 @@ export interface CommanderMessageTab {
    * Exceptions: None.
    */
   readonly strategy: string | null;
+  /**
+   * The seat's latest broadcast.
+   *
+   * Contract: Trimmed text, or null when that consult wrote none. Null for an absence line.
+   * When to use: The lead line of the Messages section.
+   * Expected outcome: Replaced, not appended, by the next consult.
+   * Exceptions: None.
+   */
+  readonly propaganda: string | null;
   /**
    * Whether this appearance already consulted the seat and got no prose.
    *
@@ -158,6 +167,7 @@ export function initialCommanderMessageTabs(
       message: null,
       messages: [],
       strategy: null,
+      propaganda: null,
       consultedWithoutProse: false,
       fromAbsence: false,
     }))
@@ -170,7 +180,7 @@ export function initialCommanderMessageTabs(
  *
  * Purpose: A new dispatch must not append to the previous message.
  * When to use: Each kept dispatch, in arrival order.
- * Expected outcome: That tab is enabled and selected. Its message and strategy are replaced by this consult. A consult with no prose, and an unknown seat id, leave the state unchanged.
+ * Expected outcome: That tab is enabled and selected. Its message, strategy, and broadcast are replaced by this consult. A consult with no prose, and an unknown seat id, leave the state unchanged.
  * Exceptions: None.
  */
 export function applyCommanderMessage(
@@ -179,21 +189,23 @@ export function applyCommanderMessage(
     readonly seatId: string;
     readonly message?: string | null;
     readonly strategy: string | null;
+    readonly propaganda?: string | null;
     readonly messages?: readonly CommanderDispatchMessage[];
   }
 ): CommanderMessageTabState {
   const message = proseOrNull(arrival.message ?? null);
   const strategy = proseOrNull(arrival.strategy);
+  const propaganda = proseOrNull(arrival.propaganda ?? null);
   const messages = (arrival.messages ?? []).flatMap((row) => {
     const text = proseOrNull(row.text);
     return text ? [{ toSeatId: row.toSeatId, text }] : [];
   });
-  if (!message && !strategy && messages.length === 0) return state;
+  if (!message && !strategy && !propaganda && messages.length === 0) return state;
   const index = state.tabs.findIndex((tab) => tab.seatId === arrival.seatId);
   if (index < 0) return state;
   const tabs = state.tabs.map((tab, tabIndex) =>
     tabIndex === index
-      ? { ...tab, enabled: true, message, messages, strategy, consultedWithoutProse: false, fromAbsence: false }
+      ? { ...tab, enabled: true, message, messages, strategy, propaganda, consultedWithoutProse: false, fromAbsence: false }
       : tab
   );
   return { tabs, selectedSeatId: arrival.seatId };
@@ -202,16 +214,18 @@ export function applyCommanderMessage(
 /**
  * Whether a consult sent player-facing prose.
  *
- * Purpose: The message popup and Reports keep a consult that sent a message, a strategy, or both.
+ * Purpose: The message popup and Reports keep a consult that sent a message, a strategy, a broadcast, or any of them.
  * When to use: Before enabling a tab or filing a Reports entry. This function does not read observe mode.
- * Expected outcome: True when the strategy is non-empty or any message text is non-empty.
+ * Expected outcome: True when the strategy or the broadcast is non-empty or any message text is non-empty.
  * Exceptions: None.
  */
 export function commanderDispatchHasProse(input: {
   readonly strategy?: string | null;
+  readonly propaganda?: string | null;
   readonly messages?: readonly { readonly text: string }[];
 }): boolean {
   if (proseOrNull(input.strategy ?? null) !== null) return true;
+  if (proseOrNull(input.propaganda ?? null) !== null) return true;
   return (input.messages ?? []).some((row) => proseOrNull(row.text) !== null);
 }
 
@@ -375,6 +389,7 @@ export function noteCommanderConsultWithoutProse(
           message: current.fromAbsence ? null : tab.message,
           messages: current.fromAbsence ? [] : tab.messages,
           strategy: null,
+          propaganda: null,
           fromAbsence: false,
         }
       : tab
@@ -404,7 +419,7 @@ export function applyCommanderAbsence(
   if (!current || (current.enabled && !current.fromAbsence)) return state;
   const tabs = state.tabs.map((tab, tabIndex) =>
     tabIndex === index
-      ? { ...tab, enabled: true, message: line, messages: [], strategy: null, fromAbsence: true, consultedWithoutProse: false }
+      ? { ...tab, enabled: true, message: line, messages: [], strategy: null, propaganda: null, fromAbsence: true, consultedWithoutProse: false }
       : tab
   );
   return { tabs, selectedSeatId: state.selectedSeatId };

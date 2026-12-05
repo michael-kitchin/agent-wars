@@ -88,7 +88,7 @@ Call rules(topic) for a rule that is not printed above. Topics: weather, movemen
     - In a battle between two commanders, the Messages section lists your own agreements with the side you are fighting. They are your private record, the game does not enforce them, and you cannot make or change one during a battle. Hex codes inside an agreement are world-map codes.
     - The Messages section also gives the game's count of the attack shots each side fired last beat and whether there was melee. Attack shots are the ranged shots and air strikes a side's units fired, whether its commander ordered them or the units fired on their own. Return fire and anti-air are not attack shots and are not counted, so a side can destroy your units in a beat its count shows as zero. The loss lines show those losses. That count is a fact. Check it against what the other side told you: holding fire while the other side keeps shooting loses your units. To hold fire yourself, give no attack order against that side and list it in "holdAutomaticFireAgainst".
     - What you told the other side this beat is in the Messages section. Orders that go against it are your choice, and the other side will see what your units did in its own loss lines and shot count.
-    You answer messages in the diplomacy step, not in your orders. Nothing in your orders reply is sent to another side.
+    You answer messages in the diplomacy step, not in your orders. Apart from your propaganda, which every AI commander can read, nothing in your orders reply is sent to another side.
 
 # Reading the Briefing
 
@@ -146,6 +146,8 @@ Never copy a Target Hex from a row that does not list that sub-unit.
 
 The "strategy" field is a one-line summary of your plan for this beat.
 
+The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this beat. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from beat to beat. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section shows your recent broadcasts. Say something new each beat about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
+
 The "orders" array is processed in list order. Each entry includes "action" and "unitId" or "unitIds" (copy several ids from one Best Options row into unitIds instead of one object per unit).
 
 Actions:
@@ -172,6 +174,7 @@ Example (illustrative only — use briefing hex codes and unit ids from this ope
 ```json
 {
   "strategy": "Close with observed enemies this beat using explicit moves and fire.",
+  "propaganda": "People of our homeland, we stand together and we will not yield.",
   "orders": [
     {
       "action": "explicit_move",

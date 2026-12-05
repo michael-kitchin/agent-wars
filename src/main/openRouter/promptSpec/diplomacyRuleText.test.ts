@@ -23,6 +23,7 @@ import {
   sideAgreementReplyShape,
   sideAgreementTalkBullets,
   STANDINGS_TALK_BULLET,
+  unavailableDealsBullet,
 } from './diplomacyRuleText';
 
 test('no bullet names a turn by number', () => {
@@ -66,9 +67,9 @@ test('the battle bullets say the shot count includes fire units took on their ow
   ));
 });
 
-test('with no arguments the talk bullets are the nine bullets for all five kinds', () => {
+test('with no arguments the talk bullets are the ten bullets for all five kinds', () => {
   const bullets = sideAgreementTalkBullets();
-  assert.equal(bullets.length, 9);
+  assert.equal(bullets.length, 10);
   for (const kind of SIDE_AGREEMENT_KINDS) assert.ok(bullets[1]!.includes(kind), kind);
   assert.equal(bullets[1]!.includes('No other kind'), false);
   assert.equal(bullets.some((bullet) => bullet.includes(SIDE_AGREEMENT_LIMITS_TITLE)), false);
@@ -76,7 +77,7 @@ test('with no arguments the talk bullets are the nine bullets for all five kinds
 
 test('the limits bullets follow the per-side limit and stay short', () => {
   const bullets = sideAgreementTalkBullets(SIDE_AGREEMENT_KINDS, true);
-  assert.equal(bullets.length, 12);
+  assert.equal(bullets.length, 13);
   const at = bullets.findIndex((bullet) => bullet.startsWith('You may hold at most'));
   const added = bullets.slice(at + 1, at + 4);
   assert.deepEqual(bullets.filter((bullet) => !added.includes(bullet)), sideAgreementTalkBullets());
@@ -125,4 +126,41 @@ test('the last-beat orders bullets keep the shot count rules and the way to hold
   assert.ok(BATTLE_LAST_BEAT_ORDERS_BULLETS[0].includes('"holdAutomaticFireAgainst"'));
   assert.ok(BATTLE_LAST_BEAT_ORDERS_BULLETS[0].includes('Return fire and anti-air are not attack shots'));
   assert.equal(BATTLE_LAST_BEAT_ORDERS_BULLETS[1], BATTLE_TRUCE_ORDERS_BULLETS[2]);
+});
+
+test('the use-only-for-purpose bullet follows the kinds bullet', () => {
+  const bullets = sideAgreementTalkBullets();
+  assert.equal(
+    bullets[2],
+    'Use each kind only for what its description says. Never write the terms of a different kind of deal into an agreement, such as a promise to stop fighting in an agreement that is only about sharing information. When no kind you can use fits a deal, there is nothing to record for it.'
+  );
+});
+
+test('the second limits bullet tells the commander how to replace a held agreement', () => {
+  const bullets = sideAgreementTalkBullets(SIDE_AGREEMENT_KINDS, true);
+  assert.ok(
+    bullets.includes(
+      'The game does not record a new agreement that would pass a limit in that table, and your next diplomacy step lists what was not recorded for that reason. When a kind is at its limit, do not seek it with another side unless you mean to replace one you hold. To replace one, set the status of your agreement of that kind with a current side to ended and record the new one in the same reply.'
+    )
+  );
+});
+
+test('the unavailable-deals bullet lists only the kinds the match does not offer', () => {
+  assert.equal(unavailableDealsBullet(SIDE_AGREEMENT_KINDS), null);
+  const sharing = unavailableDealsBullet(['information_sharing'])!;
+  assert.ok(
+    sharing.startsWith(
+      "This match does not allow these deals between sides: pacts not to strike each other or enter each other's hexes, ceasefires that hold the current lines, zones that a side promises not to enter, and joint attacks on a third side. Do not propose"
+    ),
+    sharing
+  );
+  assert.equal(sharing.includes('sharing what each side sees'), false);
+  assert.ok(sharing.endsWith('Do not propose, ask for, or bargain for any of them, in your messages or anywhere else. When another side asks for one, decline it.'));
+  const none = unavailableDealsBullet([])!;
+  assert.ok(none.includes('pacts not to strike each other or enter each other\'s hexes, ceasefires that hold the current lines, zones that a side promises not to enter, joint attacks on a third side, and sharing what each side sees.'), none);
+  const two = unavailableDealsBullet(['non_aggression', 'ceasefire_in_place', 'no_entry_zone'])!;
+  assert.ok(two.includes('deals between sides: joint attacks on a third side and sharing what each side sees. Do not'), two);
+  const one = unavailableDealsBullet(SIDE_AGREEMENT_KINDS.filter((kind) => kind !== 'joint_action'))!;
+  assert.ok(one.includes('deals between sides: joint attacks on a third side. Do not'), one);
+  for (const text of [sharing, none, two, one]) assert.equal(text.includes('agree'), false, text);
 });

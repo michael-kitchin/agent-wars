@@ -2,6 +2,8 @@
 
 One OpenRouter completion from opponent 1's latest strategic consultation, laid out for reading. The assistant message is the order envelope. The same consultation's prompt is [example-strategic-prompt.md](example-strategic-prompt.md). The field contract is [strategic-prompt.md](strategic-prompt.md) section 3, and [assembly-contract.md](assembly-contract.md) section 5. The builders under `src/main/openRouter/` win if this snapshot disagrees with them. This file is a reading copy of that one reply.
 
+The `propaganda` line was added by hand after the capture, which was taken before the field existed, to show where the field sits. The rest is the capture.
+
 The capture stores the envelope as a string on `choices[0].message.content`. It is parsed and indented below. That body also carried an encrypted reasoning blob, which is left out.
 
 ## Completion
@@ -22,6 +24,7 @@ The capture stores the envelope as a string on `choices[0].message.content`. It 
 ```json
 {
   "strategy": "Engage enemy forces at RE, establish air superiority, and set up production queues across all controlled urban hexes.",
+  "propaganda": "People of the south, our columns march and our cities build. We do not ask for a war, and we will not lose one.",
   "orders": [
     {
       "action": "explicit_move",

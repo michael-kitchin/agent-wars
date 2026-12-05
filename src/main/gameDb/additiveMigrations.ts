@@ -8,6 +8,7 @@
  */
 
 import type { BasicDbOps } from './dbOps';
+import { ensureCommanderPropagandaTable } from './commanderPropagandaTable';
 import { ensureHireOrderReservedCreditsColumn } from './mercenaryState';
 import { ensureMatchRecordsTable } from './matchRecordsTable';
 import { ensurePendingAirDropOrdersTable } from './pendingAirDropOrders';
@@ -33,4 +34,5 @@ export function applyAdditiveSchemaMigrations(ops: BasicDbOps): void {
   ensureSideMessageTables((sql) => ops.run(sql));
   ensureSideStanceScoreColumns(ops);
   ensureSideAgreementTable((sql) => ops.run(sql));
+  ensureCommanderPropagandaTable((sql) => ops.run(sql));
 }

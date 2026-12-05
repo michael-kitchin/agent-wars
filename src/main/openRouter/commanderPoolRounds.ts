@@ -8,7 +8,7 @@
  */
 
 import { logDebug, logTrace } from '../logger';
-import { isEnvFlagEnabled } from '../envFlag';
+import { areAiMessagesEnabled } from '../sideMessages/aiMessagesGate';
 import { getMatchGeneration } from '../matchGeneration';
 import { stepForConsult } from '../recorder/matchRecordingEvents';
 import type { AiSeatId } from '../../shared/seatIds';
@@ -51,13 +51,13 @@ function activeTalkRunner(): TalkRunner | null {
 /**
  * Whether this process runs the talk stage.
  *
- * Purpose: A match can be played without diplomacy, to compare cost.
- * When to use: Before opening a round.
- * Expected outcome: False when `AGENT_WARS_DISABLE_TALK` is `1`, `true`, `yes`, or `on`. True otherwise.
+ * Purpose: Talk runs only while AI messages are on. The `AGENT_WARS_DISABLE_TALK` env flag turns AI messages off for the whole process, and the match's stored AI messages choice turns them off for one match. The agreement gates follow this answer, so no agreement is shown or used while it is false.
+ * When to use: Before opening a round, and wherever a prompt or an agreement gate depends on talk.
+ * Expected outcome: The answer of `areAiMessagesEnabled`: false when the env flag is `1`, `true`, `yes`, or `on`, or when the stored choice is off. True otherwise.
  * Exceptions: None.
  */
 export function isTalkStageEnabled(): boolean {
-  const enabled = !isEnvFlagEnabled('AGENT_WARS_DISABLE_TALK');
+  const enabled = areAiMessagesEnabled();
   logTrace('commanderPoolRounds isTalkStageEnabled', { enabled });
   return enabled;
 }

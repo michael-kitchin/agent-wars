@@ -465,3 +465,18 @@ test('repeating the current campaign target is described as not restarting its p
   });
   assert.ok(contract.includes('Omit it to keep the target. Sending the current target does not restart its phase.'), contract);
 });
+
+test('with AI messages off, neither context carries the message rules or a stray blank line', () => {
+  const previous = process.env.AGENT_WARS_DISABLE_TALK;
+  try {
+    process.env.AGENT_WARS_DISABLE_TALK = '1';
+    for (const context of [buildContextCoaching(strategicGates()), buildContextCoaching(tacticalGates({ includeExitBattle: true }))]) {
+      assert.equal(context.includes('Messages from other sides:'), false);
+      assert.equal(context.includes('\n\n\n'), false);
+      assert.equal(context.endsWith('\n'), false);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
+    else process.env.AGENT_WARS_DISABLE_TALK = previous;
+  }
+});

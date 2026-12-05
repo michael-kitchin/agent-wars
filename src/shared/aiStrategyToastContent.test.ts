@@ -65,10 +65,43 @@ function testBothEmptyHidesToast(): void {
   assert.equal(hasAiStrategyToastContent({ strategy: null }), false);
 }
 
+/**
+ * Verifies a broadcast becomes the lead of the Messages section.
+ *
+ * Purpose: Locks the broadcast-first layout and the broadcast-only case.
+ * When to use: After changing `buildAiStrategyToastSections`.
+ * Expected outcome: A lead with two bullets, then Strategy; a lead alone; unchanged output without a broadcast.
+ * Exceptions: None.
+ */
+function testBroadcastLeadsMessagesSection(): void {
+  const withAll = buildAiStrategyToastSections({
+    propaganda: ' Stand firm. ',
+    messages: [
+      { toSeatId: 'human', text: 'Hello' },
+      { toSeatId: 'opponent2', text: 'Watch' },
+    ],
+    strategy: 'Hold.',
+  });
+  assert.equal(withAll.length, 2);
+  assert.equal(withAll[0]?.title, SIDE_MESSAGES_TITLE);
+  assert.equal(withAll[0]?.lead, 'Stand firm.');
+  assert.equal(withAll[0]?.bullets?.length, 2);
+  assert.equal(withAll[1]?.title, AI_STRATEGY_TOAST_STRATEGY_TITLE);
+  const alone = buildAiStrategyToastSections({ propaganda: 'Stand firm.' });
+  assert.equal(alone.length, 1);
+  assert.equal(alone[0]?.lead, 'Stand firm.');
+  assert.equal(alone[0]?.bullets?.length, 0);
+  assert.equal(hasAiStrategyToastContent({ propaganda: 'Stand firm.' }), true);
+  assert.deepEqual(buildAiStrategyToastSections({ propaganda: '  ', strategy: 'Hold.' }), [
+    { title: AI_STRATEGY_TOAST_STRATEGY_TITLE, body: 'Hold.' },
+  ]);
+}
+
 const tests = [
   { name: 'buildAiStrategyToastSections lists Messages before Strategy', fn: testBothFieldsMessageThenStrategy },
   { name: 'buildAiStrategyToastSections omits empty and whitespace sections', fn: testOmitsEmptyAndWhitespaceSections },
   { name: 'hasAiStrategyToastContent false when both empty', fn: testBothEmptyHidesToast },
+  { name: 'buildAiStrategyToastSections leads Messages with the broadcast', fn: testBroadcastLeadsMessagesSection },
 ];
 
 function run(): void {

@@ -49,8 +49,8 @@ I currently plan to:
 
 Download a build for Windows (x64), macOS (Apple silicon), or Linux (x64) from [Releases](https://github.com/michael-kitchin/agent-wars/releases). The builds are unsigned side-load builds, so Windows and macOS warn before the first launch. Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
 
-- **Windows:** unzip, then run `Agent Wars v3.8.2.exe`. If SmartScreen stops it, choose **More info**, then **Run anyway**.
-- **macOS:** unzip, then open `Agent Wars v3.8.2.app`. If macOS blocks it, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Windows:** unzip, then run `Agent Wars v3.9.0.exe`. If SmartScreen stops it, choose **More info**, then **Run anyway**.
+- **macOS:** unzip, then open `Agent Wars v3.9.0.app`. If macOS blocks it, open **System Settings > Privacy & Security** and choose **Open Anyway**.
 - **Linux:** extract the archive, then run `./agent-wars`. That launcher handles Chromium's sandbox when the archive can't keep `chrome-sandbox` owned by root. On Ubuntu 23.10 and later, where AppArmor blocks unprivileged user namespaces, it starts without the sandbox and says so.
 
 ### Getting Started
@@ -160,7 +160,7 @@ Every map is a grid of [H3](https://h3geo.org) cells, Uber's hierarchical hexago
 | 5             | Battles on resolution 2 maps     | 253 km²     | 9.9 km | Malta             |
 | 6             | Battles on resolution 3 maps     | 36 km²      | 3.7 km | Macau             |
 
-Each of the 23 regional maps holds 257 to 352 strategic hexes. Those are the footprint totals in [doc/region-summary-1.md](doc/region-summary-1.md): "South-Eastern Asia" is the smallest and "Southern Asia East" is the largest.
+Each of the 23 regional maps holds 242 to 608 strategic hexes (the `hexes` list of each region manifest): "Middle Africa North" is the smallest and "Central America", with its sea lanes, is the largest. The tuning targets behind them are in [doc/region-summary-1.md](doc/region-summary-1.md).
 
 Cell areas and edge lengths are averages from the H3 library. The other counts come from the engine and the generated packs.
 
@@ -294,7 +294,7 @@ The match basemap is the generated hillshade under `data/generated/basemap/`, no
 
 ## Status
 
-- **Version:** 3.8.2, distributed as side-load builds only (no store, signing, or notarization).
+- **Version:** 3.9.0, distributed as side-load builds only (no store, signing, or notarization).
 - **Progress:** Phase 0 (hybrid AI validation) and Phase 1 (global strategic game) are complete. Phase 2 is complete through milestone 2.5 (regional game and rules enhancements), including tactical battles (2.1 to 2.4) and playtester UI fixes (2.45). Milestones 0.2 to 0.5 were a throwaway prototype that validated combat, tools, and the AI loop before the production baseline. The written plan is the [development plan (v3.4)](doc/devleopment-plan-v3.4.md).
 - **CI:** lint and tests run on every push that changes code, and on demand (Linux). The three-platform packaging build runs on demand and drafts each release.
 - **Contributions:** this is mostly a personal R&D project, but feel free to report issues (responses will be best-effort) or create a PR (acceptance is up to me).
@@ -304,6 +304,7 @@ The match basemap is the generated hillshade under `data/generated/basemap/`, no
 
 Release summaries, newest first. Only the newest build of each major version stays on the Releases page. Every other version is kept here and in `doc/release-notes/`. 2.8.0 through 2.8.4 shipped in 2.8.5. The version numbers jump at 2.7 and 2.11.
 
+- **3.9.0** has AI commanders broadcast propaganda to their own people whenever they give orders, shown in the message popup, the Reports tab, and replay, and adds an AI messages option to Game Options that turns commander messages and agreements off.
 - **3.8.2** joins the Caribbean islands of Aruba, Curaçao, and Bonaire and the Kufra oases in Libya to the rest of their regional maps, and removes stray sea hexes no unit could reach from three other maps.
 - **3.8.1** stops the freeze when a new match starts after a long one, makes Default (all other sides but one) the starting agreement choice and renames the all-sides choice Unlimited, and renames Balanced AI-only battles to Default.
 - **3.8.0** adds an Agreements section to Game Options that sets, per kind of agreement, how many other sides an AI commander may hold it with.

@@ -1,12 +1,13 @@
 /**
  * Checks and stores the options a player changes during a match.
  *
- * Purpose: The Game Options dialog may change the win rule, AI-only battles, sight cues, and the bonuses while the player plans a turn. The rows it writes are the ones a new match writes, so every reader picks the change up from the next turn's resolution.
+ * Purpose: The Game Options dialog may change the win rule, AI-only battles, sight cues, AI messages, and the bonuses while the player plans a turn. The rows it writes are the ones a new match writes, so every reader picks the change up from the next turn's resolution.
  * When to use: `game:setMatchOptions`, after the handler has checked that the match is planning.
  * Expected outcome: A refused request names its reason and writes nothing. An accepted one is written in one transaction.
  * Exceptions: `writeMatchOptions` rethrows a database error after rolling back.
  */
 
+import { AI_MESSAGES_CONFIG_KEY } from '../../shared/aiMessagesSetting';
 import { AI_ONLY_BATTLE_MODES } from '../../shared/aiOnlyBattles';
 import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, AI_ONLY_BEAT_LIMIT_OPTIONS, aiOnlyBeatLimitToStored } from '../../shared/aiOnlyBeatLimit';
 import { BONUS_LEVELS, type BonusLevel } from '../../shared/bonusLevel';
@@ -17,11 +18,12 @@ import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY } from '../../sh
 import { TURN_LIMIT_OPTIONS, VICTORY_RULES, victorySettingsForRequest } from '../../shared/victoryRules';
 import { logDebug, logError, logInfo } from '../logger';
 import { gameDbOps } from './dbConnection';
-import { readAiOnlyBattles, readAiOnlyBeatLimit, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
+import { readAiMessagesEnabled, readAiOnlyBattles, readAiOnlyBeatLimit, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
 import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { persistOriginBonusSettings, readPersistedOriginBonusSettings } from './originBonusConfig';
 import { clearSideAgreementLimitNotes } from './sideAgreementLimitNotes';
 import { persistSideAgreementOptions, readSideAgreementOptions } from './sideAgreementOptionsConfig';
+import { deleteStagedSideMessages, markSentSideMessagesSeen } from './sideMessageDrafts';
 
 /**
  * The validator's answer.
@@ -92,19 +94,20 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
   const record = update as Readonly<Record<string, unknown>>;
   const victory = validateVictory(record, currentTurn);
   if (typeof victory === 'string') return { ok: false, reason: victory };
-  const { aiOnlyBattles, aiOnlyBeatLimit, sightCues } = record;
+  const { aiOnlyBattles, aiOnlyBeatLimit, sightCues, aiMessages } = record;
   if (!isListed(AI_ONLY_BATTLE_MODES, aiOnlyBattles)) return { ok: false, reason: 'The AI-only battles choice is not one of the offered choices.' };
   if (aiOnlyBeatLimit !== null && !isListed(AI_ONLY_BEAT_LIMIT_OPTIONS, aiOnlyBeatLimit)) {
     return { ok: false, reason: 'The beat limit is not one of the offered limits.' };
   }
   if (typeof sightCues !== 'boolean') return { ok: false, reason: 'The sight cues choice must be on or off.' };
+  if (typeof aiMessages !== 'boolean') return { ok: false, reason: 'The AI messages choice must be on or off.' };
   const badBonus = BONUS_FIELDS.find((field) => !isListed<BonusLevel>(BONUS_LEVELS, record[field]));
   if (badBonus) return { ok: false, reason: 'A bonus level is not one of the offered levels.' };
   const { sideAgreementOptions } = record;
   if (!isSideAgreementOptions(sideAgreementOptions)) return { ok: false, reason: 'An agreement choice is not one of the offered choices.' };
   const levels = Object.fromEntries(BONUS_FIELDS.map((field) => [field, record[field]])) as Pick<MatchOptionsUpdate, (typeof BONUS_FIELDS)[number]>;
   const agreements = sideAgreementOptionsForRequest(sideAgreementOptions);
-  return { ok: true, update: { ...victory, aiOnlyBattles, aiOnlyBeatLimit, sightCues, ...levels, sideAgreementOptions: agreements } };
+  return { ok: true, update: { ...victory, aiOnlyBattles, aiOnlyBeatLimit, sightCues, aiMessages, ...levels, sideAgreementOptions: agreements } };
 }
 
 /**
@@ -112,7 +115,7 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
  *
  * Purpose: Writes the same `game_config` rows `resetGameForNewMatch` writes, so the change travels with saves and recordings and every reader sees it.
  * When to use: After `validateMatchOptionsUpdate` accepted the request and the match is planning.
- * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, the bonus rows with the start month kept, and the agreement choices. Turning sight cues back on deletes the seen-units memory. A changed agreement choice removes every commander's note of agreements the old limits left out.
+ * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, `ai_messages`, the bonus rows with the start month kept, and the agreement choices. Turning sight cues back on deletes the seen-units memory. Turning AI messages off deletes every staged message draft, and turning them back on marks every unread sent message seen. A changed agreement choice removes every commander's note of agreements the old limits left out.
  * Exceptions: Rolls back and rethrows a database error.
  */
 export function writeMatchOptions(update: MatchOptionsUpdate): void {
@@ -120,11 +123,13 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
   const { run } = gameDbOps;
   const before = readPersistedOriginBonusSettings(gameDbOps);
   const sightCuesBefore = readSightCuesEnabled(gameDbOps);
+  const aiMessagesBefore = readAiMessagesEnabled(gameDbOps);
   const optionsBefore = {
     victory: readVictorySettings(gameDbOps),
     aiOnlyBattles: readAiOnlyBattles(gameDbOps),
     aiOnlyBeatLimit: readAiOnlyBeatLimit(gameDbOps),
     sightCues: sightCuesBefore,
+    aiMessages: aiMessagesBefore,
     sideAgreementOptions: readSideAgreementOptions(gameDbOps),
   };
   const bonusSettings = originBonusSettingsFromLevels({
@@ -148,6 +153,9 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
     upsertGameConfigValue({ run }, 'ai_only_battles', update.aiOnlyBattles);
     upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(update.aiOnlyBeatLimit));
     upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, update.sightCues ? '1' : '0');
+    upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, update.aiMessages ? '1' : '0');
+    if (aiMessagesBefore && !update.aiMessages) deleteStagedSideMessages({ run });
+    if (!aiMessagesBefore && update.aiMessages) markSentSideMessagesSeen({ run });
     persistOriginBonusSettings({ run }, bonusSettings);
     persistSideAgreementOptions({ run }, update.sideAgreementOptions);
     if (sideAgreementOptionsToStored(optionsBefore.sideAgreementOptions) !== sideAgreementOptionsToStored(update.sideAgreementOptions)) {
@@ -173,6 +181,7 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
       aiOnlyBattles: update.aiOnlyBattles,
       aiOnlyBeatLimit: update.aiOnlyBeatLimit,
       sightCues: update.sightCues,
+      aiMessages: update.aiMessages,
       sideAgreementOptions: update.sideAgreementOptions,
       ...bonusSettings,
     },

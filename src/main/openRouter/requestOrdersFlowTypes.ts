@@ -113,6 +113,15 @@ export interface RequestOrdersResult {
    */
   strategy?: string;
   /**
+   * The commander's broadcast to its own people, cleaned.
+   *
+   * Contract: Empty or absent when the reply sent none.
+   * When to use: Tests and logs. The store write happens inside the consult.
+   * Expected outcome: One short line.
+   * Exceptions: None.
+   */
+  propaganda?: string;
+  /**
    * Why this success stored no plan and called no model.
    *
    * Contract: Set only for a tactical consult whose own roster is empty. A strategic consult with no units omits this and continues.

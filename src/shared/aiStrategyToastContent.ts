@@ -6,7 +6,7 @@ import type { CommanderDispatchMessage } from './commanderStatus';
 import { SIDE_MESSAGES_TITLE } from './sideMessageView';
 
 /**
- * The messages this commander sent in this wave, when there are any, and the plan summary, shown in `#ai-strategy-toast`.
+ * The broadcast and messages this commander sent in this wave, when there are any, and the plan summary, shown in `#ai-strategy-toast`.
  *
  * Purpose: One object for IPC, prefetch cache, and toast rendering so call sites cannot swap two strings.
  * When to use: The opponent message dialog and IPC mapping helpers.
@@ -23,6 +23,15 @@ export interface AiStrategyToastFields {
    * Exceptions: None.
    */
   strategy?: string | null;
+  /**
+   * The broadcast this consult wrote for its own people.
+   *
+   * Contract: Optional; whitespace-only is treated as absent.
+   * When to use: From the dispatch's `propaganda`.
+   * Expected outcome: Becomes the lead line of the Messages section when non-empty.
+   * Exceptions: None.
+   */
+  propaganda?: string | null;
   /**
    * Every message this consult stored.
    *
@@ -73,6 +82,15 @@ export interface AiStrategyToastSection {
    * Exceptions: None.
    */
   bullets?: readonly CommanderDispatchMessage[];
+  /**
+   * A line shown under the heading, before the bullets.
+   *
+   * Contract: Present on the Messages section when the consult wrote a broadcast. Trimmed and non-empty.
+   * When to use: The dialog's broadcast line.
+   * Expected outcome: Drawn first under the heading, with the bullets, if any, after it.
+   * Exceptions: None.
+   */
+  lead?: string;
 }
 
 /**
@@ -91,16 +109,17 @@ export function trimToastField(raw: string | null | undefined): string | undefin
 /**
  * Builds ordered toast sections, omitting empty/whitespace fields.
  *
- * Purpose: Messages appear above Strategy when both exist; either may appear alone.
+ * Purpose: Messages appear above Strategy when both exist; either may appear alone. A broadcast alone makes a Messages section.
  * When to use: Before rendering `#ai-strategy-toast`.
- * Expected outcome: Zero, one, or two sections. Messages first when this consult stored a message. The legacy `message` field is ignored.
+ * Expected outcome: Zero, one, or two sections. Messages first when this consult stored a message or a broadcast, with the broadcast as its `lead`. The legacy `message` field is ignored.
  * Exceptions: None.
  */
 export function buildAiStrategyToastSections(fields: AiStrategyToastFields): AiStrategyToastSection[] {
   const sections: AiStrategyToastSection[] = [];
   const bullets = (fields.messages ?? []).filter((row) => row.text.trim().length > 0);
   const strategy = trimToastField(fields.strategy);
-  if (bullets.length > 0) sections.push({ title: SIDE_MESSAGES_TITLE, body: '', bullets });
+  const lead = trimToastField(fields.propaganda);
+  if (bullets.length > 0 || lead) sections.push({ title: SIDE_MESSAGES_TITLE, body: '', bullets, ...(lead ? { lead } : {}) });
   if (strategy) sections.push({ title: AI_STRATEGY_TOAST_STRATEGY_TITLE, body: strategy });
   return sections;
 }
@@ -110,7 +129,7 @@ export function buildAiStrategyToastSections(fields: AiStrategyToastFields): AiS
  *
  * Purpose: Callers show when true and hide when false (clears a stale previous toast).
  * When to use: Before showing the opponent message dialog.
- * Expected outcome: True if either trimmed field is non-empty.
+ * Expected outcome: True if the broadcast, a message, or the strategy is non-empty.
  * Exceptions: None.
  */
 export function hasAiStrategyToastContent(fields: AiStrategyToastFields): boolean {

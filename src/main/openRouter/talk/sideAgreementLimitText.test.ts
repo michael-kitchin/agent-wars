@@ -87,6 +87,24 @@ test('the one-agreement-per-side paragraph names only those kinds and comes befo
   assert.ok(paragraph < lines.indexOf('### Not recorded in your last diplomacy step'));
 });
 
+test('a kind with no room left gets an at-limit line after the table and before the per-side paragraph', () => {
+  const text = formatSideAgreementLimits({ rows: rows(), otherSides: SIDES, note: null });
+  const lines = text.split('\n');
+  const heading = lines.indexOf('At their limit now:');
+  assert.notEqual(heading, -1, text);
+  assert.equal(lines[heading + 1], '- non_aggression: you hold it with as many sides as allowed. To make it with another side, end one you hold in the same reply.');
+  assert.equal(lines.filter((line) => line.startsWith('- joint_action')).length, 0);
+  assert.equal(lines[heading - 1], '');
+  assert.equal(lines[heading + 2], '');
+  assert.ok(lines[heading + 3]!.startsWith('These are the only kinds'));
+  assert.ok(lines.lastIndexOf('| joint_action | 3 | none | 3 |') < heading);
+});
+
+test('rows that all have room add no at-limit paragraph', () => {
+  const open: readonly SideAgreementLimitRow[] = [{ kind: 'joint_action', cap: 3, partnerSeatIds: [], freeCount: 3, onePerSide: false }];
+  assert.equal(formatSideAgreementLimits({ rows: open, otherSides: SIDES, note: null }).includes('At their limit now'), false);
+});
+
 test('the layout has one blank line around each part and short lines', () => {
   const text = formatSideAgreementLimits({ rows: rows(true), otherSides: SIDES, note: NOTE });
   const lines = text.split('\n');

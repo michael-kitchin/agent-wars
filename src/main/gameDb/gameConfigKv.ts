@@ -5,6 +5,7 @@
 import type { BuildUnitType } from '../productionRules';
 import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitFromStored, type AiOnlyBeatLimit } from '../../shared/aiOnlyBeatLimit';
 import { aiOnlyBattlesFromStored, type AiOnlyBattleMode } from '../../shared/aiOnlyBattles';
+import { AI_MESSAGES_CONFIG_KEY, STORED_AI_MESSAGES_WHEN_MISSING, aiMessagesFromStored } from '../../shared/aiMessagesSetting';
 import { SIGHT_CUES_CONFIG_KEY, STORED_SIGHT_CUES_WHEN_MISSING, sightCuesFromStored } from '../../shared/sightCueSettings';
 import {
   DEFAULT_TURN_LIMIT,
@@ -214,6 +215,23 @@ export function readSightCuesEnabled(ops: GameConfigKvDbOps): boolean {
   const raw = selectGameConfigValue(ops, SIGHT_CUES_CONFIG_KEY);
   const enabled = sightCuesFromStored(raw);
   logTrace('gameConfigKv readSightCuesEnabled result', { enabled });
+  return enabled;
+}
+
+/**
+ * Reads whether sides may message each other and make agreements in this match.
+ *
+ * Purpose: The engine and the Game Options dialog follow the stored `ai_messages` row. A missing row (an older save) is on.
+ * When to use: The AI messages gate, the match snapshot, and the options writer.
+ * Expected outcome: `false` only when the stored row is `'0'`. With no database it is `STORED_AI_MESSAGES_WHEN_MISSING`.
+ * Exceptions: Propagates a SQLite error from the read.
+ */
+export function readAiMessagesEnabled(ops: GameConfigKvDbOps): boolean {
+  logTrace('gameConfigKv readAiMessagesEnabled');
+  if (ops.hasDb && !ops.hasDb()) return STORED_AI_MESSAGES_WHEN_MISSING;
+  const raw = selectGameConfigValue(ops, AI_MESSAGES_CONFIG_KEY);
+  const enabled = aiMessagesFromStored(raw);
+  logTrace('gameConfigKv readAiMessagesEnabled result', { enabled });
   return enabled;
 }
 

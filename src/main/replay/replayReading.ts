@@ -234,9 +234,9 @@ function readBeforeStep(previous: ReplayStepRef, view: ReplayView): StepBefore {
 /**
  * Rebuilds what the message dialog showed when a turn began.
  *
- * Purpose: One dispatch per AI seat that stored a strategy or sent a message at the step. The messages are not filtered, as in the live dialog.
+ * Purpose: One dispatch per AI seat that stored a strategy, broadcast a message to its people, or sent a message at the step. The messages are not filtered, as in the live dialog.
  * When to use: From `readReplayStep`, with the step's key and the strategic turn it belongs to.
- * Expected outcome: Dispatches in side order. A seat with neither a strategy nor a message has none. A row that cannot be read is skipped and logged (`listReadableMatchEventsAtStep`).
+ * Expected outcome: Dispatches in side order. A seat with no strategy, no broadcast, and no message has none. A row that cannot be read is skipped and logged (`listReadableMatchEventsAtStep`).
  * Exceptions: Propagates a database error.
  */
 function readDispatches(step: StepKey): CommanderDispatch[] {
@@ -244,6 +244,7 @@ function readDispatches(step: StepKey): CommanderDispatch[] {
   const stepKey = stepKeyText(step);
   const strategies = listReadableMatchEventsAtStep(gameDbOps, 'commander_strategy', stepKey);
   const messages = listReadableMatchEventsAtStep(gameDbOps, 'message_sent', stepKey);
+  const broadcasts = listReadableMatchEventsAtStep(gameDbOps, 'commander_propaganda', stepKey);
   const consultations = listReadableMatchEventsAtStep(gameDbOps, 'consultation', stepKey);
   return readSeatRoster(gameDbOps).flatMap((seat) => {
     if (!isAiSeatId(seat.seatId)) return [];
@@ -252,11 +253,15 @@ function readDispatches(step: StepKey): CommanderDispatch[] {
       .map((row) => row.payload as { seatId?: string; strategy?: string })
       .filter((payload) => payload.seatId === seatId)
       .at(-1)?.strategy;
+    const propaganda = broadcasts
+      .map((row) => row.payload as { seatId?: string; propaganda?: unknown })
+      .filter((payload) => payload.seatId === seatId && typeof payload.propaganda === 'string' && payload.propaganda.trim() !== '')
+      .at(-1)?.propaganda as string | undefined;
     const sent: CommanderDispatchMessage[] = messages
       .map((row) => row.payload as { fromSeatId?: string; toSeatId?: string; text?: string })
       .filter((payload) => payload.fromSeatId === seatId && typeof payload.toSeatId === 'string' && typeof payload.text === 'string')
       .map((payload) => ({ toSeatId: payload.toSeatId as string, text: payload.text as string }));
-    if (strategy === undefined && sent.length === 0) return [];
+    if (strategy === undefined && propaganda === undefined && sent.length === 0) return [];
     const consulted = consultations
       .map((row) => row.payload as { seatId?: string | null; modelId?: string })
       .filter((payload) => payload.seatId === seatId)
@@ -266,6 +271,7 @@ function readDispatches(step: StepKey): CommanderDispatch[] {
         seatId,
         messages: sent,
         strategy: strategy ?? null,
+        propaganda: propaganda ?? null,
         modelLabel: modelLabel(consulted ?? seat.commander?.modelId ?? null),
         turnNumber,
       },

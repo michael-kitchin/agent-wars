@@ -24,7 +24,7 @@ import { readSeatHasApiKey } from './seatApiKeyFlags';
 import { activeSeats, toSeatSnapshot } from '../../shared/seatRoster';
 import type { SeatId } from '../../shared/seatIds';
 import { readPersistedGameSize } from './gameSizeConfig';
-import { readAiOnlyBattles, readAiOnlyBeatLimit, readGameEndReason, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
+import { readAiMessagesEnabled, readAiOnlyBattles, readAiOnlyBeatLimit, readGameEndReason, readSightCuesEnabled, readVictorySettings } from './gameConfigKv';
 import { readPersistedOriginBonusSettings } from './originBonusConfig';
 import { readSideAgreementOptions } from './sideAgreementOptionsConfig';
 import { formatGameDateForTurn, gameCalendarKindForMap, parseStartMonth } from '../../shared/gameCalendar';
@@ -336,6 +336,7 @@ export function getGameStateSnapshot(deps: FogDeps): GameStateSnapshot {
     sideAgreementOptions: readSideAgreementOptions(ops),
     aiOnlyBeatLimit,
     sightCues: readSightCuesEnabled(ops),
+    aiMessages: readAiMessagesEnabled(ops),
     ...(gameEndReason ? { gameEndReason } : {}),
     ...originFlags,
     startMonth,

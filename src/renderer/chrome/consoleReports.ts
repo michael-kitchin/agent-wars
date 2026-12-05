@@ -11,6 +11,7 @@ import {
   MAX_CONSOLE_REPORTS,
   type ConsoleReportKind,
 } from '../../shared/consoleReportLog';
+import { PROPAGANDA_ICON } from '../../shared/commanderPropaganda';
 import { paletteForOwner } from '../../shared/seatPalette';
 import { activeHumanSeatId } from '../../shared/observeModeControls';
 import { dispatchMessagesInSideOrder, sideMessagePartyLabel } from '../../shared/sideMessageView';
@@ -65,6 +66,15 @@ export interface ConsoleReportMeta {
    * Exceptions: None.
    */
   readonly strategyText?: string;
+  /**
+   * The broadcast this commander wrote for its own people.
+   *
+   * Contract: Plain text, or omitted.
+   * When to use: When the consult wrote a broadcast.
+   * Expected outcome: A line with the megaphone and the broadcast in italics, after the sender line and before the messages. A blank value is omitted.
+   * Exceptions: None.
+   */
+  readonly propagandaText?: string;
 }
 
 /**
@@ -112,7 +122,7 @@ const listeners: Array<() => void> = [];
  *
  * Purpose: The row names the side, then one line per message that commander sent in that consult.
  * When to use: `recordConsoleReport` when `messages` is set.
- * Expected outcome: The opponent's number flag when that sender has one, otherwise the color dot. Then the full name. Each message is `To {label}: {text}`, and You has no flag. A strategy line follows when strategy is non-empty. Side codes in the message and strategy text show as display names, and a changed text carries its original as a tooltip. The entry keeps the names in use when it is filed.
+ * Expected outcome: The opponent's number flag when that sender has one, otherwise the color dot. Then the full name. A broadcast line follows when the consult wrote one. Each message is `To {label}: {text}`, and You has no flag. A strategy line follows when strategy is non-empty. Side codes in the message and strategy text show as display names, and a changed text carries its original as a tooltip. The entry keeps the names in use when it is filed.
  * Exceptions: None.
  */
 function messageReportBody(meta: ConsoleReportMeta): HTMLElement {
@@ -132,6 +142,16 @@ function messageReportBody(meta: ConsoleReportMeta): HTMLElement {
   name.textContent = home;
   line.append(mark, name);
   wrap.append(line);
+  const propagandaText = meta.propagandaText?.trim() ?? '';
+  if (propagandaText.length > 0) {
+    const propaganda = document.createElement('p');
+    propaganda.className = 'console-report-propaganda';
+    propaganda.appendChild(document.createTextNode(`${PROPAGANDA_ICON} `));
+    const broadcast = document.createElement('em');
+    setSideCodeText(broadcast, { prefix: '', rawText: propagandaText, seats, rawTooltip: true });
+    propaganda.appendChild(broadcast);
+    wrap.append(propaganda);
+  }
   const viewerSeatId = activeHumanSeatId(seats);
   const lines = dispatchMessagesInSideOrder(meta.messages ?? [], (seatId) => seats.find((row) => row.seatId === seatId)?.seatOrder ?? Number.MAX_SAFE_INTEGER);
   for (const row of lines) {

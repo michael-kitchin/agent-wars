@@ -152,6 +152,34 @@ export function recordCommanderStrategy(args: {
 }
 
 /**
+ * Records one propaganda broadcast.
+ *
+ * Purpose: The broadcast is shown to the player and replayed, and is not recoverable from a frame.
+ * When to use: After a consult has stored its broadcast.
+ * Expected outcome: One `commander_propaganda` event visible to everyone, whose display text is the broadcast. A blank broadcast writes nothing.
+ * Exceptions: None. `recordMatchEvent` swallows its own failure.
+ */
+export function recordCommanderPropaganda(args: {
+  readonly step: StepKey;
+  readonly seatId: string;
+  readonly propaganda: string;
+}): void {
+  logDebug('matchRecordingEvents recordCommanderPropaganda', {
+    step: stepKeyText(args.step),
+    seatId: args.seatId,
+    length: args.propaganda.length,
+  });
+  if (args.propaganda.trim() === '') return;
+  recordMatchEvent({
+    type: 'commander_propaganda',
+    step: args.step,
+    visibility: 'everyone',
+    displayText: args.propaganda,
+    payload: { seatId: args.seatId, propaganda: args.propaganda },
+  });
+}
+
+/**
  * Records one sent side message.
  *
  * Purpose: A sent message is not copied into a frame, so the recording keeps it as an event.

@@ -270,6 +270,7 @@ export function initOpenRouterUI(deps: OpenRouterUiDeps): void {
         modelLabel: dispatch.modelLabel,
         messages: dispatch.messages,
         strategyText: dispatch.strategy ?? undefined,
+        propagandaText: dispatch.propaganda ?? undefined,
       });
     },
     updateReadyButtonState: deps.updateReadyButtonState,

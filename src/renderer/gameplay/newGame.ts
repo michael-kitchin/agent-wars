@@ -8,6 +8,7 @@ import { clearConsoleReports } from '../chrome/consoleReports';
 import { tacticalReleaseRendererSessionForNewStrategicMatch } from '../tactical/tacticalUiOrchestration';
 import { discardStrategicOrderUiStash } from '../tactical/tacticalStrategicOrderUiStash';
 import { initializeScenarioRegionSelectorsOnOverlayOpen } from './newGameRegionUi';
+import { registerAiMessagesAgreementLink } from './newGameAiMessagesUi';
 import { registerFogSightCuesLink } from './newGameSightCuesUi';
 import { readSelectedGameSizeFromDocument, registerGameSizeSelect, syncGameSizeCapPreview } from './newGameSizeUi';
 import {
@@ -316,6 +317,7 @@ export function registerNewGameButton(deps: NewGameDeps): void {
   bindNewGameSides();
   registerGameSizeSelect();
   registerFogSightCuesLink();
+  registerAiMessagesAgreementLink();
   wireNewGameOptionsPopover();
   wireHumanNicknameField();
   document.getElementById('new-game-btn')?.addEventListener('click', async () => {
@@ -350,6 +352,7 @@ export function registerNewGameButton(deps: NewGameDeps): void {
         aiOnlyBattles: seatsStart.aiOnlyBattles,
         aiOnlyBeatLimit: seatsStart.aiOnlyBeatLimit,
         sightCues: seatsStart.sightCues,
+        aiMessages: seatsStart.aiMessages,
         gameSize: readSelectedGameSizeFromDocument(),
         ...(humanNickname === undefined ? {} : { humanNickname }),
       })) as GameStateSnapshot;

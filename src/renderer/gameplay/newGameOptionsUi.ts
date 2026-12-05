@@ -1,8 +1,13 @@
 import { DEFAULT_BONUS_LEVEL, parseBonusLevel, type BonusLevel } from '../../shared/bonusLevel';
 import { DEFAULT_SIDE_AGREEMENT_OPTIONS, sideAgreementOptionsForRequest, type SideAgreementOptions } from '../../shared/sideAgreementOptions';
-import { SIDE_AGREEMENT_KINDS, type SideAgreementKind } from '../../shared/sideAgreements';
+import { SIDE_AGREEMENT_KINDS } from '../../shared/sideAgreements';
 import { parseStartMonth } from '../../shared/weatherBonusRules';
+import { NEW_GAME_AGREEMENT_SELECT_IDS } from './newGameAgreementSelectIds';
+import { AI_MESSAGES_CHECKBOX_ID, syncAgreementSelectsWithAiMessages } from './newGameAiMessagesUi';
 import { syncNewGameSightCuesWithFog } from './newGameSightCuesUi';
+
+/** Re-exported so existing importers keep using the agreement dropdown ids from this module. */
+export { NEW_GAME_AGREEMENT_SELECT_IDS };
 
 /**
  * Id of the Fog of war checkbox.
@@ -38,22 +43,6 @@ const NEW_GAME_BONUS_LEVEL_SELECT_IDS = {
   weatherBonusLevel: 'new-game-weather-bonus-select',
   techBonusLevel: 'new-game-tech-bonus-select',
 } as const;
-
-/**
- * DOM ids of the agreement dropdowns, keyed by the kind each one sets.
- *
- * Purpose: One table serves reading, setting, and locking, so a new dropdown cannot be read but never locked.
- * When to use: Querying the five Agreements dropdowns.
- * Expected outcome: Matches the `id` attributes in `static/index.html`; option values match `SideAgreementAllowance`.
- * Exceptions: None.
- */
-export const NEW_GAME_AGREEMENT_SELECT_IDS: Readonly<Record<SideAgreementKind, string>> = {
-  non_aggression: 'new-game-agreement-non-aggression-select',
-  ceasefire_in_place: 'new-game-agreement-ceasefire-in-place-select',
-  no_entry_zone: 'new-game-agreement-no-entry-zone-select',
-  joint_action: 'new-game-agreement-joint-action-select',
-  information_sharing: 'new-game-agreement-information-sharing-select',
-};
 
 /**
  * Id of the start-month control.
@@ -190,12 +179,12 @@ export function randomizeNewGameStartMonth(): void {
 }
 
 /**
- * Restores Fog of war, Auto-start AI, the bonus dropdowns, and the agreement dropdowns.
+ * Restores Fog of war, AI messages, Auto-start AI, the bonus dropdowns, and the agreement dropdowns.
  *
  * Purpose: Each refresh while the overlay is showing turns both checkboxes on and sets every bonus and agreement choice to Default.
  * The starting month is drawn when the dialog opens, and a refresh leaves that draw in place.
  * When to use: Whenever the overlay is shown, including a refresh that does not reopen it.
- * Expected outcome: Fog and Auto-start AI are checked, and each present bonus dropdown shows Default. The stored value stays `low`. Each agreement dropdown shows Default. The month control is unchanged. Sight cues follow Fog, so with Fog checked the box is enabled with its remembered choice. Missing controls are skipped.
+ * Expected outcome: Fog, AI messages, and Auto-start AI are checked, the agreement dropdowns are enabled, and each present bonus dropdown shows Default. The stored value stays `low`. Each agreement dropdown shows Default. The month control is unchanged. Sight cues follow Fog, so with Fog checked the box is enabled with its remembered choice. Missing controls are skipped.
  * Exceptions: None.
  */
 export function resetNewGameOptionControls(): void {
@@ -207,6 +196,9 @@ export function resetNewGameOptionControls(): void {
     const select = optionSelect(id);
     if (select) select.value = DEFAULT_BONUS_LEVEL;
   }
+  const aiMessages = document.getElementById(AI_MESSAGES_CHECKBOX_ID);
+  if (aiMessages instanceof HTMLInputElement) aiMessages.checked = true;
   setNewGameSideAgreementOptions(DEFAULT_SIDE_AGREEMENT_OPTIONS);
+  syncAgreementSelectsWithAiMessages({ editable: true });
   syncNewGameSightCuesWithFog();
 }

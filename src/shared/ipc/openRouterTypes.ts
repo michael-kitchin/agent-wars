@@ -251,6 +251,15 @@ embarkOrders?: EmbarkOrder[];
        */
 strategy?: string;
             /**
+       * The broadcast the commander wrote for its own people.
+
+       * Contract: Cleaned text; omitted or empty when the reply carried none.
+       * When to use: Post-resolution and post-beat consults copy it onto the pool dispatch, so the message dialog and the Reports tab show it.
+       * Expected outcome: The parsed `propaganda` field.
+       * Exceptions: None.
+       */
+propaganda?: string;
+            /**
        * Why this success stored no plan and called no model.
 
        * Contract: Set only for a tactical consult whose own roster is empty. Omitted when the model was called.

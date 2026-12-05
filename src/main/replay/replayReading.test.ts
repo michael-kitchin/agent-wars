@@ -222,6 +222,26 @@ test('dispatches hold the strategy and every message, before and after the match
   });
 });
 
+test('a broadcast rebuilds a dispatch, including for a seat with no strategy', () => {
+  withHumanMatch(() => {
+    playTurn(1);
+    playTurn(2);
+    recordCommanderTalk(2);
+    const step = strategicStep(2);
+    recordMatchEvent({ type: 'commander_propaganda', step, visibility: 'everyone', payload: { seatId: AI_SEAT_IDS[0], propaganda: 'Old call.' } });
+    recordMatchEvent({ type: 'commander_propaganda', step, visibility: 'everyone', payload: { seatId: AI_SEAT_IDS[0], propaganda: 'Hold fast.' } });
+    recordMatchEvent({ type: 'commander_propaganda', step, visibility: 'everyone', payload: { seatId: AI_SEAT_IDS[1], propaganda: 'Rise up.' } });
+    const dispatches = readReplayStep(readReplayTimeline().steps[1]!.recordId)?.dispatches ?? [];
+    assert.equal(dispatches.length, 2);
+    assert.equal(dispatches[0]?.propaganda, 'Hold fast.');
+    assert.equal(dispatches[0]?.strategy, 'Hold the line.');
+    assert.equal(dispatches[1]?.seatId, AI_SEAT_IDS[1]);
+    assert.equal(dispatches[1]?.propaganda, 'Rise up.');
+    assert.equal(dispatches[1]?.strategy, null);
+    assert.deepEqual(dispatches[1]?.messages, []);
+  });
+});
+
 test('a damaged message row is skipped and the step still loads with the rest of its dispatch', () => {
   withHumanMatch(() => {
     playTurn(1);

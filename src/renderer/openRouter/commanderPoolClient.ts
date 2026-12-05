@@ -230,7 +230,7 @@ export async function stopCommanderPlanningFromScreen(reason: ModelCallCancelRea
  *
  * Purpose: Each kept dispatch is its own Reports entry. The dialog paints the tabs.
  * When to use: A draining pool read.
- * Expected outcome: A dispatch with neither a message nor a strategy is skipped. An absence line is not a dispatch and is not filed.
+ * Expected outcome: A dispatch with no message, no broadcast, and no strategy is skipped. An absence line is not a dispatch and is not filed.
  * Exceptions: None.
  */
 function messageLines(dispatches: readonly CommanderDispatch[]): CommanderDispatch[] {

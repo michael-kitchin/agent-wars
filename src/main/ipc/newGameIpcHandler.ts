@@ -98,6 +98,7 @@ export function registerNewGameIpcHandler(ipcMain: Pick<IpcMain, 'handle'>, deps
       sideAgreementOptions: payload?.sideAgreementOptions ?? null,
       aiOnlyBeatLimit,
       sightCues: payload?.sightCues ?? null,
+      aiMessages: payload?.aiMessages ?? null,
       humanNicknameLength: humanNickname.length,
     });
     resetGameForNewMatch({
@@ -116,6 +117,7 @@ export function registerNewGameIpcHandler(ipcMain: Pick<IpcMain, 'handle'>, deps
       sideAgreementOptions: payload?.sideAgreementOptions,
       aiOnlyBeatLimit,
       sightCues: payload?.sightCues,
+      aiMessages: payload?.aiMessages,
       humanNickname,
     });
     forgetAutoSaveTurnKey();

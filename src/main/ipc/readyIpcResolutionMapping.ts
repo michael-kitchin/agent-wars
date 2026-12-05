@@ -447,7 +447,7 @@ export async function runEventDrivenAfterResolutionConsultation(
       results.set(request.seatId, result);
       return emptyConsultOutcome({
         costUsd: finiteCost(result.cost),
-        strategy: result.strategy ?? null,
+        strategy: result.strategy ?? null, propaganda: result.propaganda ?? null,
         modelId,
         absenceReason: result.consulted ? null : (result.absenceReason ?? null),
         ...(result.toolInvocationCounts ? { toolInvocationCounts: result.toolInvocationCounts } : {}),
@@ -524,7 +524,7 @@ export async function runEventDrivenAfterTacticalBeatConsultation(
         return emptyConsultOutcome({
           costUsd: finiteCost(result.cost),
           modelId,
-          strategy: result.strategy ?? null,
+          strategy: result.strategy ?? null, propaganda: result.propaganda ?? null,
           absenceReason: result.consulted ? null : (result.absenceReason ?? null),
           ...toolCounts,
         });
@@ -534,7 +534,7 @@ export async function runEventDrivenAfterTacticalBeatConsultation(
         tacticalPlan: result.tacticalOpponentPlan,
         costUsd: finiteCost(result.cost),
         modelId,
-        strategy: result.strategy ?? null,
+        strategy: result.strategy ?? null, propaganda: result.propaganda ?? null,
         absenceReason: null,
         ...toolCounts,
       });

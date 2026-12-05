@@ -16,6 +16,7 @@ import { gameDbOps } from '../gameDb/dbConnection';
 import { listStagedSideMessages, listUnseenInboundSideMessages } from '../gameDb/sideMessageStore';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import {
+  SIDE_MESSAGE_AI_MESSAGES_OFF,
   SIDE_MESSAGE_EMPTY,
   SIDE_MESSAGE_NO_PLAYER,
   SIDE_MESSAGE_RECIPIENT_GONE,
@@ -115,5 +116,28 @@ test('a missing message table or roster sends nothing', () => {
   withSeatedTempGameDb('aw-human-messages-roster-', { gameMapId: 'global', seats }, () => {
     gameDbOps.run('DROP TABLE seats');
     assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 0);
+  });
+});
+
+test('with AI messages off, staging is refused and sending sends nothing', () => {
+  const regions = largestHomeRegions(2);
+  assert.equal(regions.length, 2);
+  withSeatedTempGameDb('aw-human-messages-off-', {
+    gameMapId: 'global',
+    seats: [
+      { kind: 'human', homeRegion: regions[0] },
+      { kind: 'ai', homeRegion: regions[1] },
+    ],
+    aiMessages: false,
+  }, () => {
+    assert.deepEqual(stageHumanSideMessage(AI_SEAT_IDS[0], 'hello'), { success: false, reason: SIDE_MESSAGE_AI_MESSAGES_OFF });
+    assert.equal(SIDE_MESSAGE_AI_MESSAGES_OFF, 'AI messages are turned off for this match.');
+    gameDbOps.run(
+      `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
+       VALUES (?, ?, 'staged', 'leftover', 'strategic', 1, '', 0, 0)`,
+      [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
+    );
+    assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 0);
+    assert.equal(listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).length, 0);
   });
 });

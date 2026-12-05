@@ -183,3 +183,22 @@ test('an empty tactical roster is an absence and an empty strategic roster is no
   assert.equal(seatOutsideTacticalConsult('opponent', 'opponent2', 'strategic'), false);
   assert.equal(seatOutsideTacticalConsult('opponent', null, 'tactical'), false);
 });
+
+test('a broadcast alone enables and selects its tab, and an absence clears it', () => {
+  const initial = initialCommanderMessageTabs(seats);
+  const applied = applyCommanderMessage(initial, {
+    seatId: 'opponent2',
+    strategy: null,
+    propaganda: '  Our rivers run free.  ',
+  });
+  assert.equal(applied.selectedSeatId, 'opponent2');
+  assert.equal(applied.tabs[1]?.enabled, true);
+  assert.equal(applied.tabs[1]?.propaganda, 'Our rivers run free.');
+  assert.equal(initial.tabs[1]?.propaganda, null);
+  assert.equal(commanderDispatchHasProse({ propaganda: 'Rally.' }), true);
+  assert.equal(commanderDispatchHasProse({ propaganda: '   ' }), false);
+  const silenced = applyCommanderAbsence(noteCommanderConsultWithoutProse(initial, 'opponent2'), 'opponent2', 'Knocked out.');
+  assert.equal(silenced.tabs[1]?.propaganda, null);
+  const fromBroadcast = noteCommanderConsultWithoutProse(applied, 'opponent2');
+  assert.equal(fromBroadcast.tabs[1]?.propaganda, 'Our rivers run free.');
+});

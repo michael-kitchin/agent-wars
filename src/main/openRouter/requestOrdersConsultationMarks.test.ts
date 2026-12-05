@@ -13,6 +13,8 @@ import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { strategicStep } from '../../shared/matchRecording';
 import { getGameState } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
+import { listRecentCommanderPropaganda } from '../gameDb/commanderPropagandaStore';
+import { listMatchEventsOfType } from '../recorder/matchRecordStore';
 import { insertSentSideMessage, listUnseenInboundSideMessages } from '../gameDb/sideMessageStore';
 import { advanceMatchGeneration, getMatchGeneration } from '../matchGeneration';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
@@ -70,5 +72,45 @@ test('a consult that finishes after the match is replaced does not mark messages
     });
     const unseen = listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).map((row) => row.messageId);
     assert.deepEqual(unseen, [shown]);
+  });
+});
+
+test('a consult with propaganda stores one row and one broadcast event', () => {
+  withTempGameDb('aw-propaganda-store-', () => {
+    const turnNumber = getGameState().turnNumber;
+    markSuccessfulConsultation({
+      seatId: AI_SEAT_IDS[0],
+      turnNumber,
+      tacticalBattle: undefined,
+      strategyText: 'hold',
+      propagandaText: 'Our mountains have never bowed.',
+    });
+    const rows = listRecentCommanderPropaganda(gameDbOps, { seatId: AI_SEAT_IDS[0], limit: 5 });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.scope, 'strategic');
+    assert.equal(rows[0]?.battleId, '');
+    assert.equal(rows[0]?.beatNumber, 0);
+    assert.equal(rows[0]?.turnNumber, turnNumber);
+    assert.equal(rows[0]?.body, 'Our mountains have never bowed.');
+    assert.equal(listMatchEventsOfType(gameDbOps, 'commander_propaganda').length, 1);
+  });
+});
+
+test('a blank broadcast stores nothing and a stale consult stores no broadcast', () => {
+  withTempGameDb('aw-propaganda-stale-', () => {
+    const turnNumber = getGameState().turnNumber;
+    markSuccessfulConsultation({ seatId: AI_SEAT_IDS[0], turnNumber, tacticalBattle: undefined, propagandaText: '   ' });
+    const generationAtStart = getMatchGeneration();
+    advanceMatchGeneration('new_game');
+    markSuccessfulConsultation({
+      seatId: AI_SEAT_IDS[0],
+      turnNumber,
+      tacticalBattle: undefined,
+      matchIdAtStart: null,
+      generationAtStart,
+      propagandaText: 'Too late.',
+    });
+    assert.equal(listRecentCommanderPropaganda(gameDbOps, { seatId: AI_SEAT_IDS[0], limit: 5 }).length, 0);
+    assert.equal(listMatchEventsOfType(gameDbOps, 'commander_propaganda').length, 0);
   });
 });

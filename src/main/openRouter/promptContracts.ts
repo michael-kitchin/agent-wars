@@ -2,6 +2,7 @@ import { logDebug } from '../logger';
 import { POSTURE_MIN_HOLD_TURNS, POSTURES } from '../../shared/postureTypes';
 import { SIDE_AGREEMENT_DECISIONS_PARAGRAPH } from './promptSpec/diplomacyRuleText';
 import { buildHoldAutomaticFireAgainstParagraph } from './promptSpec/holdAutomaticFireAgainstRuleText';
+import { buildPropagandaFieldParagraph } from './promptSpec/propagandaRuleText';
 import { sideAgreementKindsOffered } from './sideAgreementGate';
 import {
   EXAMPLE_CALLBACKS,
@@ -230,6 +231,7 @@ export function buildFinalJsonContractInstruction(args: {
   const fields = envelopeFieldsForGates(gates);
   const headerSlots: Record<string, string> = {
     strategy: '"strategy": "<one-line>"',
+    propaganda: '"propaganda": "<broadcast>"',
     orders: '"orders": [ ... ]',
     exitBattle: '"exitBattle": false',
     airStrikes: '"airStrikes": [ ... ]',
@@ -252,6 +254,7 @@ export function buildFinalJsonContractInstruction(args: {
   const strictSchemaParagraphs = [
     'Strict schema: top-level must be a JSON object with "strategy" (string) and "orders" (array); do not return a top-level array.',
     `The "strategy" field is a one-line summary of your plan for this ${periodNoun}.`,
+    buildPropagandaFieldParagraph(periodNoun),
   ];
   const standingOrdersIssuable = coordinateMode !== 'tactical' && includeStandingOrderActions;
   const actorIdClause =
@@ -424,6 +427,7 @@ export function getFinalJsonOrdersExampleBlock(flags: FinalJsonExampleFlags): st
     strategy: tactical
       ? 'Close with observed enemies this beat using explicit moves and fire.'
       : 'Close with observed enemies and keep production moving.',
+    propaganda: 'People of our homeland, we stand together and we will not yield.',
     exitBattle: false,
     orders: tactical || !standingOrdersIssuable
       ? [

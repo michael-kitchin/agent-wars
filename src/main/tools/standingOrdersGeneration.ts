@@ -18,6 +18,7 @@ import {
   type StandingOrderRow,
 } from './standingOrdersShared';
 import { isLandUnitType } from '../../shared/landUnitType';
+import { isLatLngPair } from '../../shared/latLngPair';
 import { appendNearestLegalEngagement, type StandingOrderGeneratedAirStrike } from './nearestLegalEngagement';
 import { readHoldAutomaticFireAgainstSeatIds } from '../gameDb/holdAutomaticFireAgainstMemory';
 export type { StandingOrderGeneratedAirStrike } from './nearestLegalEngagement';
@@ -315,7 +316,10 @@ export function generateOrdersForStandingOrders(
     }
 
     if (row.order_type === 'defend') {
-      const defendHex = (params.defendHex as [number, number] | undefined) ?? latLngByH3.get(unit.h3Index) ?? [0, 0];
+      if (params.defendHex !== undefined && !isLatLngPair(params.defendHex)) {
+        logDebug('standingOrders generate: defend post is not a coordinate pair, holding in place', { playerId, unitId: row.unit_id });
+      }
+      const defendHex = (isLatLngPair(params.defendHex) ? params.defendHex : undefined) ?? latLngByH3.get(unit.h3Index) ?? [0, 0];
       const defendH3 = resolveToH3(defendHex[0], defendHex[1]);
       // Air units hold station rather than marching to the defend hex; they reposition only by ferry.
       if (defendH3 && unit.h3Index !== defendH3 && unit.unitType !== 'air') {
@@ -349,8 +353,8 @@ export function generateOrdersForStandingOrders(
 
     if (row.order_type === 'march') {
       if (row.status === 'arrived' || row.status === 'blocked') continue;
-      const dest = params.destination as [number, number] | undefined;
-      if (!dest || dest.length < 2) continue;
+      const dest = params.destination;
+      if (!isLatLngPair(dest)) continue;
       const routeResult = executePlanRouteWithSession(
         row.unit_id,
         [dest[0], dest[1]],

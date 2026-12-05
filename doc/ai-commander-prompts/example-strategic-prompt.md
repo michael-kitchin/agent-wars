@@ -2,7 +2,7 @@
 
 One strategic consultation, laid out for reading. The operational map is in a code block so its columns stay aligned. The closing JSON example is indented here; the builders print that object on one line. Placeholders written in angle brackets are wrapped so this page shows them.
 
-This copy is opponent 1's latest strategic consultation: Southern Africa against Eastern Africa, turn 1, May, Year 1. The system message is `debug-last-strategic-prompt-1.txt` and the situation message is `debug-last-user-prompt-1.txt`. The fixed lead-in sits between them. The builders send that lead-in as its own user message and do not write it to a log. The catalog is [strategic-prompt.md](strategic-prompt.md). The builders under `src/main/openRouter/` win if this copy disagrees with them. The reply is [example-strategic-response.md](example-strategic-response.md).
+This copy is opponent 1's latest strategic consultation: Southern Africa against Eastern Africa, turn 1, May, Year 1. The system message is `debug-last-strategic-prompt-1.txt` and the situation message is `debug-last-user-prompt-1.txt`. The fixed lead-in sits between them. The builders send that lead-in as its own user message and do not write it to a log. The catalog is [strategic-prompt.md](strategic-prompt.md). The propaganda paragraph, the closing message-rule sentence, the `propaganda` line of the example, and the Broadcasts section were updated by hand to match the current builders, because the capture was taken before they existed. A turn 1 consultation has no broadcast yet, so the section shows the layout of a later turn. The builders under `src/main/openRouter/` win if this copy disagrees with them. The reply is [example-strategic-response.md](example-strategic-response.md).
 
 ---
 
@@ -157,7 +157,7 @@ Call rules(topic) for a rule that is not printed above. Topics: weather, movemen
     - A loss line in Recent Turn Notes, or in Recent Beat Notes during a battle, is a fact reported by the game. A line under "Your Losses" that names a side after "by" is the game's record that this side's units destroyed yours, whatever its messages say. Read the cause before you call it an attack: "Return fire" means your units attacked first, and "Melee attack" means both sides had units in the same hex or cell.
     - Diplomacy is part of how you win. Plan with your stances and agreements in mind: a front covered by an agreement you mean to keep needs fewer units, and a side you rate as a high threat needs more.
     - Each agreement listed in the Messages section is your own private record. The game does not enforce it, and keeping or breaking it is your decision. Weigh what you gain this turn against retaliation and lost trust. Units of two sides that end a turn in the same hex fight there, in melee or in a battle, whatever the two sides have agreed, and they fight again every turn until one side leaves or is destroyed. To keep an agreement, do not order units into a hex that side's units hold, and move your units out of a hex you share with them.
-    You answer messages in the diplomacy step, not in your orders. Nothing in your orders reply is sent to another side.
+    You answer messages in the diplomacy step, not in your orders. Apart from your propaganda, which every AI commander can read, nothing in your orders reply is sent to another side.
 
 ## Campaign
 
@@ -356,6 +356,8 @@ Use tools selectively for memory lookup (memory_read) and production queue check
 
 The "strategy" field is a one-line summary of your plan for this turn.
 
+The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this turn. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from turn to turn. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section shows your recent broadcasts. Say something new each turn about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
+
 The "orders" array is processed in list order. Each entry includes "action" and "unitId" or "unitIds" (copy several ids from one Best Options row into unitIds instead of one object per unit).
 
 Actions:
@@ -403,6 +405,7 @@ Example (illustrative only — use briefing hex codes and unit ids from this ope
 ```json
 {
   "strategy": "Close with observed enemies and keep production moving.",
+  "propaganda": "People of our homeland, we stand together and we will not yield.",
   "orders": [
     {
       "action": "assign_order",
@@ -632,6 +635,18 @@ Persistent: 0 of 5 slots used. Stored: 0 of 15 slots used.
 | Event | Details |
 | --- | --- |
 | — | None. |
+
+## Broadcasts
+
+Each commander writes propaganda for its own people. A broadcast is a claim, not a fact reported by the game, and it is not addressed to you.
+
+### Yours
+
+- Turn 4: "Our mountains have never bowed to an invader."
+
+### Eastern Africa (a2)
+
+- Turn 4: "The river feeds us, and no army will take it."
 
 ## Scenario Progress
 

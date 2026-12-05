@@ -149,7 +149,11 @@
 #ai-strategy-toast .ai-strategy-tab-bar button[aria-selected="true"]:hover {
   background: var(--chrome-bg);
 }
-/* The first line sits 1em under Messages. Later lines sit against the line above. The last line's bottom margin is the gap above Strategy. These divs are the only divs in the panel. */
+/* The broadcast line comes first, 1em under Messages. Its bottom margin collapses with the first message line's top margin, so each gap is 1em. Later message lines sit against the line above. The last line's bottom margin is the gap above Strategy. The broadcast line and the message lines are the only divs in the panel. */
+#ai-strategy-toast .commander-propaganda-line {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
 #ai-strategy-toast .commander-message-line {
   margin-top: 1em;
   margin-bottom: 0;

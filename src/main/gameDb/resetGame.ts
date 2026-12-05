@@ -7,8 +7,8 @@ import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { MATCH_ID_CONFIG_KEY, PLAYTHROUGH_ID_CONFIG_KEY } from './gameConfigKv';
 import { persistGameSize } from './gameSizeConfig';
 import { persistOriginBonusSettings } from './originBonusConfig';
-import { parseBonusLevel, type BonusLevel } from '../../shared/bonusLevel';
-import { parseGameSize, type GameSize } from '../../shared/gameSize';
+import { parseBonusLevel } from '../../shared/bonusLevel';
+import { parseGameSize } from '../../shared/gameSize';
 import { originBonusSettingsFromLevels } from '../../shared/originBonusRules';
 import { logHomeRegionControlParity } from './seeding/initialFlexAirSlot';
 import { persistRegionVsRegionScenarioId } from './scenarioState';
@@ -17,11 +17,12 @@ import { resolveNewMatchSeats, type ResolvedNewMatchSeat } from './seatResolutio
 import { createSeededRng } from '../seededRng';
 import { DEFAULT_PROVIDER_SORT } from '../../shared/openRouterProviderSort';
 import { AI_SEAT_KIND, DEFAULT_DOCTRINE, DOCTRINES, HUMAN_SEAT_KIND, type Doctrine, type SeatCommander, type SeatRecord } from '../../shared/seatRoster';
-import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitForRequest, aiOnlyBeatLimitToStored, type AiOnlyBeatLimit } from '../../shared/aiOnlyBeatLimit';
-import { aiOnlyBattlesForRequest, type AiOnlyBattleMode } from '../../shared/aiOnlyBattles';
+import { AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitForRequest, aiOnlyBeatLimitToStored } from '../../shared/aiOnlyBeatLimit';
+import { aiOnlyBattlesForRequest } from '../../shared/aiOnlyBattles';
 import { sideAgreementOptionsForRequest } from '../../shared/sideAgreementOptions';
 import { persistSideAgreementOptions } from './sideAgreementOptionsConfig';
 import { clearSideAgreementLimitNotes } from './sideAgreementLimitNotes';
+import { AI_MESSAGES_CONFIG_KEY, aiMessagesForRequest } from '../../shared/aiMessagesSetting';
 import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY, sightCuesForRequest } from '../../shared/sightCueSettings';
 import { CAMPAIGN_OBJECTIVES_CONFIG_KEY } from './campaignObjectiveMemory';
 import { OPERATION_EVENTS_CONFIG_KEY, OPERATION_NOTES_CONFIG_KEY, OPERATION_OFFERS_CONFIG_KEY, OPERATIONS_CONFIG_KEY } from './operationMemory';
@@ -29,8 +30,9 @@ import { POSTURES_CONFIG_KEY } from './postureMemory';
 import { HOLD_AUTOMATIC_FIRE_AGAINST_CONFIG_KEY } from './holdAutomaticFireAgainstMemory';
 import { HOLD_AUTOMATIC_FIRE_AGAINST_PLAN_PICKS_CONFIG_KEY } from './holdAutomaticFireAgainstPlanPicks';
 import { QUEUE_PAUSED_HEXES_CONFIG_KEY } from './queuePauseMemory';
-import { victorySettingsForRequest, type VictoryRule } from '../../shared/victoryRules';
+import { victorySettingsForRequest } from '../../shared/victoryRules';
 import type { NewGameSeatInput } from '../../shared/ipc/ordersTypes';
+import type { ResetGameForNewMatchOptions } from './resetGameOptions';
 import {
   ensureGameMapLoaded,
   loadedGameMapId,
@@ -169,169 +171,7 @@ function seedInitialHexControlFromHomeRegions(deps: ResetGameDeps, seats: readon
   logDebug('gameDb seedInitialHexControlFromHomeRegions: done', { forcedControlCount, sharedHexCount });
 }
 
-/**
- * New-match choices from the new-game dialog.
- *
- * Purpose: One named shape shared by the `gameDb` facade and this module.
- * When to use: `resetGameForNewMatch` callers.
- * Expected outcome: Every field is optional; see each field for its default.
- * Exceptions: None.
- */
-export interface ResetGameForNewMatchOptions {
-  /**
-   * Whether fog of war is on.
-   *
-   * Contract: Anything but `false` means on.
-   * When to use: The new-game dialog's Fog of war checkbox.
-   * Expected outcome: Persisted as `fog_of_war_enabled`.
-   * Exceptions: None.
-   */
-  readonly fogOfWarEnabled?: boolean;
-  /**
-   * Requested length of a city-hex match.
-   *
-   * Contract: Used only when `victoryRule` is `most_city_hexes_at_turn_limit`. A value outside 20, 30, 40, and 50 becomes 30.
-   * When to use: The new-game dialog's turn-limit control.
-   * Expected outcome: Stored as `turn_limit`. Deathmatch stores no turn limit.
-   * Exceptions: None.
-   */
-  readonly turnLimit?: number;
-  /**
-   * Requested win rule.
-   *
-   * Contract: Omitted or any value other than `most_city_hexes_at_turn_limit` stores Deathmatch.
-   * When to use: The new-game dialog's Rule control.
-   * Expected outcome: Stored as `victory_rule`.
-   * Exceptions: None.
-   */
-  readonly victoryRule?: VictoryRule;
-  /**
-   * Requested AI-only battle choice.
-   *
-   * Contract: Omitted or unknown stores `balanced` (labeled Default). A known mode is stored as itself.
-   * When to use: The new-game dialog's AI-only battles control, only when Start succeeds.
-   * Expected outcome: Stored as `ai_only_battles`.
-   * Exceptions: None.
-   */
-  readonly aiOnlyBattles?: AiOnlyBattleMode;
-  /**
-   * Requested choice for each kind of agreement.
-   *
-   * Contract: Omitted or malformed stores `limited` (labeled Default) for every kind.
-   * When to use: The new-game dialog's Agreements controls, only when Start succeeds.
-   * Expected outcome: Stored as `side_agreement_options`.
-   * Exceptions: None.
-   */
-  readonly sideAgreementOptions?: unknown;
-  /**
-   * Requested cap on an AI-only battle.
-   *
-   * Contract: Null stores Unlimited. Omitted or unlisted stores 30. A listed number is stored as itself.
-   * When to use: The new-game dialog's Beat limit control, only when Start succeeds.
-   * Expected outcome: Stored as `ai_only_beat_limit`. Changing the select does not rewrite a match that is already running.
-   * Exceptions: None.
-   */
-  readonly aiOnlyBeatLimit?: AiOnlyBeatLimit;
-  /**
-   * Whether observed playback opens with sight lines.
-   *
-   * Contract: Omitted or not a boolean stores on. Stored as `sight_cues`. Changing the box does not rewrite a match that is already running.
-   * When to use: The new-game dialog's Sight cues checkbox, only when Start succeeds.
-   * Expected outcome: Persisted as `sight_cues` (`'1'` or `'0'`).
-   * Exceptions: None.
-   */
-  readonly sightCues?: boolean;
-  /**
-   * Match seed to store instead of a random one.
-   *
-   * Contract: A finite number is stored as `game_seed` before units are seeded. Omitted keeps the random seed.
-   * When to use: When a start must repeat a doctrine draw. Combat uses the same stored seed.
-   * Expected outcome: `seedGameSeedIfMissing` leaves the stored value in place. Each random commander draws from it.
-   * Exceptions: None.
-   */
-  readonly gameSeed?: number;
-  /**
-   * Match size that scales unit caps.
-   *
-   * Contract: Parsed with `parseGameSize`; missing or invalid means Small.
-   * When to use: The new-game dialog's size selector.
-   * Expected outcome: Persisted as `game_size`.
-   * Exceptions: None.
-   */
-  readonly gameSize?: GameSize;
-  /**
-   * How strong the origin bonus is.
-   *
-   * Contract: Parsed by `parseBonusLevel`; missing or unknown means off, so callers that predate the setting keep the old dice.
-   * When to use: The new-game dialog's Origin bonus control.
-   * Expected outcome: Persisted as `origin_bonus_enabled` and `origin_bonus_level`.
-   * Exceptions: None.
-   */
-  readonly originBonusLevel?: BonusLevel;
-  /**
-   * How strong the terrain bonus is.
-   *
-   * Contract: Parsed by `parseBonusLevel`; missing or unknown means off, so callers that predate the setting keep the old dice.
-   * When to use: The new-game dialog's Terrain bonus control.
-   * Expected outcome: Persisted as `terrain_bonus_enabled` and `terrain_bonus_level`.
-   * Exceptions: None.
-   */
-  readonly terrainBonusLevel?: BonusLevel;
-  /**
-   * How strong the weather bonus is.
-   *
-   * Contract: Parsed by `parseBonusLevel`; missing or unknown means off, so callers that predate the setting keep the old movement and dice.
-   * When to use: The new-game dialog's Weather bonus control.
-   * Expected outcome: Persisted as `weather_bonus_enabled` and `weather_bonus_level`.
-   * Exceptions: None.
-   */
-  readonly weatherBonusLevel?: BonusLevel;
-  /**
-   * Calendar month of turn 1.
-   *
-   * Contract: Parsed by `parseStartMonth`. Missing or invalid means January.
-   * When to use: The new-game dialog's start-month control.
-   * Expected outcome: Persisted as `start_month`.
-   * Exceptions: None.
-   */
-  readonly startMonth?: number;
-  /**
-   * How strong the tech bonus is.
-   *
-   * Contract: Parsed by `parseBonusLevel`; missing or unknown means off, so callers that predate the setting keep the old dice.
-   * When to use: The new-game dialog's Tech control.
-   * Expected outcome: Persisted as `tech_bonus_enabled` and `tech_bonus_level`.
-   * Exceptions: None.
-   */
-  readonly techBonusLevel?: BonusLevel;
-  /**
-   * Map to start, or omitted for the global map.
-   *
-   * Contract: Missing or `global` keeps the world map. A catalog id starts that region.
-   * When to use: The Regional tab's Start button.
-   * Expected outcome: Persisted as `game_map_id` before hexes are seeded.
-   * Exceptions: None.
-   */
-  readonly gameMapId?: string;
-  /**
-   * One entry per side, in row order.
-   *
-   * Contract: Each entry is a human or AI seat. Blank homes take the first free listed home.
-   * When to use: A start that names two to four sides.
-   * Expected outcome: Those sides are the roster. Absent builds one human seat and one AI seat.
-   * Exceptions: None.
-   */
-  readonly seats?: readonly NewGameSeatInput[];
-  /**
-   * The name to store on the human seat.
-   *
-   * Contract: Omitted leaves that seat's nickname null. A present string is cleaned, and a blank or rejected value stores `Human`.
-   * When to use: The `game:newGame` handler after it has chosen the stored row or the field text.
-   * Expected outcome: The human seat of the new match carries that name. An AI nickname is stored only when that seat's payload name differs from its short home name.
-   * Exceptions: None.
-   */
-  readonly humanNickname?: string;
-}
+export type { ResetGameForNewMatchOptions } from './resetGameOptions';
 
 /**
  * A human seat and one AI seat when the start did not name sides.
@@ -463,6 +303,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   const sideAgreementOptions = sideAgreementOptionsForRequest(options?.sideAgreementOptions);
   const aiOnlyBeatLimit = aiOnlyBeatLimitForRequest(options?.aiOnlyBeatLimit);
   const sightCues = sightCuesForRequest(options?.sightCues);
+  const aiMessages = aiMessagesForRequest(options?.aiMessages);
   logDebug('gameDb resetGameForNewMatch', {
     fogOfWarEnabled,
     gameSize,
@@ -471,6 +312,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
     aiOnlyBattles,
     aiOnlyBeatLimit,
     sightCues,
+    aiMessages,
     sideAgreementOptions,
   });
   if (!deps.hasDb()) return;
@@ -508,6 +350,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   persistSideAgreementOptions({ run }, sideAgreementOptions);
   upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(aiOnlyBeatLimit));
   upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, sightCues ? '1' : '0');
+  upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, aiMessages ? '1' : '0');
   persistGameSize({ run, hasDb: deps.hasDb }, gameSize);
   persistOriginBonusSettings({ run, hasDb: deps.hasDb }, originBonusSettings);
   persistRegionVsRegionScenarioId({ run });
@@ -535,6 +378,7 @@ export function resetGameForNewMatch(deps: ResetGameDeps, options?: ResetGameFor
   run('DELETE FROM side_messages');
   run('DELETE FROM side_stances');
   run('DELETE FROM side_agreements');
+  run('DELETE FROM commander_propaganda');
   upsertGameConfigValue({ run }, MATCH_ID_CONFIG_KEY, randomUUID());
   upsertGameConfigValue({ run }, PLAYTHROUGH_ID_CONFIG_KEY, randomUUID());
   run('DELETE FROM unit_transport_assignments');

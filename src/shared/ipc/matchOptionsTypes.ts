@@ -67,6 +67,15 @@ export interface MatchOptionsUpdate {
    */
   readonly sightCues: boolean;
   /**
+   * Whether sides may message each other and make agreements.
+   *
+   * Contract: A boolean. Turning it off deletes every staged message draft, and turning it back on marks every unread sent message seen.
+   * When to use: The AI messages checkbox.
+   * Expected outcome: Stored as `game_config.ai_messages`, `'1'` or `'0'`.
+   * Exceptions: None.
+   */
+  readonly aiMessages: boolean;
+  /**
    * How strong the origin bonus is.
    *
    * Contract: One of `BONUS_LEVELS`; `'off'` turns the bonus off.

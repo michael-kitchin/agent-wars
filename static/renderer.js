@@ -20061,6 +20061,12 @@ ${bonuses}`;
     return senderSeatId === filterSeatId;
   }
 
+  // src/shared/sideMessages.ts
+  var RELATIONSHIP_SCALE_MAX = 4;
+
+  // src/shared/commanderPropaganda.ts
+  var PROPAGANDA_ICON = "\u{1F4E3}";
+
   // src/shared/observeModeControls.ts
   function activeHumanSeatId(seats) {
     return seats.find((seat) => seat.kind === HUMAN_SEAT_KIND && seat.outTurn == null)?.seatId ?? null;
@@ -20190,6 +20196,16 @@ ${bonuses}`;
     name.textContent = home;
     line.append(mark, name);
     wrap.append(line);
+    const propagandaText = meta.propagandaText?.trim() ?? "";
+    if (propagandaText.length > 0) {
+      const propaganda = document.createElement("p");
+      propaganda.className = "console-report-propaganda";
+      propaganda.appendChild(document.createTextNode(`${PROPAGANDA_ICON} `));
+      const broadcast = document.createElement("em");
+      setSideCodeText(broadcast, { prefix: "", rawText: propagandaText, seats, rawTooltip: true });
+      propaganda.appendChild(broadcast);
+      wrap.append(propaganda);
+    }
     const viewerSeatId2 = activeHumanSeatId(seats);
     const lines = dispatchMessagesInSideOrder(meta.messages ?? [], (seatId) => seats.find((row) => row.seatId === seatId)?.seatOrder ?? Number.MAX_SAFE_INTEGER);
     for (const row of lines) {
@@ -20355,7 +20371,7 @@ ${bonuses}`;
     return seatIds.map((seatId) => `${seatId}\0${nameOf(seatId)}`).join("");
   }
   function chatPanelShouldShow(input) {
-    return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive;
+    return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive && input.aiMessages;
   }
 
   // src/shared/chatPanelSize.ts
@@ -20666,7 +20682,8 @@ ${bonuses}`;
       playbackRunning: rendererSharedState.resolutionMoveAnimation != null,
       mapToastShowing: toast != null && !toast.classList.contains("hidden"),
       autoAdvance: rendererSharedState.autoAdvance,
-      replayActive: replayActive()
+      replayActive: replayActive(),
+      aiMessages: rendererSharedState.gameState?.aiMessages !== false
     });
     const field = document.getElementById("chat-panel-input");
     if (!show && field instanceof HTMLElement && document.activeElement === field) field.blur();
@@ -26164,6 +26181,7 @@ ${bonuses}`;
       message: null,
       messages: [],
       strategy: null,
+      propaganda: null,
       consultedWithoutProse: false,
       fromAbsence: false
     })).sort(compareCommanderMessageTabs);
@@ -26172,20 +26190,22 @@ ${bonuses}`;
   function applyCommanderMessage(state, arrival) {
     const message = proseOrNull(arrival.message ?? null);
     const strategy = proseOrNull(arrival.strategy);
+    const propaganda = proseOrNull(arrival.propaganda ?? null);
     const messages = (arrival.messages ?? []).flatMap((row) => {
       const text = proseOrNull(row.text);
       return text ? [{ toSeatId: row.toSeatId, text }] : [];
     });
-    if (!message && !strategy && messages.length === 0) return state;
+    if (!message && !strategy && !propaganda && messages.length === 0) return state;
     const index = state.tabs.findIndex((tab) => tab.seatId === arrival.seatId);
     if (index < 0) return state;
     const tabs = state.tabs.map(
-      (tab, tabIndex) => tabIndex === index ? { ...tab, enabled: true, message, messages, strategy, consultedWithoutProse: false, fromAbsence: false } : tab
+      (tab, tabIndex) => tabIndex === index ? { ...tab, enabled: true, message, messages, strategy, propaganda, consultedWithoutProse: false, fromAbsence: false } : tab
     );
     return { tabs, selectedSeatId: arrival.seatId };
   }
   function commanderDispatchHasProse(input) {
     if (proseOrNull(input.strategy ?? null) !== null) return true;
+    if (proseOrNull(input.propaganda ?? null) !== null) return true;
     return (input.messages ?? []).some((row) => proseOrNull(row.text) !== null);
   }
   function proseOrNull(value) {
@@ -26238,6 +26258,7 @@ ${bonuses}`;
         message: current.fromAbsence ? null : tab.message,
         messages: current.fromAbsence ? [] : tab.messages,
         strategy: null,
+        propaganda: null,
         fromAbsence: false
       } : tab
     );
@@ -26252,7 +26273,7 @@ ${bonuses}`;
     const current = state.tabs[index];
     if (!current || current.enabled && !current.fromAbsence) return state;
     const tabs = state.tabs.map(
-      (tab, tabIndex) => tabIndex === index ? { ...tab, enabled: true, message: line, messages: [], strategy: null, fromAbsence: true, consultedWithoutProse: false } : tab
+      (tab, tabIndex) => tabIndex === index ? { ...tab, enabled: true, message: line, messages: [], strategy: null, propaganda: null, fromAbsence: true, consultedWithoutProse: false } : tab
     );
     return { tabs, selectedSeatId: state.selectedSeatId };
   }
@@ -29158,6 +29179,48 @@ ${bonuses}`;
     }
   }
 
+  // src/renderer/gameplay/newGameAgreementSelectIds.ts
+  var NEW_GAME_AGREEMENT_SELECT_IDS = {
+    non_aggression: "new-game-agreement-non-aggression-select",
+    ceasefire_in_place: "new-game-agreement-ceasefire-in-place-select",
+    no_entry_zone: "new-game-agreement-no-entry-zone-select",
+    joint_action: "new-game-agreement-joint-action-select",
+    information_sharing: "new-game-agreement-information-sharing-select"
+  };
+
+  // src/shared/aiMessagesSetting.ts
+  var DEFAULT_AI_MESSAGES = true;
+  var AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP = "Agreements need AI messages. Check AI messages to use them.";
+  function agreementSelectsDisabled(args) {
+    return !args.editable || !args.aiMessages;
+  }
+
+  // src/renderer/gameplay/newGameAiMessagesUi.ts
+  var AI_MESSAGES_CHECKBOX_ID = "new-game-ai-messages-checkbox";
+  var REMEMBERED_TOOLTIP_ATTRIBUTE = "data-agreement-tooltip";
+  function readNewGameAiMessages() {
+    const box = document.getElementById(AI_MESSAGES_CHECKBOX_ID);
+    return box instanceof HTMLInputElement ? box.checked : DEFAULT_AI_MESSAGES;
+  }
+  function syncAgreementSelectsWithAiMessages(args) {
+    const aiMessages = readNewGameAiMessages();
+    for (const id of Object.values(NEW_GAME_AGREEMENT_SELECT_IDS)) {
+      const select = document.getElementById(id);
+      if (!(select instanceof HTMLSelectElement)) continue;
+      if (!select.hasAttribute(REMEMBERED_TOOLTIP_ATTRIBUTE)) {
+        select.setAttribute(REMEMBERED_TOOLTIP_ATTRIBUTE, select.getAttribute("data-control-tooltip") ?? "");
+      }
+      select.disabled = agreementSelectsDisabled({ editable: args.editable, aiMessages });
+      select.setAttribute(
+        "data-control-tooltip",
+        aiMessages ? select.getAttribute(REMEMBERED_TOOLTIP_ATTRIBUTE) ?? "" : AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP
+      );
+    }
+  }
+  function registerAiMessagesAgreementLink() {
+    document.getElementById(AI_MESSAGES_CHECKBOX_ID)?.addEventListener("change", () => syncAgreementSelectsWithAiMessages({ editable: true }));
+  }
+
   // src/shared/sightCuesFogRule.ts
   var SIGHT_CUES_FOG_OFF_TOOLTIP = "Sight cues need Fog of war. Check Fog of war to use them.";
   function sightCuesAfterFogChange(args) {
@@ -29221,13 +29284,6 @@ ${bonuses}`;
     weatherBonusLevel: "new-game-weather-bonus-select",
     techBonusLevel: "new-game-tech-bonus-select"
   };
-  var NEW_GAME_AGREEMENT_SELECT_IDS = {
-    non_aggression: "new-game-agreement-non-aggression-select",
-    ceasefire_in_place: "new-game-agreement-ceasefire-in-place-select",
-    no_entry_zone: "new-game-agreement-no-entry-zone-select",
-    joint_action: "new-game-agreement-joint-action-select",
-    information_sharing: "new-game-agreement-information-sharing-select"
-  };
   var NEW_GAME_START_MONTH_ID = "new-game-start-month";
   function fogCheckbox() {
     return document.getElementById(NEW_GAME_FOG_CHECKBOX_ID);
@@ -29276,7 +29332,10 @@ ${bonuses}`;
       const select = optionSelect(id);
       if (select) select.value = DEFAULT_BONUS_LEVEL;
     }
+    const aiMessages = document.getElementById(AI_MESSAGES_CHECKBOX_ID);
+    if (aiMessages instanceof HTMLInputElement) aiMessages.checked = true;
     setNewGameSideAgreementOptions(DEFAULT_SIDE_AGREEMENT_OPTIONS);
+    syncAgreementSelectsWithAiMessages({ editable: true });
     syncNewGameSightCuesWithFog();
   }
 
@@ -30699,6 +30758,7 @@ ${bonuses}`;
       aiOnlyBattles: readNewGameAiOnlyBattles(),
       aiOnlyBeatLimit: readNewGameAiOnlyBeatLimit(),
       sightCues: readNewGameSightCues(),
+      aiMessages: readNewGameAiMessages(),
       blocked
     };
   }
@@ -40399,7 +40459,8 @@ ${bonuses}`;
     const sections = [];
     const bullets = (fields.messages ?? []).filter((row) => row.text.trim().length > 0);
     const strategy = trimToastField(fields.strategy);
-    if (bullets.length > 0) sections.push({ title: SIDE_MESSAGES_TITLE, body: "", bullets });
+    const lead = trimToastField(fields.propaganda);
+    if (bullets.length > 0 || lead) sections.push({ title: SIDE_MESSAGES_TITLE, body: "", bullets, ...lead ? { lead } : {} });
     if (strategy) sections.push({ title: AI_STRATEGY_TOAST_STRATEGY_TITLE, body: strategy });
     return sections;
   }
@@ -40426,6 +40487,7 @@ ${bonuses}`;
       tabState = commanderDispatchHasProse(dispatch) ? applyCommanderMessage(tabState, {
         seatId: dispatch.seatId,
         strategy: dispatch.strategy,
+        propaganda: dispatch.propaganda ?? null,
         messages: dispatch.messages
       }) : noteCommanderConsultWithoutProse(tabState, dispatch.seatId);
     }
@@ -40485,7 +40547,11 @@ ${bonuses}`;
     host.append(list);
     const selected = state.tabs.find((tab) => tab.seatId === state.selectedSeatId);
     if (!selected?.enabled) return;
-    const sections = buildAiStrategyToastSections({ messages: selected.messages, strategy: selected.strategy });
+    const sections = buildAiStrategyToastSections({
+      messages: selected.messages,
+      strategy: selected.strategy,
+      propaganda: selected.propaganda
+    });
     const absence = selected.fromAbsence ? selected.message : null;
     if (sections.length === 0 && !absence) return;
     const panel = document.createElement("div");
@@ -40493,6 +40559,15 @@ ${bonuses}`;
     const seats = rendererSharedState.gameState?.seats ?? [];
     for (const section of sections) {
       appendMapToastSectionHeader(panel, section.title);
+      if (section.lead) {
+        const lead = document.createElement("div");
+        lead.className = "commander-propaganda-line";
+        lead.appendChild(document.createTextNode(`${PROPAGANDA_ICON} `));
+        const broadcast = document.createElement("em");
+        setSideCodeText(broadcast, { prefix: "", rawText: section.lead, seats, rawTooltip: true });
+        lead.appendChild(broadcast);
+        panel.appendChild(lead);
+      }
       if (section.bullets && section.bullets.length > 0) {
         for (const bullet of dispatchMessagesInSideOrder(section.bullets, (seatId) => seatOrder(seats, seatId))) {
           const item = document.createElement("div");
@@ -40506,7 +40581,7 @@ ${bonuses}`;
           item.appendChild(words);
           panel.appendChild(item);
         }
-      } else {
+      } else if (!section.lead) {
         const span = document.createElement("span");
         span.className = "commander-message-body";
         setSideCodeText(span, { prefix: "", rawText: section.body, seats, rawTooltip: true });
@@ -40910,6 +40985,7 @@ ${bonuses}`;
     bindNewGameSides();
     registerGameSizeSelect();
     registerFogSightCuesLink();
+    registerAiMessagesAgreementLink();
     wireNewGameOptionsPopover();
     wireHumanNicknameField();
     document.getElementById("new-game-btn")?.addEventListener("click", async () => {
@@ -40942,6 +41018,7 @@ ${bonuses}`;
           aiOnlyBattles: seatsStart.aiOnlyBattles,
           aiOnlyBeatLimit: seatsStart.aiOnlyBeatLimit,
           sightCues: seatsStart.sightCues,
+          aiMessages: seatsStart.aiMessages,
           gameSize: readSelectedGameSizeFromDocument(),
           ...humanNickname === void 0 ? {} : { humanNickname }
         });
@@ -42882,9 +42959,6 @@ ${bonuses}`;
       remainingUnits: remaining
     });
   }
-
-  // src/shared/sideMessages.ts
-  var RELATIONSHIP_SCALE_MAX = 4;
 
   // src/shared/matchStatistics.ts
   var STATISTIC_UNIT_TYPES = ["infantry", "armor", "naval", "air", "missile"];
@@ -50143,7 +50217,8 @@ ${bonuses}`;
           senderSeatId: dispatch.seatId,
           modelLabel: dispatch.modelLabel,
           messages: dispatch.messages,
-          strategyText: dispatch.strategy ?? void 0
+          strategyText: dispatch.strategy ?? void 0,
+          propagandaText: dispatch.propaganda ?? void 0
         });
       },
       updateReadyButtonState: deps.updateReadyButtonState
@@ -51175,6 +51250,7 @@ ${bonuses}`;
     "new-game-victory-select",
     "new-game-ai-only-battles-select",
     "new-game-sight-cues-checkbox",
+    "new-game-ai-messages-checkbox",
     "new-game-origin-bonus-select",
     "new-game-tech-bonus-select",
     "new-game-terrain-bonus-select",
@@ -51244,6 +51320,7 @@ ${bonuses}`;
     setSelectValue(TURN_LIMIT_SELECT_ID, turnLimit == null ? "" : String(turnLimit));
     setSelectValue(BEAT_LIMIT_SELECT_ID, aiOnlyBeatLimitToStored(live.aiOnlyBeatLimit ?? null));
     setChecked("new-game-sight-cues-checkbox", live.sightCues !== false);
+    setChecked("new-game-ai-messages-checkbox", live.aiMessages !== false);
     setSelectValue("new-game-origin-bonus-select", bonusLevelOf(live.originBonusEnabled, live.originBonusLevel));
     setSelectValue("new-game-terrain-bonus-select", bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
     setSelectValue("new-game-weather-bonus-select", weatherBonusLevelOf(live));
@@ -51263,6 +51340,7 @@ ${bonuses}`;
     inputById("new-game-auto-start-checkbox")?.setAttribute("data-control-tooltip", AUTO_START_MATCH_TOOLTIP);
     if (!editable2) {
       for (const control of popoverControls()) control.disabled = true;
+      syncAgreementSelectsWithAiMessages({ editable: editable2 });
       lockSightCuesWhenFogOff();
       return;
     }
@@ -51283,6 +51361,7 @@ ${bonuses}`;
     if (limit) lockTurnLimit(limit, victory?.value === CITY_HEXES_RULE, choice);
     const beatLimit = selectById(BEAT_LIMIT_SELECT_ID);
     if (beatLimit) beatLimit.disabled = selectById(AI_ONLY_SELECT_ID)?.value === "none";
+    syncAgreementSelectsWithAiMessages({ editable: editable2 });
     lockSightCuesWhenFogOff();
   }
   function lockTurnLimit(limit, cityHexes3, choice) {
@@ -51300,6 +51379,7 @@ ${bonuses}`;
       aiOnlyBattles: readNewGameAiOnlyBattles(),
       aiOnlyBeatLimit: readNewGameAiOnlyBeatLimit(),
       sightCues: readNewGameSightCues(),
+      aiMessages: readNewGameAiMessages(),
       originBonusLevel,
       techBonusLevel,
       terrainBonusLevel,

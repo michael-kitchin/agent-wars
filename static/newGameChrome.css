@@ -670,16 +670,16 @@ body:has(#game-over-overlay:not(.hidden):not(.replay-aside)) #app-topbar.topbar-
   min-width: 0;
 }
 /* ---------- Other ---------- */
-/* Fog of war, Sight cues, and Auto-start AI share the popover width in three equal columns. */
+/* Fog of war, Sight cues, AI messages, and Auto-start AI share the popover width in four equal columns. Each box is centered on its label, which may wrap. */
 .new-game-checks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
   column-gap: 8px;
 }
 .new-game-checks .new-game-check {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   min-width: 0;
   margin: 0;

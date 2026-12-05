@@ -179,6 +179,9 @@
   height: 8px;
   border-radius: 50%;
 }
+.console-report-propaganda {
+  margin: 4px 0 0;
+}
 .console-report-strategy {
   margin: 4px 0 0;
   color: var(--chrome-muted);

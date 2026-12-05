@@ -201,6 +201,15 @@ export type CommanderDispatch = {
    */
   readonly strategy: string | null;
   /**
+   * The broadcast this consult wrote for its own people.
+   *
+   * Contract: Trimmed text. Missing or null means none.
+   * When to use: The popup's Messages section and the Reports entry.
+   * Expected outcome: One short line, or none.
+   * Exceptions: None.
+   */
+  readonly propaganda?: string | null;
+  /**
    * Label of the model that answered.
    *
    * Contract: `formatModelOptionLabel` when that model is known, otherwise the model id.

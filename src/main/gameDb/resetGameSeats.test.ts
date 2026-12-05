@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { dbGetOne, getGameState, getSeatRoster } from '../gameDb';
+import { gameDbOps } from './dbConnection';
+import { selectGameConfigValue } from './gameConfigRows';
 import { loadScenarioState } from './scenarioState';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
 
@@ -26,5 +28,16 @@ test('a new match stores the human seat and the first AI seat', () => {
     assert.equal(scenario.scenarioId, 'region_vs_region');
     assert.equal(state.seats?.length, 2);
     assert.deepEqual(state.homeRegionHexesBySeat?.[HUMAN_SEAT_ID], state.homeRegionHexesBySeat?.[roster[0]!.seatId]);
+  });
+});
+
+test('a new match stores the AI messages choice, and stores on when none is given', () => {
+  withTempGameDb('aw-reset-ai-messages-off-', () => {
+    assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '0');
+    assert.equal(getGameState().aiMessages, false);
+  }, { reset: { aiMessages: false } });
+  withTempGameDb('aw-reset-ai-messages-default-', () => {
+    assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '1');
+    assert.equal(getGameState().aiMessages, true);
   });
 });

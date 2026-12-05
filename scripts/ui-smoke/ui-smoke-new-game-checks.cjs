@@ -524,7 +524,7 @@ const NEW_GAME_CHECKS = Object.freeze([
   {
     name: 'new-game-options-popover',
     scenes: [SCENES.newGameOptions],
-    needs: ['#new-game-options-popover', '#new-game-human-nickname', '#new-game-victory-select', '#new-game-turn-limit-select', '#new-game-ai-only-battles-select', '#new-game-beat-limit-select', '#new-game-section-other', '#new-game-sight-cues-checkbox', ...BONUS_SELECTS, '#new-game-fog-checkbox', '#new-game-auto-start-checkbox', 'label[for="new-game-fog-checkbox"]', 'label[for="new-game-sight-cues-checkbox"]', 'label[for="new-game-auto-start-checkbox"]'],
+    needs: ['#new-game-options-popover', '#new-game-human-nickname', '#new-game-victory-select', '#new-game-turn-limit-select', '#new-game-ai-only-battles-select', '#new-game-beat-limit-select', '#new-game-section-other', '#new-game-sight-cues-checkbox', '#new-game-ai-messages-checkbox', ...BONUS_SELECTS, '#new-game-fog-checkbox', '#new-game-auto-start-checkbox', 'label[for="new-game-fog-checkbox"]', 'label[for="new-game-sight-cues-checkbox"]', 'label[for="new-game-ai-messages-checkbox"]', 'label[for="new-game-auto-start-checkbox"]'],
     run: (p, el) => {
       if (!el('#new-game-options-popover').shown) return 'Game Options is hidden';
       const victory = el('#new-game-victory-select');
@@ -558,15 +558,15 @@ const NEW_GAME_CHECKS = Object.freeze([
       }
       const fog = el('label[for="new-game-fog-checkbox"]');
       const sightCues = el('label[for="new-game-sight-cues-checkbox"]');
-      const autoStart = el('label[for="new-game-auto-start-checkbox"]');
-      if (!(fog.y > other.y) || !near(sightCues.y, fog.y) || !near(autoStart.y, fog.y)) {
-        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, Auto-start AI ${fmt(autoStart)}`;
+      const autoStart = el('label[for="new-game-auto-start-checkbox"]'), aiMessages = el('label[for="new-game-ai-messages-checkbox"]');
+      if (!(fog.y > other.y) || !near(sightCues.y, fog.y) || !near(aiMessages.y, fog.y) || !near(autoStart.y, fog.y)) {
+        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
       }
-      if (!(fog.x < sightCues.x && sightCues.x < autoStart.x)) {
-        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, Auto-start AI ${fmt(autoStart)}`;
+      if (!(fog.x < sightCues.x && sightCues.x < aiMessages.x && aiMessages.x < autoStart.x)) {
+        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
       }
-      if (!near(fog.w, sightCues.w) || !near(sightCues.w, autoStart.w)) {
-        return `the Other columns are ${Math.round(fog.w)}, ${Math.round(sightCues.w)}, and ${Math.round(autoStart.w)} px`;
+      if (!near(fog.w, sightCues.w) || !near(sightCues.w, aiMessages.w) || !near(aiMessages.w, autoStart.w)) {
+        return `the Other columns are ${Math.round(fog.w)}, ${Math.round(sightCues.w)}, ${Math.round(aiMessages.w)}, and ${Math.round(autoStart.w)} px`;
       }
       return null;
     },

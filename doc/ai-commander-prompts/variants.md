@@ -329,12 +329,12 @@ Gate: the active battle has `leadPartyId`. A human-versus-AI battle and every st
 | user | The quoted field list includes `exitBattle` in that same place. |
 | tools | unchanged |
 | envelope | `exitBattle` is a required boolean. Missing or non-boolean parses as false and does not drop the orders on that beat. |
-| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. With `AGENT_WARS_DISABLE_TALK` set, the sentence leaves out the agreement reason (`exitBattleBullet`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While the talk stage is on, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS`, or `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `sideAgreementsShownInBattle()` is false (section 12), and `# Messages` carries `buildBattleTruceText`. |
+| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. With AI messages off, the sentence leaves out the agreement reason (`exitBattleBullet`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While the talk stage is on, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS`, or `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `sideAgreementsShownInBattle()` is false (section 12), and `# Messages` carries `buildBattleTruceText`. |
 | empty-state | unchanged |
 
 ## 12. No agreement kind in use
 
-Gate: `sideAgreementKindsOffered()` is false, because the match's agreement choices and the sides still in it leave no kind available. When the choices or the seats cannot be read, it is true. With some kinds available, prompts name only those kinds (`readSideAgreementAvailability`, and `offeredPactKinds` for the pact sentences); the talk side of that is in [talk-prompt.md](talk-prompt.md).
+Gate: `sideAgreementKindsOffered()` is false, because the match's agreement choices and the sides still in it leave no kind available. When the choices or the seats cannot be read, it is true. With some kinds available, prompts name only those kinds (`readSideAgreementAvailability`, and `offeredPactKinds` for the pact sentences); the talk side of that is in [talk-prompt.md](talk-prompt.md). When fewer than five kinds are offered, the world-map talk system text also ends its `What you may do in this step:` list with `unavailableDealsBullet`, naming the unavailable deals and telling the commander not to propose, ask for, or bargain for them.
 
 | Surface | Contract |
 | --- | --- |
@@ -343,3 +343,15 @@ Gate: `sideAgreementKindsOffered()` is false, because the match's agreement choi
 | tools | unchanged |
 | envelope | No `agreementDecisions` field in orders and no `agreements` list in the talk reply, in the contract, the schema, and the parser. |
 | empty-state | A battle with no last-beat count has no truce text. |
+
+## 13. AI messages off
+
+Gate: `areAiMessagesEnabled()` is false, because the match stores `ai_messages` as off or `AGENT_WARS_DISABLE_TALK` is set. A missing or unreadable stored row reads as on. Propaganda is not gated. The talk side is in [talk-prompt.md](talk-prompt.md), which is never built in this variant.
+
+| Surface | Contract |
+| --- | --- |
+| system | `sideMessageRuleBlock` is the empty string, so the orders system text has no `Messages from other sides:` block, no source or trust bullets, no agreement or battle truce bullets, and no closing sentence about the diplomacy step. The `propaganda` paragraph stays. A battle's exit-battle bullet leaves out the agreement reason (`exitBattleBullet`). The `holdAutomaticFireAgainst` paragraph follows `sideAgreementKindsOffered()` as in section 12, not this gate. |
+| user | No `# Messages`. `# Side Records` takes its place when a combat record or an automatic-fire list exists. `# Broadcasts` stays when any commander has a broadcast. No `Your agreements`, contact lines, or truce text. |
+| tools | unchanged |
+| envelope | No `agreementDecisions` field in orders. `propaganda` stays required. |
+| empty-state | `# Side Records` is omitted when there is neither a record nor an automatic-fire list. |

@@ -168,7 +168,7 @@
           <li class="new-game-unit"><span class="new-game-unit-token"><img src="units/air.svg" alt="Air" /></span><span id="new-game-size-cap-air" class="new-game-unit-cap">12</span><span class="new-game-unit-dot" aria-hidden="true">·</span><span id="new-game-cost-air" class="new-game-unit-cost">$60</span></li>
           <li class="new-game-unit"><span class="new-game-unit-token"><img src="units/missile.svg" alt="Missile" /></span><span id="new-game-size-cap-missile" class="new-game-unit-cap">4</span><span class="new-game-unit-dot" aria-hidden="true">·</span><span id="new-game-cost-missile" class="new-game-unit-cost">$200</span></li>
         </ul>
-        <button type="button" id="new-game-options-btn" class="new-game-options-btn" data-control-tooltip="Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, and Auto-start AI.">Game Options</button>
+        <button type="button" id="new-game-options-btn" class="new-game-options-btn" data-control-tooltip="Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, AI messages, and Auto-start AI.">Game Options</button>
       </section>
     </div>
     <div id="new-game-panel-footer" class="new-game-panel-footer">
@@ -503,6 +503,7 @@
       <div class="new-game-checks">
         <label class="new-game-check" for="new-game-fog-checkbox"><input type="checkbox" id="new-game-fog-checkbox" checked data-control-tooltip="Leave this checked to hide places and enemy units you have not seen. Uncheck it to show the whole map for the next match." /> Fog of war</label>
         <label class="new-game-check" for="new-game-sight-cues-checkbox"><input type="checkbox" id="new-game-sight-cues-checkbox" checked data-control-tooltip="Leave this checked to start each turn's playback with lines from each AI commander's units to the units they could see when they planned. This applies only while you are observing." /> Sight cues</label>
+        <label class="new-game-check" for="new-game-ai-messages-checkbox"><input type="checkbox" id="new-game-ai-messages-checkbox" checked data-control-tooltip="Leave this checked to let AI commanders send messages to each other and to you, and make agreements. Uncheck it and they only write propaganda for their own people. You can change this during a match." /> AI messages</label>
         <label class="new-game-check" for="new-game-auto-start-checkbox"><input type="checkbox" id="new-game-auto-start-checkbox" checked data-control-tooltip="Leave this checked to turn opponent planning on when the match starts, when at least one AI opponent on this screen has an API key and a model. Uncheck it, or start without them, and planning stays off." /> Auto-start AI</label>
       </div>
     </section>

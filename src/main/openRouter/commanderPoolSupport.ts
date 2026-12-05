@@ -200,6 +200,15 @@ export type CommanderConsultOutcome = {
    */
   readonly strategy: string | null;
   /**
+   * The broadcast this consult wrote for its own people.
+   *
+   * Contract: Trimmed text, or null when the reply held none.
+   * When to use: The dispatch only.
+   * Expected outcome: Shown in the message popup and Reports. Not written into the pending-order table.
+   * Exceptions: None.
+   */
+  readonly propaganda: string | null;
+  /**
    * Dollars this consult spent.
    *
    * Contract: A finite number. Zero when the call reported none.
@@ -291,6 +300,7 @@ export function emptyConsultOutcome(
     embarkOrders: [],
     missileLaunchOrders: [],
     strategy: null,
+    propaganda: null,
     costUsd: 0,
     modelId: null,
     tacticalPlan: null,

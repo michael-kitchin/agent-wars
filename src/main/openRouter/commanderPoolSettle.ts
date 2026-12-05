@@ -181,11 +181,13 @@ export function applyConsultOutcome(
       if (outcome.errorMessage) logError('commanderPool consult failed', new Error(outcome.errorMessage));
       if (outcome.costUsd > 0) recordSeatConsultation(gameDbOps, seatId, outcome.costUsd);
       const strategy = outcome.strategy?.trim() ? outcome.strategy.trim() : null;
+      const propaganda = outcome.propaganda?.trim() ? outcome.propaganda.trim() : null;
       const messages = playerDispatchMessages(seatId, outcome.sentMessages);
-      if (strategy || messages.length > 0) {
+      if (strategy || propaganda || messages.length > 0) {
         context.dispatches.push({
           seatId,
           strategy,
+          propaganda,
           messages,
           modelLabel: modelLabel(outcome.modelId),
           turnNumber: entry.turnNumber,
@@ -219,6 +221,7 @@ export function applyConsultOutcome(
     context.dispatches.push({
       seatId,
       strategy: outcome.strategy,
+      propaganda: outcome.propaganda,
       messages: playerDispatchMessages(seatId, outcome.sentMessages),
       modelLabel: modelLabel(outcome.modelId),
       turnNumber: entry.turnNumber,

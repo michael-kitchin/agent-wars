@@ -39,7 +39,7 @@ import {
 } from './promptSpec/sectionHeadings';
 import { buildConsultPromptParts } from './consultPromptParts';
 import { sideAgreementsEnabled } from './sideAgreementGate';
-import { buildOrdersMessagesBlock } from './talk/ordersMessagesBlock';
+import { buildOrdersSideSections } from './talk/ordersSideSections';
 import { buildConsultMessages } from './consultPromptMessages';
 import { resolveEffectiveOpenRouterCompletionMaxTokens } from './openRouterCreditLimits';
 import { BASELINE_ORDERS_REQUEST_PROFILE } from './ordersRequestProfile';
@@ -364,7 +364,7 @@ export async function requestOrdersFlow(
     return failRequest('Operational map is required for AI prompting and was not generated.', toolInvocationCounts);
   }
   const includeExitBattle = tacticalBattle?.leadPartyId != null;
-  const messagesBlock = buildOrdersMessagesBlock({
+  const messagesBlock = buildOrdersSideSections({
     seatId,
     inBattle: Boolean(tacticalBattle),
     includeAgreements: sideAgreementsEnabled(tacticalBattle ? 'tactical' : 'strategic'),
@@ -476,12 +476,12 @@ export async function requestOrdersFlow(
   };
   const matchIdAtStart = readMatchId(gameDbOps);
   const generationAtStart = getMatchGeneration();
-  const markSuccessfulConsultation = (strategyText?: string | null): void =>
+  const markSuccessfulConsultation = (strategyText?: string | null, propagandaText?: string | null): void =>
     recordSuccessfulConsultation({
       seatId,
       turnNumber: state.turnNumber,
       tacticalBattle,
-      strategyText,
+      strategyText, propagandaText,
       matchIdAtStart,
       generationAtStart,
       seenMessageIds: messagesBlock.shownMessageIds,

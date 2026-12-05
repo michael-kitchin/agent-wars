@@ -8,7 +8,11 @@ Say why the player would use the control, and state a limit only when the player
 
 ## Availability
 
-The tip can appear whenever the control can receive the pointer or keyboard focus. A control inside a surface that has pointer input turned off cannot show it. A disabled control still shows its tip when the pointer can rest on it. That includes Ready while its label reads "AI:", Start before a key and model are set, a reasoning list with fewer than two levels, a sealift slot that cannot be changed, Fight before a row is chosen, Keep building when it cannot be turned on, and Exit Battle while a battle turn is resolving or playing back. It also includes New game in the game menu while the new-game screen is open, and every disabled placeholder: Help in the top bar, the Build and Forces tabs, and Replay on a turn report. Save game and Load game show the sentences in [save-and-load.md](save-and-load.md). Add another opponent shows its reason while it is disabled. Start game shows its reason while the rows cannot start. The top bar's four readouts show a tip the same way, though they are not controls. So does a side chip that lists unit counts: the human seat's own chip, and each AI seat's chip while observing. The tip opens on the name or its dot.
+The tip can appear whenever the control can receive the pointer or keyboard focus. A control inside a surface that has pointer input turned off cannot show it.
+
+A disabled control still shows its tip when the pointer can rest on it. That includes Ready while its label reads "AI:", Start before a key and model are set, a reasoning list with fewer than two levels, a sealift slot that cannot be changed, Fight before a row is chosen, Keep building when it cannot be turned on, and Exit Battle while a battle turn is resolving or playing back. It also includes New game in the game menu while the new-game screen is open, and every disabled placeholder: Help in the top bar, the Build and Forces tabs, and Replay on a turn report. Save game and Load game show the sentences in [save-and-load.md](save-and-load.md). Add another opponent shows its reason while it is disabled. Start game shows its reason while the rows cannot start.
+
+The top bar's four readouts show a tip the same way, though they are not controls. So does a side chip that lists unit counts: the human seat's own chip, and each AI seat's chip while observing. The tip opens on the name or its dot.
 
 ## Information Displayed
 
@@ -35,9 +39,11 @@ The tip can appear whenever the control can receive the pointer or keyboard focu
 - Beat limit: The most beats an AI-only battle can run. When it reaches them, the battle ends as if Exit Battle had been pressed. This applies only while you are observing. Choosing None under AI-only battles turns this off.
 - Sight cues: Leave this checked to start each turn's playback with lines from each AI commander's units to the units they could see when they planned. This applies only while you are observing.
 - Sight cues while Fog of war is off (`SIGHT_CUES_FOG_OFF_TOOLTIP`): Sight cues need Fog of war. Check Fog of war to use them.
+- AI messages: Leave this checked to let AI commanders send messages to each other and to you, and make agreements. Uncheck it and they only write propaganda for their own people. You can change this during a match.
+- Agreement dropdowns while AI messages is unchecked (`AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP`): Agreements need AI messages. Check AI messages to use them. It replaces each dropdown's own tip until the box is checked again.
 - Start game or New game, while the rows cannot start: "At least 2 sides", "Each side needs a home", or "Two sides share a home".
 - Game size: Set how many units each side may field. Default doubles the Small caps, and Large triples them, without changing the map or the starting forces.
-- "Game Options": Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, and Auto-start AI.
+- "Game Options": Nickname, victory rule, turn limit, AI-only battles, beat limit, bonuses, agreements, fog of war, Sight cues, AI messages, and Auto-start AI.
 - Nickname: The name shown for you during a match. Saved on this computer, and used the next time a game starts.
 - Origin bonus: Default adds 2 and High adds 4 when a unit fights in the area where it was built: a country in a global game, and the origin area in a regional game.
 - Tech bonus: Choose Off, Default, or High. Advanced units gain 2 attack at either level, High also adds 2 defense, and Basic units gain nothing.
@@ -249,6 +255,9 @@ Ready, sealift, and Exit Battle name the battle case in the same sentence. Produ
 - `src/renderer/chrome/controlTooltip.ts`
 - `src/renderer/chrome/controlTooltipText.ts` (`launchAimTooltipText`, `launchStopTooltipText`, `KEEP_BUILDING_FORTIFICATION_NOTE`, `forcesStatTooltipLead`, `buildEntryTooltipTextFor`, `aiOnlyBattlesSelectTooltipText`, `sightCuesCheckboxTooltipText`, `humanNicknameFieldTooltipText`, `commanderNicknameTooltipText`, `newGameCommanderTooltipText`, `exitBattleTooltipText`, `annihilationExitTooltipText`, `aiOnlyResultOkTooltipText`, `aiOnlyTimedResultOkTooltipText`, `mapThemeTooltipText`, `chatStagedEditTooltipText`, `chatStagedCancelTooltipText`)
 - `src/shared/sightCuesFogRule.ts` (`SIGHT_CUES_FOG_OFF_TOOLTIP`)
+- `static/index.html` (`#new-game-ai-messages-checkbox`, whose `data-control-tooltip` holds the AI messages tip, and `#new-game-options-btn`)
+- `src/shared/aiMessagesSetting.ts` (`AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP`)
+- `src/renderer/gameplay/newGameAiMessagesUi.ts` (`syncAgreementSelectsWithAiMessages`)
 - `src/shared/economySymbols.ts` (`CREDITS_SYMBOL`)
 - `src/renderer/chrome/hireTooltipText.ts`
 - `src/shared/queueItemTooltipText.ts` (`queueItemTooltipText`)

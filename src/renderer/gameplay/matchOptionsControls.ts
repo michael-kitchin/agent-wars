@@ -21,6 +21,7 @@ import { DEFAULT_VICTORY_RULE } from '../../shared/victoryRules';
 import { weatherBonusLevelOf } from '../../shared/weatherBonusRules';
 import { readNewGameAiOnlyBeatLimit } from './newGameBeatLimitUi';
 import { NEW_GAME_AGREEMENT_SELECT_IDS, readNewGameOptionChoices, setNewGameSideAgreementOptions } from './newGameOptionsUi';
+import { readNewGameAiMessages, syncAgreementSelectsWithAiMessages } from './newGameAiMessagesUi';
 import { lockSightCuesWhenFogOff } from './newGameSightCuesUi';
 import { readNewGameAiOnlyBattles, readNewGameSightCues, readNewGameVictory, renderNewGameVictory } from './newGameVictoryUi';
 
@@ -46,6 +47,7 @@ const EDITABLE_CONTROL_IDS = [
   'new-game-victory-select',
   'new-game-ai-only-battles-select',
   'new-game-sight-cues-checkbox',
+  'new-game-ai-messages-checkbox',
   'new-game-origin-bonus-select',
   'new-game-tech-bonus-select',
   'new-game-terrain-bonus-select',
@@ -282,7 +284,7 @@ export function restoreOptionControls(memo: OptionControlsMemo): void {
  *
  * Purpose: The dialog always shows the settings in force, including the locked ones.
  * When to use: When the dialog opens, after `captureOptionControls`, with a snapshot read from the main process.
- * Expected outcome: The rule and AI-only values are set and the limit selects are rebuilt for them, then the turn limit, beat limit (missing is Unlimited), Sight cues (missing is on), the four bonus levels, the five agreement choices (missing is Default), Fog of war, the human seat's name, and Auto-start AI (`runButtonOn`) follow.
+ * Expected outcome: The rule and AI-only values are set and the limit selects are rebuilt for them, then the turn limit, beat limit (missing is Unlimited), Sight cues and AI messages (missing is on), the four bonus levels, the five agreement choices (missing is Default), Fog of war, the human seat's name, and Auto-start AI (`runButtonOn`) follow.
  * Exceptions: None.
  */
 export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn: boolean): void {
@@ -293,6 +295,7 @@ export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn
   setSelectValue(TURN_LIMIT_SELECT_ID, turnLimit == null ? '' : String(turnLimit));
   setSelectValue(BEAT_LIMIT_SELECT_ID, aiOnlyBeatLimitToStored(live.aiOnlyBeatLimit ?? null));
   setChecked('new-game-sight-cues-checkbox', live.sightCues !== false);
+  setChecked('new-game-ai-messages-checkbox', live.aiMessages !== false);
   setSelectValue('new-game-origin-bonus-select', bonusLevelOf(live.originBonusEnabled, live.originBonusLevel));
   setSelectValue('new-game-terrain-bonus-select', bonusLevelOf(live.terrainBonusEnabled, live.terrainBonusLevel));
   setSelectValue('new-game-weather-bonus-select', weatherBonusLevelOf(live));
@@ -310,7 +313,7 @@ export function fillOptionControlsFromMatch(live: GameStateSnapshot, runButtonOn
  *
  * Purpose: Nickname, Fog of war, and Auto-start AI never change mid-match, and a turn limit cannot be earlier than the current turn (a limit equal to it ends the match after this turn).
  * When to use: After filling the controls, and again after the victory rule or AI-only battles changes, since their own listeners rebuild the limit options.
- * Expected outcome: The three locked controls are disabled, and Auto-start AI's tip points at the Commanders button. With Fog of war off, Sight cues are unchecked, disabled, and tipped with the Fog-off sentence, on both paths. Read-only disables every control. Editable enables the others, and applies `matchTurnLimitChoice`: each turn limit before `currentTurn` is disabled, the city-hexes rule is disabled when no limit is left, and a passed limit choice moves to the first open one. The turn limit stays off for Deathmatch and the beat limit off for None.
+ * Expected outcome: The three locked controls are disabled, and Auto-start AI's tip points at the Commanders button. With Fog of war off, Sight cues are unchecked, disabled, and tipped with the Fog-off sentence, on both paths. With AI messages unchecked, the agreement dropdowns are disabled and tipped, on both paths, and keep their values. Read-only disables every control. Editable enables the others, and applies `matchTurnLimitChoice`: each turn limit before `currentTurn` is disabled, the city-hexes rule is disabled when no limit is left, and a passed limit choice moves to the first open one. The turn limit stays off for Deathmatch and the beat limit off for None.
  * Exceptions: None.
  */
 export function lockOptionControls(editable: boolean, currentTurn: number): void {
@@ -321,6 +324,7 @@ export function lockOptionControls(editable: boolean, currentTurn: number): void
   inputById('new-game-auto-start-checkbox')?.setAttribute('data-control-tooltip', AUTO_START_MATCH_TOOLTIP);
   if (!editable) {
     for (const control of popoverControls()) control.disabled = true;
+    syncAgreementSelectsWithAiMessages({ editable });
     lockSightCuesWhenFogOff();
     return;
   }
@@ -341,6 +345,7 @@ export function lockOptionControls(editable: boolean, currentTurn: number): void
   if (limit) lockTurnLimit(limit, victory?.value === CITY_HEXES_RULE, choice);
   const beatLimit = selectById(BEAT_LIMIT_SELECT_ID);
   if (beatLimit) beatLimit.disabled = selectById(AI_ONLY_SELECT_ID)?.value === 'none';
+  syncAgreementSelectsWithAiMessages({ editable });
   lockSightCuesWhenFogOff();
 }
 
@@ -376,6 +381,7 @@ export function readMatchOptionsUpdate(): MatchOptionsUpdate {
     aiOnlyBattles: readNewGameAiOnlyBattles(),
     aiOnlyBeatLimit: readNewGameAiOnlyBeatLimit(),
     sightCues: readNewGameSightCues(),
+    aiMessages: readNewGameAiMessages(),
     originBonusLevel,
     techBonusLevel,
     terrainBonusLevel,

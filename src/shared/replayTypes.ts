@@ -163,7 +163,7 @@ export interface ReplayStepView {
   /**
    * What the message dialog showed when this step began.
    *
-   * Contract: One entry per commander that has a strategy or a message at this step, in side order.
+   * Contract: One entry per commander that has a strategy, a broadcast, or a message at this step, in side order.
    * When to use: The message dialog.
    * Expected outcome: The dispatches, or an empty list.
    * Exceptions: None.

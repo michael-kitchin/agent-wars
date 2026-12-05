@@ -3,11 +3,12 @@
  *
  * Purpose: Later opponents update their own tab instead of replacing the dialog.
  * When to use: A draining pool read that has kept dispatches.
- * Expected outcome: Tabs start disabled. A dispatch enables and selects its tab. The panel shows Messages, one line per message that commander sent, then Strategy.
+ * Expected outcome: Tabs start disabled. A dispatch enables and selects its tab. The panel shows Messages, the commander's broadcast, one line per message that commander sent, then Strategy.
  * Exceptions: None. A missing toast is skipped.
  */
 
 import { buildAiStrategyToastSections } from '../../shared/aiStrategyToastContent';
+import { PROPAGANDA_ICON } from '../../shared/commanderPropaganda';
 import { dispatchMessagesInSideOrder, SIDE_MESSAGE_ARROW } from '../../shared/sideMessageView';
 import { sideDisplayName, type SideDisplaySeat } from '../../shared/sideNicknames';
 import {
@@ -85,6 +86,7 @@ export function showCommanderMessageTabs(
       ? applyCommanderMessage(tabState, {
           seatId: dispatch.seatId,
           strategy: dispatch.strategy,
+          propaganda: dispatch.propaganda ?? null,
           messages: dispatch.messages,
         })
       : noteCommanderConsultWithoutProse(tabState, dispatch.seatId);
@@ -144,7 +146,7 @@ function seatIsOutsideThisBattle(seatId: string, statuses: readonly CommanderSta
  *
  * Purpose: A tab click repaints the panel and restarts the 24 second timer.
  * When to use: `showFilledAiStrategyToast`, and a click on an enabled tab.
- * Expected outcome: A tablist and, when a tab is selected, one tabpanel. Each tab starts with that opponent's number flag. Disabled tabs stay disabled. Each message line starts with the arrow, then that side's flag and name. The first line is `1em` under Messages, and the lines sit against each other. The last line's bottom margin is the gap above Strategy. Side codes in message lines and in Strategy text show as display names, and a changed text carries its original as a tooltip.
+ * Expected outcome: A tablist and, when a tab is selected, one tabpanel. Each tab starts with that opponent's number flag. Disabled tabs stay disabled. A broadcast line, the megaphone and the broadcast in italics, comes directly under Messages. Each message line starts with the arrow, then that side's flag and name. The first line is `1em` under Messages or under the broadcast line, and the lines sit against each other. The last line's bottom margin is the gap above Strategy. Side codes in message lines and in Strategy text show as display names, and a changed text carries its original as a tooltip.
  * Exceptions: None. A missing host is skipped.
  */
 export function renderCommanderMessageTabs(target?: HTMLElement): void {
@@ -176,7 +178,11 @@ export function renderCommanderMessageTabs(target?: HTMLElement): void {
   host.append(list);
   const selected = state.tabs.find((tab) => tab.seatId === state.selectedSeatId);
   if (!selected?.enabled) return;
-  const sections = buildAiStrategyToastSections({ messages: selected.messages, strategy: selected.strategy });
+  const sections = buildAiStrategyToastSections({
+    messages: selected.messages,
+    strategy: selected.strategy,
+    propaganda: selected.propaganda,
+  });
   const absence = selected.fromAbsence ? selected.message : null;
   if (sections.length === 0 && !absence) return;
   const panel = document.createElement('div');
@@ -184,6 +190,15 @@ export function renderCommanderMessageTabs(target?: HTMLElement): void {
   const seats = S.gameState?.seats ?? [];
   for (const section of sections) {
     appendMapToastSectionHeader(panel, section.title);
+    if (section.lead) {
+      const lead = document.createElement('div');
+      lead.className = 'commander-propaganda-line';
+      lead.appendChild(document.createTextNode(`${PROPAGANDA_ICON} `));
+      const broadcast = document.createElement('em');
+      setSideCodeText(broadcast, { prefix: '', rawText: section.lead, seats, rawTooltip: true });
+      lead.appendChild(broadcast);
+      panel.appendChild(lead);
+    }
     if (section.bullets && section.bullets.length > 0) {
       for (const bullet of dispatchMessagesInSideOrder(section.bullets, (seatId) => seatOrder(seats, seatId))) {
         const item = document.createElement('div');
@@ -197,7 +212,7 @@ export function renderCommanderMessageTabs(target?: HTMLElement): void {
         item.appendChild(words);
         panel.appendChild(item);
       }
-    } else {
+    } else if (!section.lead) {
       const span = document.createElement('span');
       span.className = 'commander-message-body';
       setSideCodeText(span, { prefix: '', rawText: section.body, seats, rawTooltip: true });

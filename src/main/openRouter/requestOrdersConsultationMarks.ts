@@ -1,7 +1,7 @@
 /**
  * Stores that a consultation finished from the model's point of view.
  *
- * Purpose: The last-consultation turn, loss events, and the strategy note stay together.
+ * Purpose: The last-consultation turn, loss events, the strategy note, and the broadcast stay together.
  * When to use: A finished consult and a consult that stopped on the tool-round budget.
  * Expected outcome: The seat's last consultation turn is this turn. A tactical note uses the battle id.
  * Exceptions: Propagates database errors from the note write.
@@ -16,10 +16,12 @@ import {
 } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { markSideMessagesSeen } from '../gameDb/sideMessageStore';
+import { upsertCommanderPropaganda } from '../gameDb/commanderPropagandaStore';
+import { cleanPropagandaText } from '../../shared/commanderPropaganda';
 import { readMatchId } from '../gameDb/gameConfigKv';
 import { logDebug, logError, logTrace } from '../logger';
 import { getMatchGeneration } from '../matchGeneration';
-import { recordCommanderStrategy, stepForConsult } from '../recorder/matchRecordingEvents';
+import { recordCommanderPropaganda, recordCommanderStrategy, stepForConsult } from '../recorder/matchRecordingEvents';
 import type { ConsultTelemetry, ConsultTelemetryOutcome } from './consultTelemetry';
 import type { RequestOrdersError } from './requestOrdersFlowTypes';
 
@@ -73,7 +75,7 @@ export function consultStillOnOpenMatch(matchIdAtStart: string | null, generatio
  *
  * Purpose: Event-driven consultation and the strategy note need the same turn stamp.
  * When to use: After a parsed envelope, and when the tool budget ends the consult.
- * Expected outcome: Strategic notes use an empty battle id. Tactical notes use the battle's turn. The strategy event is skipped when New or Load has replaced this consult's match.
+ * Expected outcome: Strategic notes use an empty battle id. Tactical notes use the battle's turn. The strategy event and the broadcast are skipped when New or Load has replaced this consult's match. A blank broadcast stores nothing.
  * Exceptions: Propagates database errors.
  */
 export function markSuccessfulConsultation(args: {
@@ -81,6 +83,15 @@ export function markSuccessfulConsultation(args: {
   readonly turnNumber: number;
   readonly tacticalBattle: TacticalBattleSnapshot | undefined;
   readonly strategyText?: string | null;
+  /**
+   * The commander's broadcast for this step.
+   *
+   * Contract: Omit it, or pass null or blank, when the reply carried none.
+   * When to use: The orders flow, with the parsed `propaganda` field.
+   * Expected outcome: A non-empty broadcast is stored and recorded when this consult still belongs to the open match. A storage failure is logged and does not fail the consult.
+   * Exceptions: None.
+   */
+  readonly propagandaText?: string | null;
   /**
    * The match id at the start of the consult.
    *
@@ -135,5 +146,38 @@ export function markSuccessfulConsultation(args: {
       seatId: args.seatId,
       strategy: args.strategyText ?? '',
     });
+    storeBroadcast(args);
   }
+}
+
+/**
+ * Stores and records one consult's broadcast.
+ *
+ * Purpose: The broadcast is keyed by the consult's step, the strategic turn in both theaters, with the battle id and beat in a battle.
+ * When to use: Inside `markSuccessfulConsultation`, only for a consult still on the open match.
+ * Expected outcome: One row and one recording event for a non-empty broadcast. Nothing for a blank one.
+ * Exceptions: None. A storage failure is logged by length and seat only, and the recording event is skipped.
+ */
+function storeBroadcast(args: {
+  readonly seatId: AiSeatId;
+  readonly turnNumber: number;
+  readonly tacticalBattle: TacticalBattleSnapshot | undefined;
+  readonly propagandaText?: string | null;
+}): void {
+  const body = cleanPropagandaText(args.propagandaText);
+  if (body === '') return;
+  try {
+    upsertCommanderPropaganda(gameDbOps, {
+      seatId: args.seatId,
+      scope: args.tacticalBattle ? 'tactical' : 'strategic',
+      turnNumber: args.turnNumber,
+      battleId: args.tacticalBattle?.battleId ?? '',
+      beatNumber: args.tacticalBattle?.tacticalTurnNumber ?? 0,
+      body,
+    });
+  } catch (err) {
+    logError('requestOrdersConsultationMarks storeBroadcast failed', { seatId: args.seatId, length: body.length, err });
+    return;
+  }
+  recordCommanderPropaganda({ step: stepForConsult(args.turnNumber, args.tacticalBattle), seatId: args.seatId, propaganda: body });
 }

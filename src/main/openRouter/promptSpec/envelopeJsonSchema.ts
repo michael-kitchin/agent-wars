@@ -417,6 +417,7 @@ function callbackRowSchema(gates: EnvelopeGates): Record<string, unknown> {
 function envelopeFieldSchema(field: string, gates: EnvelopeGates): Record<string, unknown> {
   switch (field) {
     case 'strategy':
+    case 'propaganda':
       return { ...STRING_SCHEMA };
     case 'orders':
       return arraySchema(orderRowSchema(gates));
@@ -482,14 +483,14 @@ function envelopeFieldSchema(field: string, gates: EnvelopeGates): Record<string
  *
  * Purpose: Constrains the final reply to the envelope the system prompt teaches.
  * When to use: Once per consultation for models that support structured outputs.
- * Expected outcome: Fields in `envelopeFieldsForGates` order; `strategy` and `orders` required, plus `exitBattle` when offered and `posture` when offered.
+ * Expected outcome: Fields in `envelopeFieldsForGates` order; `strategy`, `propaganda`, and `orders` required, plus `exitBattle` when offered and `posture` when offered.
  * Exceptions: Throws only if the envelope field list contains a field with no schema.
  */
 export function buildOrdersEnvelopeResponseFormat(gates: EnvelopeGates): Record<string, unknown> {
   const fields = envelopeFieldsForGates(gates);
   logDebug('promptSpec buildOrdersEnvelopeResponseFormat', { ...gates, fieldCount: fields.length });
   const properties = Object.fromEntries(fields.map((field) => [field, envelopeFieldSchema(field, gates)]));
-  const required = ['strategy', 'orders'];
+  const required = ['strategy', 'propaganda', 'orders'];
   if (gates.includeExitBattle === true) required.push('exitBattle');
   if (fields.includes('posture')) required.push('posture');
   return {

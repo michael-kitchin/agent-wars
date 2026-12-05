@@ -28,20 +28,19 @@ import {
  *
  * Purpose: Battle prompts keep a single engage priority instead of the five strategic goals.
  * When to use: `buildContextCoaching` in tactical mode.
- * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while the talk stage is enabled, and leaves the agreement text out of them unless `sideAgreementsShownInBattle` is true.
+ * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules, which are left out with no blank line while AI messages are off. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while the talk stage is enabled, and leaves the agreement text out of them unless `sideAgreementsShownInBattle` is true.
  * Exceptions: None.
  */
 export function buildTacticalContextCoaching(gates: CoachingGates): string {
   const doctrine = buildDoctrineBlock(gates.doctrine ?? 'balanced', gates.campaignEnabled === true);
   logTrace('promptSpec buildTacticalContextCoaching', { doctrineBlock: doctrine.length > 0 });
   const doctrineLine = doctrine.length > 0 ? `\n${doctrine}` : '';
-  return `${TACTICAL_PRIORITY_BLOCK}
-${buildStrategyBlock('tactical')}${doctrineLine}
-${sideMessageRuleBlock({
+  const messageRules = sideMessageRuleBlock({
     talkStageEnabled: isTalkStageEnabled(),
     battleTruce: gates.includeExitBattle === true && isTalkStageEnabled(),
     battleAgreements: sideAgreementsShownInBattle(),
-  })}`;
+  });
+  return [TACTICAL_PRIORITY_BLOCK, `${buildStrategyBlock('tactical')}${doctrineLine}`, messageRules].filter((part) => part.length > 0).join('\n');
 }
 
 /**

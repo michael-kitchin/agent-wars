@@ -1,3 +1,4 @@
+import { COMMANDER_PROPAGANDA_TABLE_DDL } from './commanderPropagandaTable';
 import { MATCH_RECORDS_TABLE_DDL } from './matchRecordsTable';
 import { SIDE_AGREEMENT_TABLE_DDL } from './sideAgreementTable';
 import { SIDE_MESSAGE_TABLES_DDL } from './sideMessageTables';
@@ -265,6 +266,8 @@ export function getFullDdl(): string {
 
     ${SIDE_MESSAGE_TABLES_DDL}
 
-    ${SIDE_AGREEMENT_TABLE_DDL}
+    ${SIDE_AGREEMENT_TABLE_DDL};
+
+    ${COMMANDER_PROPAGANDA_TABLE_DDL};
   `;
 }

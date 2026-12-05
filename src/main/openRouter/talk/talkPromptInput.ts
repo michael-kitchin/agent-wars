@@ -8,6 +8,7 @@
  */
 
 import { logError, logTrace } from '../../logger';
+import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { isFogOfWarEnabled } from '../../gameDb/fogState';
 import { readVictorySettings } from '../../gameDb/gameConfigKv';
@@ -33,6 +34,8 @@ import { readSideAgreementAvailability } from '../../sideAgreements/sideAgreemen
 import { readSideAgreementLimitRows } from '../../sideAgreements/sideAgreementLimitRows';
 import { readHoldAutomaticFireAgainstListedTurns } from '../../gameDb/holdAutomaticFireAgainstMemory';
 import { buildCityHexStandingsBody } from '../cityHexStandingsText';
+import { battleOpponentSeatId } from './battleOpponentSeat';
+import { readPropagandaSectionText } from './propagandaSection';
 import { buildBattleTruceText } from './battleTruceText';
 import { buildHoldAutomaticFireAgainstText, type HoldAutomaticFireAgainstSide } from './holdAutomaticFireAgainstText';
 import { formatSideAgreementLimits } from './sideAgreementLimitText';
@@ -42,16 +45,12 @@ import type { TalkPromptInput, TalkPromptSide, TalkPromptThread } from './talkPr
 /**
  * The other owner in a battle, when that owner is a seat.
  *
- * Purpose: Both battle prompts name who this commander is fighting and show the truce with that side.
+ * Purpose: Callers that import it from here keep working. The lookup lives in `battleOpponentSeat.ts` so the Broadcasts section can use it without a cycle.
  * When to use: A talk call or an orders consult inside a battle.
  * Expected outcome: The other seat, or null when the other owner is Neutral or missing.
  * Exceptions: None.
  */
-export function battleOpponentSeatId(seatId: AiSeatId, battle: TacticalBattleSnapshot): SeatId | null {
-  logTrace('talkPromptInput battleOpponentSeatId', { seatId, battleId: battle.battleId });
-  const parties = [battle.leadPartyId, battle.opposingPartyId].filter((id): id is SeatId => typeof id === 'string' && isSeatId(id));
-  return parties.find((id) => id !== seatId) ?? null;
-}
+export { battleOpponentSeatId };
 
 /**
  * One roster row as a side in the talk table.
@@ -135,10 +134,14 @@ export function readSideMessageThreads(seatId: AiSeatId): TalkPromptThread[] {
  *
  * Purpose: An older unread message stays unread, and it does not by itself request another orders consult, because the line limit keeps it out of the prompt.
  * When to use: The post-resolution decision, after the talk round has closed.
- * Expected outcome: The number of lines `readSideMessageThreads` marks new. Zero when every visible line has been seen.
+ * Expected outcome: The number of lines `readSideMessageThreads` marks new. Zero when every visible line has been seen, and zero while AI messages are off, so no message requests a consult.
  * Exceptions: Propagates a SQLite error from the message tables.
  */
 export function countUnreadPromptMessages(seatId: AiSeatId): number {
+  if (!areAiMessagesEnabled()) {
+    logTrace('talkPromptInput countUnreadPromptMessages', { seatId, count: 0, aiMessagesEnabled: false });
+    return 0;
+  }
   const count = readSideMessageThreads(seatId).reduce((sum, thread) => sum + thread.lines.filter((line) => line.isNew).length, 0);
   logTrace('talkPromptInput countUnreadPromptMessages', { seatId, count });
   return count;
@@ -353,7 +356,7 @@ function readAgreementLimitsText(args: {
  *
  * Purpose: `requestTalk` does not assemble SQL itself. In a battle, only the two sides fighting talk to each other, so a beat does not flood the sides that are not in it.
  * When to use: Once per talk call, before the model is called.
- * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. On the world map the input also carries the kinds of agreement the match offers and the commander's limits text. When the match offers no kind, the views and the limits text are null and neither is read. The input carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
+ * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. On the world map the input also carries the kinds of agreement the match offers and the commander's limits text. When the match offers no kind, the views and the limits text are null and neither is read. The input carries the Broadcasts section when any commander has a broadcast. It also carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
  * Exceptions: Propagates a SQLite error.
  */
 export function readTalkPromptInput(args: {
@@ -419,6 +422,7 @@ export function readTalkPromptInput(args: {
         : readAgreementLimitsText({ seatId: args.seatId, turnNumber: args.turnNumber, otherSeatIds: addressableSeatIds, sides }),
       standingsText: args.battle ? null : readCityHexStandingsText({ seatId: args.seatId, turnNumber: args.turnNumber }),
       holdAutomaticFireAgainstText: readHoldAutomaticFireAgainstText({ seatId: args.seatId, sides, turnNumber: args.turnNumber, battle: args.battle }),
+      broadcasts: readPropagandaSectionText({ seatId: args.seatId, inBattle: args.battle !== null, headingLevel: 2 }),
     },
     addressableSeatIds,
     sideCodes,

@@ -23,6 +23,7 @@ import { normalizeAirDropOrders } from './airDropOrderRows';
 import { expandGroupedActorEntries, normalizeOrderEntries } from './orderEntryNormalization';
 import type { ParsedOrdersResponse } from './orderResponseTypes';
 import { parseHoldAutomaticFireAgainstChoice } from './holdAutomaticFireAgainstParsing';
+import { readPropagandaField } from './propagandaReplyField';
 /**
  * Documents the `MemoryUpdateItem` interface as a named contract surface (export interface MemoryUpdateItem).
 
@@ -574,9 +575,7 @@ export function parseOrdersResponse(
           continue;
         }
         if (obj.strategy != null && typeof obj.strategy !== 'string') {
-          logDebug('openRouter parseOrdersResponse: non-string strategy coerced to empty', {
-            strategyType: typeof obj.strategy,
-          });
+          logDebug('openRouter parseOrdersResponse: non-string strategy coerced to empty', { strategyType: typeof obj.strategy });
         }
         const strategy = typeof obj.strategy === 'string' ? obj.strategy.trim() : '';
         const exitBattle = obj.exitBattle === true;
@@ -654,7 +653,7 @@ export function parseOrdersResponse(
           ferryOrders: normalizedFerryOrders.ferryOrders,
           airDropOrders: normalizedAirDrops.airDropOrders,
           missileLaunches: normalizedMissileLaunches.missileLaunches,
-          strategy,
+          strategy, propaganda: readPropagandaField(obj),
           exitBattle,
           callbacks: callbacks.length > 0 ? callbacks : undefined,
           memoryUpdates: memoryUpdates.length > 0 ? memoryUpdates : undefined,

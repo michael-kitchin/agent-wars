@@ -148,11 +148,12 @@ export interface EnvelopeGates {
  *
  * Purpose: The include/omit matrix in assembly-contract.md section 5.1.
  * When to use: Iterate this when assembling a header, an example object, or a repair schema.
- * Expected outcome: `callbacks` follows `missileLaunches` and precedes memory and production.
+ * Expected outcome: `propaganda` follows `strategy`. `callbacks` follows `missileLaunches` and precedes memory and production.
  * Exceptions: None.
  */
 export const ENVELOPE_FIELD_ORDER: readonly string[] = [
   'strategy',
+  'propaganda',
   'orders',
   'exitBattle',
   'airStrikes',
@@ -172,14 +173,14 @@ export const ENVELOPE_FIELD_ORDER: readonly string[] = [
 /**
  * Fields always present in the envelope regardless of roster or tool flags.
  *
- * Purpose: `strategy` and `orders` are mandatory; `callbacks` is always offered so
+ * Purpose: `strategy`, `propaganda`, and `orders` are mandatory; `callbacks` is always offered so
  * omitting it can clear the subscription list. `holdAutomaticFireAgainst` is offered on every consult so a commander
  * can set the list in either theater.
  * When to use: Inside `envelopeFieldsForGates`.
- * Expected outcome: These four keys appear in every returned list, in canonical order.
+ * Expected outcome: These five keys appear in every returned list, in canonical order.
  * Exceptions: None.
  */
-const ALWAYS_PRESENT_FIELDS: ReadonlySet<string> = new Set(['strategy', 'orders', 'callbacks', 'holdAutomaticFireAgainst']);
+const ALWAYS_PRESENT_FIELDS: ReadonlySet<string> = new Set(['strategy', 'propaganda', 'orders', 'callbacks', 'holdAutomaticFireAgainst']);
 
 /**
  * Tactical prohibition on standing-order actions, worded once for the envelope and the opening message.
@@ -432,6 +433,7 @@ export function buildRepairSchemaText(gates: EnvelopeGates): string {
         : STRATEGIC_REPAIR_ORDERS_WITHOUT_STANDING;
   for (const field of fields) {
     if (field === 'strategy') example.strategy = '...';
+    else if (field === 'propaganda') example.propaganda = '...';
     else if (field === 'orders') example.orders = orders;
     else if (field === 'exitBattle') example.exitBattle = false;
     else if (field === 'airStrikes') {

@@ -98,6 +98,15 @@ export type ParsedOrdersResponse = {
    */
   strategy?: string;
   /**
+   * The commander's broadcast to its own people.
+   *
+   * Contract: The cleaned text, empty when the reply sent none or sent a non-string value.
+   * When to use: Storing and recording the broadcast after a successful consult.
+   * Expected outcome: At most the broadcast character limit, one line.
+   * Exceptions: None.
+   */
+  propaganda?: string;
+  /**
    * Whether this commander asked to leave an AI-only battle.
    *
    * Contract: True only when the envelope field is boolean true. Missing and every other value are false.

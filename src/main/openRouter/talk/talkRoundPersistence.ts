@@ -8,6 +8,7 @@
  */
 
 import { logDebug, logError } from '../../logger';
+import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
 import { gameDbOps, getDbHandle, hasDbHandle } from '../../gameDb/dbConnection';
 import { readSeatRoster } from '../../gameDb/seatRosterStore';
 import { writeSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
@@ -39,7 +40,7 @@ function activeSeatIds(): Set<string> {
  *
  * Purpose: The orders stage reads these rows as soon as the round's promise resolves.
  * When to use: From the round's close, with the generation captured when the round opened.
- * Expected outcome: A map of stored messages per seat. A strategic reply's agreements are stored in the same transaction, after its stances, under the match's agreement limits. Each seat that spoke in a strategic round has its note of unrecorded agreements replaced, and removed when nothing was left out. Nothing is written when the generation has moved or the database is not open. A message whose recipient has left is skipped.
+ * Expected outcome: A map of stored messages per seat. A strategic reply's agreements are stored in the same transaction, after its stances, under the match's agreement limits. Each seat that spoke in a strategic round has its note of unrecorded agreements replaced, and removed when nothing was left out. Nothing is written when the generation has moved, the database is not open, or AI messages were turned off while the round ran. A message whose recipient has left is skipped.
  * Exceptions: None. A failure rolls back and returns an empty map.
  */
 export function persistTalkRound(
@@ -49,6 +50,10 @@ export function persistTalkRound(
 ): ReadonlyMap<AiSeatId, readonly StoredTalkMessage[]> {
   logDebug('talkRoundPersistence persistTalkRound', { stepTurn: step.turnNumber, seatCount: results.size, matchGenerationAtOpen });
   if (!hasDbHandle() || getMatchGeneration() !== matchGenerationAtOpen) return new Map();
+  if (!areAiMessagesEnabled()) {
+    logDebug('talkRoundPersistence persistTalkRound skipped', { aiMessagesEnabled: false });
+    return new Map();
+  }
   const ownTransaction = getDbHandle()?.inTransaction !== true;
   try {
     if (ownTransaction) gameDbOps.run('BEGIN');

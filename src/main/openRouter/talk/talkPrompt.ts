@@ -330,6 +330,15 @@ export interface TalkPromptInput {
    * Exceptions: None.
    */
   readonly holdAutomaticFireAgainstText?: string | null;
+  /**
+   * The Broadcasts section, at the talk prompt's second heading level.
+   *
+   * Contract: Text from `readPropagandaSectionText`, headed `## Broadcasts`. Null when no commander has a broadcast to show.
+   * When to use: Placed directly before the Messages section of the situation text.
+   * Expected outcome: The text, or no section.
+   * Exceptions: None.
+   */
+  readonly broadcasts: string | null;
 }
 
 /**
@@ -389,7 +398,7 @@ export function formatStanceScores(trust: number | null, threat: number | null):
  *
  * Purpose: The user message carries the turn, the sides, the last plan, and the messages this commander may see.
  * When to use: The user message of a talk call.
- * Expected outcome: The diplomacy heading, the sides table, the Standings section when there is standings text, the Your agreements section when `input.agreements` is not null, ending with the limits text when there is one, the Agreements and last beat section when a battle has truce text, headed Last beat when `input.battle.agreementsShown` is false, the Holding automatic fire section when there is automatic-fire text, the last plan, the recent-turns section when it is not empty, and the message threads.
+ * Expected outcome: The diplomacy heading, the sides table, the Standings section when there is standings text, the Your agreements section when `input.agreements` is not null, ending with the limits text when there is one, the Agreements and last beat section when a battle has truce text, headed Last beat when `input.battle.agreementsShown` is false, the Holding automatic fire section when there is automatic-fire text, the last plan, the recent-turns section when it is not empty, the Broadcasts section when there is one, and the message threads.
  * Exceptions: None.
  */
 export function buildTalkSituationText(input: TalkPromptInput): string {
@@ -423,7 +432,8 @@ export function buildTalkSituationText(input: TalkPromptInput): string {
   if (input.holdAutomaticFireAgainstText) blocks.push(`## Holding automatic fire\n${input.holdAutomaticFireAgainstText}`);
   blocks.push(`## Your last plan\n${input.lastStrategy ?? '(none yet)'}`);
   if (input.recentTurnsSection.trim().length > 0) blocks.push(input.recentTurnsSection.trim());
-  blocks.push(`## Messages\n${formatSideMessageThreads(input.threads, input.sides, 3)}`);
+  if (input.broadcasts !== null) blocks.push(input.broadcasts);
+  blocks.push(`## Messages\n\n${formatSideMessageThreads(input.threads, input.sides, 3)}`);
   return blocks.join('\n\n');
 }
 

@@ -427,6 +427,15 @@ aiOnlyBeatLimit?: number | null;
    */
 sightCues?: boolean;
     /**
+   * Whether sides may message each other and make agreements.
+   *
+   * Contract: Stored as `game_config.ai_messages`. A missing row, from an older save, reads as true.
+   * When to use: The Game Options dialog and the chat panel, to show the live match's setting.
+   * Expected outcome: The stored choice on every snapshot read from an open match.
+   * Exceptions: Absent on an empty snapshot and on one built before this field existed. Readers treat a missing value as on.
+   */
+aiMessages?: boolean;
+    /**
    * Why the match ended.
    *
    * Contract: Absent while the match is still being played. One of last side standing, the turn limit, a mutual wipe, or the human ending the match.

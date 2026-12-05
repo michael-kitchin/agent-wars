@@ -18,9 +18,11 @@ import { weatherBonusLevelOf } from '../../shared/weatherBonusRules';
 import { AI_SEAT_IDS, HUMAN_SEAT_ID } from '../../shared/seatIds';
 import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../shared/sideAgreementOptions';
 import { SIGHT_CUE_SEEN_UNITS_CONFIG_KEY, SIGHT_CUES_CONFIG_KEY } from '../../shared/sightCueSettings';
+import { stageHumanSideMessage } from '../sideMessages/humanSideMessages';
 import { dbGetAll, dbRun, getGameState, getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../gameDb';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { gameDbOps } from './dbConnection';
+import { readAiMessagesEnabled } from './gameConfigKv';
 import { selectGameConfigValue, upsertGameConfigValue } from './gameConfigRows';
 import { validateMatchOptionsUpdate, writeMatchOptions } from './matchOptionsWrite';
 import { readSideAgreementLimitNote, writeSideAgreementLimitNote } from './sideAgreementLimitNotes';
@@ -41,6 +43,7 @@ const BASE_UPDATE: MatchOptionsUpdate = {
   aiOnlyBattles: 'balanced',
   aiOnlyBeatLimit: 30,
   sightCues: true,
+  aiMessages: true,
   originBonusLevel: 'off',
   techBonusLevel: 'off',
   terrainBonusLevel: 'off',
@@ -138,6 +141,7 @@ test('a valid update stores every value, the snapshot reads it back, and the sta
       aiOnlyBattles: 'random',
       aiOnlyBeatLimit: null,
       sightCues: false,
+      aiMessages: true,
       originBonusLevel: 'high',
       techBonusLevel: 'low',
       terrainBonusLevel: 'high',
@@ -198,6 +202,7 @@ test('a bad value of any field is refused', () => {
     assertRefused({ ...BASE_UPDATE, aiOnlyBattles: 'sometimes' });
     assertRefused({ ...BASE_UPDATE, aiOnlyBeatLimit: 25 });
     assertRefused({ ...BASE_UPDATE, sightCues: 'yes' });
+    assertRefused({ ...BASE_UPDATE, aiMessages: 'yes' });
     assertRefused({ ...BASE_UPDATE, weatherBonusLevel: 'extreme' });
     assertRefused(null);
   });
@@ -298,5 +303,52 @@ test('a changed agreement choice is stored with the other options', () => {
     const changed = { ...DEFAULT_SIDE_AGREEMENT_OPTIONS, joint_action: 'off' } as const;
     assert.equal(applyUpdate({ ...BASE_UPDATE, sideAgreementOptions: changed }).ok, true);
     assert.deepEqual(readSideAgreementOptions(gameDbOps), changed);
+  });
+});
+
+test('turning AI messages off stores 0 and deletes staged drafts', () => {
+  withMatch('aw-match-options-ai-messages-off-', () => {
+    assert.equal(stageHumanSideMessage(AI_SEAT_IDS[0], 'a draft').success, true);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'staged'").length, 1);
+    assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: false }).ok, true);
+    assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '0');
+    assert.equal(readAiMessagesEnabled(gameDbOps), false);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'staged'").length, 0);
+  });
+});
+
+test('turning AI messages back on keeps sent messages and marks the unread ones seen', () => {
+  withMatch('aw-match-options-ai-messages-on-', () => {
+    dbRun(
+      `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
+       VALUES (?, ?, 'sent', 'delivered', 'strategic', 1, '', 0, 0)`,
+      [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
+    );
+    assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: false }).ok, true);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 1);
+    assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: true }).ok, true);
+    assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '1');
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'sent'").length, 1);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 0);
+  });
+});
+
+test('a write that leaves AI messages on keeps unread messages unread', () => {
+  withMatch('aw-match-options-ai-messages-stay-on-', () => {
+    dbRun(
+      `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
+       VALUES (?, ?, 'sent', 'delivered', 'strategic', 1, '', 0, 0)`,
+      [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
+    );
+    assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: true }).ok, true);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 1);
+  });
+});
+
+test('a non-boolean AI messages choice is refused', () => {
+  withMatch('aw-match-options-ai-messages-refused-', () => {
+    const before = configRows();
+    assert.deepEqual(applyUpdate({ ...BASE_UPDATE, aiMessages: 'yes' }), { ok: false, reason: 'The AI messages choice must be on or off.' });
+    assert.deepEqual(configRows(), before);
   });
 });

@@ -88,7 +88,7 @@ export function chatNamedSeatKey(seatIds: readonly string[], nameOf: (seatId: st
  *
  * Purpose: Playback, the map toast, an unloaded match, automatic turns, and replay each hide the panel on their own.
  * When to use: `syncChatPanelVisibility`.
- * Expected outcome: True only when a match is loaded, playback is idle, the map toast is hidden, the auto-advance checkbox is off, and replay is off.
+ * Expected outcome: True only when a match is loaded, playback is idle, the map toast is hidden, the auto-advance checkbox is off, replay is off, and AI messages are on.
  * Exceptions: None.
  */
 export function chatPanelShouldShow(input: {
@@ -97,6 +97,8 @@ export function chatPanelShouldShow(input: {
   readonly mapToastShowing: boolean;
   readonly autoAdvance: boolean;
   readonly replayActive: boolean;
+  /** Contract: the match's AI messages choice. With it off there is nobody to message, so the panel stays hidden. */
+  readonly aiMessages: boolean;
 }): boolean {
-  return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive;
+  return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive && input.aiMessages;
 }

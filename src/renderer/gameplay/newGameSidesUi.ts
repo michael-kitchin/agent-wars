@@ -34,6 +34,7 @@ import { MIN_SEATS } from '../../shared/seatIds';
 import { AI_SEAT_KIND } from '../../shared/seatRoster';
 import { closeNewGameOptionsPopover } from './newGameOptionsPopover';
 import { readNewGameAiOnlyBeatLimit } from './newGameBeatLimitUi';
+import { readNewGameAiMessages } from './newGameAiMessagesUi';
 import { bindNewGameVictory, readNewGameAiOnlyBattles, readNewGameSightCues, readNewGameVictory, renderNewGameVictory, resetNewGameVictory } from './newGameVictoryUi';
 import { newGameButtonTooltipText, newGameCommanderTooltipText } from '../chrome/controlTooltipText';
 import { cachedScenarioHomeRegionNames } from './newGameRegionUi';
@@ -258,6 +259,7 @@ export function readNewGameSeatsStart(): {
   readonly aiOnlyBattles: ReturnType<typeof readNewGameAiOnlyBattles>;
   readonly aiOnlyBeatLimit: ReturnType<typeof readNewGameAiOnlyBeatLimit>;
   readonly sightCues: ReturnType<typeof readNewGameSightCues>;
+  readonly aiMessages: ReturnType<typeof readNewGameAiMessages>;
   readonly blocked: string | null;
 } {
   const blocked = startBlockedReason(sidesState);
@@ -269,6 +271,7 @@ export function readNewGameSeatsStart(): {
     aiOnlyBattles: readNewGameAiOnlyBattles(),
     aiOnlyBeatLimit: readNewGameAiOnlyBeatLimit(),
     sightCues: readNewGameSightCues(),
+    aiMessages: readNewGameAiMessages(),
     blocked,
   };
 }

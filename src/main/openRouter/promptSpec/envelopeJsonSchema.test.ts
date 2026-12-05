@@ -197,6 +197,8 @@ function testStrategicFieldOrderAndClosure(): void {
   const schema = envelopeSchema(STRATEGIC_ALL_ON);
   assert.deepEqual(Object.keys(asRecord(schema.properties, 'properties')), [...envelopeFieldsForGates(STRATEGIC_ALL_ON)]);
   assertEveryObjectClosed(schema, 'schema');
+  assert.deepEqual(asRecord(asRecord(schema.properties, 'properties').propaganda, 'propaganda'), { type: 'string' });
+  assert.ok((schema.required as string[]).includes('propaganda'));
 }
 
 /**
@@ -224,6 +226,8 @@ function testTacticalDropsStrategicOnlySurface(): void {
   assert.ok(!events.includes('unit_arrived'));
   assert.ok(!('memoryUpdates' in properties));
   assert.ok(!('productionOrders' in properties));
+  assert.deepEqual(asRecord(properties.propaganda, 'propaganda'), { type: 'string' });
+  assert.ok((envelopeSchema(TACTICAL).required as string[]).includes('propaganda'));
 }
 
 /**

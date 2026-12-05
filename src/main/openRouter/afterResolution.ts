@@ -141,14 +141,14 @@ export interface AfterResolutionResult {
    */
 consulted: boolean;
     /**
-   * The strategy prose the model returned.
+   * The strategy prose, and `propaganda` the broadcast to the commander's own people, that the model returned.
    *
-   * Contract: Omitted when the model returned none.
-   * When to use: The Ready result and the strategy toast.
-   * Expected outcome: The model's strategy text, or absent.
+   * Contract: Each is omitted when the model returned none.
+   * When to use: The Ready result, the strategy toast, and the pool dispatch, which carries the broadcast to the message dialog.
+   * Expected outcome: The model's text, or absent.
    * Exceptions: None.
    */
-strategy?: string;
+strategy?: string; propaganda?: string;
   /**
    * How many times each tool group ran during the consult.
    *
@@ -375,7 +375,7 @@ export async function afterResolution(
         });
         return {
           consulted: true,
-          strategy: result.strategy,
+          strategy: result.strategy, propaganda: result.propaganda,
           toolInvocationCounts: result.toolInvocationCounts,
           ...(typeof result.cost === 'number' && Number.isFinite(result.cost) ? { cost: result.cost } : {}),
         };
@@ -509,14 +509,14 @@ export interface AfterTacticalBeatResolutionResult {
    */
   tacticalOpponentPlan?: TacticalOpponentPlanPayload;
   /**
-   * Optional short natural-language strategy summary from the tactical consultation.
+   * Optional short natural-language strategy summary from the tactical consultation, and `propaganda` the broadcast to the commander's own people.
    *
-   * Contract: Opaque diagnostic text for logs or UI; not authoritative for game rules.
-   * When to use: When the adapter exposes strategy text alongside tool results.
-   * Expected outcome: Undefined when the model did not emit strategy content.
+   * Contract: Opaque text for logs or UI; not authoritative for game rules.
+   * When to use: When the adapter exposes strategy text alongside tool results. The broadcast goes to the pool dispatch, which carries it to the message dialog.
+   * Expected outcome: Each is undefined when the model did not emit it.
    * Exceptions: None.
    */
-  strategy?: string;
+  strategy?: string; propaganda?: string;
   /**
    * Tool invocation counts for the tactical consultation pass, when collected.
    *
@@ -718,7 +718,7 @@ export async function afterTacticalBeatResolution(
       return {
         consulted: true,
         tacticalOpponentPlan,
-        strategy: result.strategy,
+        strategy: result.strategy, propaganda: result.propaganda,
         toolInvocationCounts: result.toolInvocationCounts,
         attachTacticalOpponentPlanToIpc: true,
         ...(typeof result.cost === 'number' && Number.isFinite(result.cost) ? { cost: result.cost } : {}),

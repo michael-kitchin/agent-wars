@@ -31,6 +31,7 @@ const VALID_UPDATE: MatchOptionsUpdate = {
   aiOnlyBattles: 'none',
   aiOnlyBeatLimit: 20,
   sightCues: true,
+  aiMessages: true,
   originBonusLevel: 'low',
   techBonusLevel: 'off',
   terrainBonusLevel: 'off',

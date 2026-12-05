@@ -16,6 +16,7 @@ import { getSeatRoster } from '../gameDb';
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
 import { listSentSideMessages, listStagedSideMessages, type SideMessageRow } from '../gameDb/sideMessageStore';
 import { logDebug, logError, logTrace } from '../logger';
+import { areAiMessagesEnabled } from '../sideMessages/aiMessagesGate';
 import { cancelStagedHumanSideMessage, stageHumanSideMessage, type StageSideMessageResult } from '../sideMessages/humanSideMessages';
 
 /**
@@ -69,7 +70,7 @@ function viewFromRow(row: SideMessageRow): SideMessageView {
  *
  * Purpose: The history lists every message between every side. Fog and observing do not remove one. A commander's prompt still uses `sideMessageVisibleTo`.
  * When to use: `game:readSideMessages`.
- * Expected outcome: Every sent message, oldest first, the viewer's drafts, and the AI sides still in the match. An observer gets the same messages and cannot send. A closed database returns the empty snapshot.
+ * Expected outcome: Every sent message, oldest first, the viewer's drafts, and the AI sides still in the match. An observer gets the same messages and cannot send. While AI messages are off, nobody can send. A closed database returns the empty snapshot.
  * Exceptions: None. A closed database does not touch the store.
  */
 export function buildSideMessageThreadSnapshot(): SideMessageThreadSnapshot {
@@ -91,7 +92,7 @@ export function buildSideMessageThreadSnapshot(): SideMessageThreadSnapshot {
   });
   return {
     viewerSeatId,
-    canSend: viewerSeatId !== null && recipientSeatIds.length > 0,
+    canSend: viewerSeatId !== null && recipientSeatIds.length > 0 && areAiMessagesEnabled(),
     recipientSeatIds,
     messages,
     staged,

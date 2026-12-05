@@ -93,15 +93,19 @@ The opening message does **not** carry game rules. Production doctrine, cap rule
 4. **Content contract.** Three clauses: the previous response was not parseable JSON; reply with compact JSON only, with no prose, no markdown, no code fences, and no extra whitespace; use exactly this top-level object schema, with the schema inlined. Plus two constraints that are shape, not rules: never a top-level array, and omit optional arrays when empty. It must not teach a game rule, must not re-explain any action's meaning, and must not introduce a field the mode forbids.
 5. **Legacy field names.** The request states that only the `orders` array is accepted and that the legacy top-level movement and ranged-attack arrays are not. This is a restatement of the envelope contract's own invalid-output rule, worded identically, and is the only duplication permitted here because unparseable output is frequently exactly that mistake.
 
-When the model supports structured outputs and the developer flag `AGENT_WARS_DISABLE_STRUCTURED_OUTPUTS` is not set, the closed envelope schema and the response-healing plugin go on every tool round, on every round of a consultation that offers no tools, on the final orders call, and on the repair call. The schema lists only the taught fields, gated the same way as the envelope text. Each `orders[]` item is a bare `anyOf`. A move, transport move, or disembark without a `destination` does not fit, an `assign_order` without `order` does not fit, and `ranged_attack` is two closed rows, so it must match either the hex-target row or the unit-target row. An `airStrikes[]` item is the same kind of union, so a strike must carry `targetType` and exactly one target key. A `memoryUpdates[]` item is a bare `anyOf`: a write requires `action`, `key`, `content`, and `tier`, and a delete requires `action` and `key`. `assign_order`'s `order` is a bare `anyOf` by standing-order type. If the provider rejects the schema, the identical messages are resent once without it. A refusal is remembered for the rest of the session only after the retry that dropped it succeeds. These are transport retries, not a new prompt, so the one-repair budget is unchanged. Tools stay disabled on the repair call either way.
+When the model supports structured outputs and the developer flag `AGENT_WARS_DISABLE_STRUCTURED_OUTPUTS` is not set, the closed envelope schema and the response-healing plugin go on every tool round, on every round of a consultation that offers no tools, on the final orders call, and on the repair call. The schema lists only the taught fields, gated the same way as the envelope text.
+
+Each `orders[]` item is a bare `anyOf`. A move, transport move, or disembark without a `destination` does not fit, an `assign_order` without `order` does not fit, and `ranged_attack` is two closed rows, so it must match either the hex-target row or the unit-target row. An `airStrikes[]` item is the same kind of union, so a strike must carry `targetType` and exactly one target key. A `memoryUpdates[]` item is a bare `anyOf`: a write requires `action`, `key`, `content`, and `tier`, and a delete requires `action` and `key`. `assign_order`'s `order` is a bare `anyOf` by standing-order type.
+
+If the provider rejects the schema, the identical messages are resent once without it. A refusal is remembered for the rest of the session only after the retry that dropped it succeeds. These are transport retries, not a new prompt, so the one-repair budget is unchanged. Tools stay disabled on the repair call either way.
 
 ### 5.1 Repair schema contract
 
-The inlined schema is a single JSON object with fields in envelope order: `strategy`, `orders`, then `exitBattle` when the battle is between two AI commanders, then the air and ferry tails, then `missileLaunches` when that gate is on, then `callbacks`, then the memory tail, then the production tail. `holdAutomaticFireAgainst`, the last envelope field in both theaters, has no example in the inlined schema.
+The inlined schema is a single JSON object with fields in envelope order: `strategy`, `propaganda`, `orders`, then `exitBattle` when the battle is between two AI commanders, then the air and ferry tails, then `missileLaunches` when that gate is on, then `callbacks`, then the memory tail, then the production tail. `holdAutomaticFireAgainst`, the last envelope field in both theaters, has no example in the inlined schema.
 
 | Field | Strategic | Tactical |
 | --- | --- | --- |
-| `strategy`, `orders` | always, in that order | always, in that order |
+| `strategy`, `propaganda`, `orders` | always, in that order | always, in that order |
 | `exitBattle` | **never** | when the battle is between two AI commanders, immediately after `orders` |
 | `airStrikes`, `ferryOrders` | when the opponent has air units | when the opponent has air sub-units |
 | `missileLaunches` | when the opponent has a missile | **never** |
@@ -111,7 +115,7 @@ The inlined schema is a single JSON object with fields in envelope order: `strat
 
 Consistency requirements, each of which a contract test can assert:
 
-1. `strategy` precedes `orders`. A `message` key is not in the schema.
+1. `strategy` precedes `propaganda`, and `propaganda` precedes `orders`. All three are in the schema's `required` list. A `message` key is not in the schema.
 2. No field appears in the repair schema that the active mode's envelope contract forbids. In particular a tactical repair schema contains neither the production tail nor any standing-order action.
 3. No field the active mode's envelope contract requires is missing from the repair schema.
 4. Illustrative action entries in the schema use only actions the active mode permits: strategic may show standing-order assignment, cancellation, movement, and a ranged action; tactical may show movement and a ranged action only.
