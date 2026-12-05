@@ -39,6 +39,22 @@ function resolveOptionalBuildResource(relativePath) {
 }
 
 /**
+ * Files that must sit outside `app.asar` so the basemap unpack worker can start.
+ *
+ * Purpose: A worker thread loads its file from disk, and it cannot read from inside the packed archive. The worker, the writer it
+ * imports, and the one package the writer needs are unpacked beside the archive under `app.asar.unpacked`.
+ * When to use: Set as `asarUnpack` by `buildElectronBuilderConfig`, so every build gets it.
+ * Expected outcome: The three patterns exist in `release/**\/app.asar.unpacked`. The paths match `basemapUnpackWorkerPath` in
+ * `src/main/basemap/basemapUnpackQueue.ts`.
+ * Exceptions: None.
+ */
+const BASEMAP_WORKER_ASAR_UNPACK = [
+  'dist/main/basemap/basemapUnpackWorker.js',
+  'dist/main/basemap/basemapPartitionWrite.js',
+  'node_modules/fflate/**/*',
+];
+
+/**
  * Builds the electron-builder config shared by the local and CI entry points.
  *
  * Purpose: Keep app id, product name, icons, and the Linux sandbox launcher in one object.
@@ -61,6 +77,7 @@ function buildElectronBuilderConfig(options) {
       buildResources: 'build',
     },
     files: options.files,
+    asarUnpack: BASEMAP_WORKER_ASAR_UNPACK,
     ...(options.extraResources ? { extraResources: options.extraResources } : {}),
     ...(options.artifactName ? { artifactName: options.artifactName } : {}),
     win: {
@@ -81,6 +98,7 @@ function buildElectronBuilderConfig(options) {
 }
 
 module.exports = {
+  BASEMAP_WORKER_ASAR_UNPACK,
   buildElectronBuilderConfig,
   chromiumLicenseExtraResource,
 };

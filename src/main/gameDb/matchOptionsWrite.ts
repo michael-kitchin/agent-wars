@@ -1,7 +1,7 @@
 /**
  * Checks and stores the options a player changes during a match.
  *
- * Purpose: The Game Options dialog may change the win rule, AI-only battles, sight cues, AI messages, and the bonuses while the player plans a turn. The rows it writes are the ones a new match writes, so every reader picks the change up from the next turn's resolution.
+ * Purpose: The Game Options dialog may change the win rule, AI-only battles, sight cues, AI-to-AI messages, and the bonuses while the player plans a turn. The rows it writes are the ones a new match writes, so every reader picks the change up from the next turn's resolution.
  * When to use: `game:setMatchOptions`, after the handler has checked that the match is planning.
  * Expected outcome: A refused request names its reason and writes nothing. An accepted one is written in one transaction.
  * Exceptions: `writeMatchOptions` rethrows a database error after rolling back.
@@ -23,7 +23,7 @@ import { deleteGameConfigRow, upsertGameConfigValue } from './gameConfigRows';
 import { persistOriginBonusSettings, readPersistedOriginBonusSettings } from './originBonusConfig';
 import { clearSideAgreementLimitNotes } from './sideAgreementLimitNotes';
 import { persistSideAgreementOptions, readSideAgreementOptions } from './sideAgreementOptionsConfig';
-import { deleteStagedSideMessages, markSentSideMessagesSeen } from './sideMessageDrafts';
+import { markAiToAiSideMessagesSeen } from './sideMessageDrafts';
 
 /**
  * The validator's answer.
@@ -100,7 +100,7 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
     return { ok: false, reason: 'The beat limit is not one of the offered limits.' };
   }
   if (typeof sightCues !== 'boolean') return { ok: false, reason: 'The sight cues choice must be on or off.' };
-  if (typeof aiMessages !== 'boolean') return { ok: false, reason: 'The AI messages choice must be on or off.' };
+  if (typeof aiMessages !== 'boolean') return { ok: false, reason: 'The AI-to-AI messages choice must be on or off.' };
   const badBonus = BONUS_FIELDS.find((field) => !isListed<BonusLevel>(BONUS_LEVELS, record[field]));
   if (badBonus) return { ok: false, reason: 'A bonus level is not one of the offered levels.' };
   const { sideAgreementOptions } = record;
@@ -115,7 +115,7 @@ export function validateMatchOptionsUpdate(update: unknown, currentTurn: number)
  *
  * Purpose: Writes the same `game_config` rows `resetGameForNewMatch` writes, so the change travels with saves and recordings and every reader sees it.
  * When to use: After `validateMatchOptionsUpdate` accepted the request and the match is planning.
- * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, `ai_messages`, the bonus rows with the start month kept, and the agreement choices. Turning sight cues back on deletes the seen-units memory. Turning AI messages off deletes every staged message draft, and turning them back on marks every unread sent message seen. A changed agreement choice removes every commander's note of agreements the old limits left out.
+ * Expected outcome: One transaction writes the win rule (Deathmatch deletes `turn_limit`), the AI-only rows, `sight_cues`, `ai_messages`, the bonus rows with the start month kept, and the agreement choices. Turning sight cues back on deletes the seen-units memory. Turning AI-to-AI messages back on marks every unread message between two AI seats seen. Drafts and the player's messages are untouched. A changed agreement choice removes every commander's note of agreements the old limits left out.
  * Exceptions: Rolls back and rethrows a database error.
  */
 export function writeMatchOptions(update: MatchOptionsUpdate): void {
@@ -154,8 +154,7 @@ export function writeMatchOptions(update: MatchOptionsUpdate): void {
     upsertGameConfigValue({ run }, AI_ONLY_BEAT_LIMIT_CONFIG_KEY, aiOnlyBeatLimitToStored(update.aiOnlyBeatLimit));
     upsertGameConfigValue({ run }, SIGHT_CUES_CONFIG_KEY, update.sightCues ? '1' : '0');
     upsertGameConfigValue({ run }, AI_MESSAGES_CONFIG_KEY, update.aiMessages ? '1' : '0');
-    if (aiMessagesBefore && !update.aiMessages) deleteStagedSideMessages({ run });
-    if (!aiMessagesBefore && update.aiMessages) markSentSideMessagesSeen({ run });
+    if (!aiMessagesBefore && update.aiMessages) markAiToAiSideMessagesSeen({ run });
     persistOriginBonusSettings({ run }, bonusSettings);
     persistSideAgreementOptions({ run }, update.sideAgreementOptions);
     if (sideAgreementOptionsToStored(optionsBefore.sideAgreementOptions) !== sideAgreementOptionsToStored(update.sideAgreementOptions)) {

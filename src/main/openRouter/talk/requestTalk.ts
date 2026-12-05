@@ -188,6 +188,7 @@ export async function requestTalk(
     const systemText = buildTalkSystemText(prepared.input.ownSideLabel, args.battle ? 'tactical' : 'strategic', {
       standings: Boolean(prepared.input.standingsText),
       agreementKinds: prepared.input.agreementKinds,
+      messagePartner: prepared.input.messagePartner ?? undefined,
       agreementLimits: Boolean(prepared.input.agreementLimitsText),
       battleAgreements: prepared.input.battle?.agreementsShown,
     });

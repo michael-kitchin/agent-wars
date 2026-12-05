@@ -14,6 +14,8 @@ import type { CoachingGates } from './coachingGates';
 import { buildDoctrineBlock } from './doctrineText';
 import { buildStrategyBlock } from './coachingTextStrategic';
 import { isTalkStageEnabled } from '../commanderPoolRounds';
+import { isBattleTalkEnabled } from '../talk/battleTalkGate';
+import { readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 import { sideAgreementsShownInBattle } from '../sideAgreementGate';
 import { sideMessageRuleBlock } from './sideMessageRuleText';
 import { buildOptionCopyOrRoutingBullet } from './optionCopyText';
@@ -28,7 +30,7 @@ import {
  *
  * Purpose: Battle prompts keep a single engage priority instead of the five strategic goals.
  * When to use: `buildContextCoaching` in tactical mode.
- * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules, which are left out with no blank line while AI messages are off. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while the talk stage is enabled, and leaves the agreement text out of them unless `sideAgreementsShownInBattle` is true.
+ * Expected outcome: The priority, the strategy list, the doctrine block, and the message rules, which are left out with no blank line while nobody can exchange messages. Balanced adds its own block. A battle between two commanders (`includeExitBattle`) adds the truce bullets to the message rules while the talk stage is enabled, and leaves the agreement text out of them unless `sideAgreementsShownInBattle` is true.
  * Exceptions: None.
  */
 export function buildTacticalContextCoaching(gates: CoachingGates): string {
@@ -37,8 +39,9 @@ export function buildTacticalContextCoaching(gates: CoachingGates): string {
   const doctrineLine = doctrine.length > 0 ? `\n${doctrine}` : '';
   const messageRules = sideMessageRuleBlock({
     talkStageEnabled: isTalkStageEnabled(),
-    battleTruce: gates.includeExitBattle === true && isTalkStageEnabled(),
+    battleTruce: gates.includeExitBattle === true && isBattleTalkEnabled(),
     battleAgreements: sideAgreementsShownInBattle(),
+    onePartner: readSideMessageMode() === 'human_only',
   });
   return [TACTICAL_PRIORITY_BLOCK, `${buildStrategyBlock('tactical')}${doctrineLine}`, messageRules].filter((part) => part.length > 0).join('\n');
 }
@@ -59,7 +62,7 @@ export function buildTacticalCoachingSections(gates: CoachingGates): readonly { 
   const callbacks = [
     CALLBACK_BULLET,
     UNCONSULTED_BEAT_BULLET,
-    ...(gates.includeExitBattle === true ? [exitBattleBullet(isTalkStageEnabled())] : []),
+    ...(gates.includeExitBattle === true ? [exitBattleBullet(isBattleTalkEnabled())] : []),
   ];
   return [
     {

@@ -29,7 +29,7 @@ import { SIDE_AGREEMENT_KINDS, type SideAgreementKind } from '../../../shared/si
  *
  * Purpose: The cached system text tells the commander what this step is for, where messages come from, and how far to trust them.
  * When to use: The system message of a talk call. Do not put a turn number, a count, or a message in it.
- * Expected outcome: The diplomacy instructions, with `{ownSide}` replaced by `ownSideLabel`. The character limit and the stance list come from the shared constants. Both scopes carry the "Why diplomacy matters" block. Only `'strategic'` adds the Agreements block, the `agreements` list in the reply shape, and its rules line, all three naming only `options.agreementKinds`, with the limits bullets when `options.agreementLimits` is true. A strategic call whose `agreementKinds` is empty has none of those: a Holding automatic fire block takes the place of the Agreements block, and the reply shape and rules are the battle's. A strategic call also ends the purpose block with `STANDINGS_TALK_BULLET` when `options.standings` is true. A strategic call whose `agreementKinds` leaves a kind out also ends the "What you may do in this step" list with `unavailableDealsBullet`, which a battle never has. Only `'tactical'` adds the "Agreements and last beat" block, or a "Last beat" block with no agreement text when `options.battleAgreements` is false. Each of those two blocks ends with the automatic-fire bullet. The text depends only on the arguments, so it stays the same from turn to turn while the situation text keeps or lacks its Standings section.
+ * Expected outcome: The diplomacy instructions, with `{ownSide}` replaced by `ownSideLabel`. The character limit and the stance list come from the shared constants. Both scopes carry the "Why diplomacy matters" block. Only `'strategic'` adds the Agreements block, the `agreements` list in the reply shape, and its rules line, all three naming only `options.agreementKinds`, with the limits bullets when `options.agreementLimits` is true. A strategic call whose `agreementKinds` is empty has none of those: a Holding automatic fire block takes the place of the Agreements block, and the reply shape and rules are the battle's. With `options.messagePartner` set, the first bullet of "What you may do in this step" names that one side instead of saying "each other side". A strategic call also ends the purpose block with `STANDINGS_TALK_BULLET` when `options.standings` is true. A strategic call whose `agreementKinds` leaves a kind out also ends the "What you may do in this step" list with `unavailableDealsBullet`, which a battle never has. Only `'tactical'` adds the "Agreements and last beat" block, or a "Last beat" block with no agreement text when `options.battleAgreements` is false. Each of those two blocks ends with the automatic-fire bullet. The text depends only on the arguments, so it stays the same from turn to turn while the situation text keeps or lacks its Standings section.
  * Exceptions: None.
  */
 export function buildTalkSystemText(
@@ -54,6 +54,15 @@ export function buildTalkSystemText(
      * Exceptions: None.
      */
     readonly agreementKinds?: readonly SideAgreementKind[];
+    /**
+     * The one side the commander may exchange messages with.
+     *
+     * Contract: Omitted or null means every other side.
+     * When to use: A call made while AI-to-AI messages are off, to the player alone.
+     * Expected outcome: The first bullet of "What you may do in this step" names this side and says it is the only one.
+     * Exceptions: None.
+     */
+    readonly messagePartner?: { readonly label: string; readonly code: string } | null;
     /**
      * Whether the situation text has the agreement limits table.
      *
@@ -100,6 +109,10 @@ export function buildTalkSystemText(
   const sameMessages = agreementsOffered ? 'the same messages and your agreements' : 'the same messages';
   const notesTitle = strategic ? SECTION_TITLE_RECENT_TURN_NOTES : SECTION_TITLE_RECENT_BEAT_NOTES;
   const replyRules = agreementsOffered ? sideAgreementReplyRules(kinds) : 'Use the side codes from the Sides table. Either list may be empty.';
+  const partner = options.messagePartner;
+  const sendBullet = partner
+    ? `Send one short message to ${partner.label} (${partner.code}). In this match, that is the only side you can exchange messages with. A message is one or two sentences, at most ${SIDE_MESSAGE_MAX_CHARS} characters. Longer text is cut off.`
+    : `Send one short message to each other side. A message is one or two sentences, at most ${SIDE_MESSAGE_MAX_CHARS} characters. Longer text is cut off.`;
   const source = SIDE_MESSAGE_SOURCE_BULLETS.map((line) => `- ${line}`).join('\n');
   const trust = SIDE_MESSAGE_TRUST_BULLETS.map((line) => `- ${line}`).join('\n');
   const stances = SIDE_STANCES.join(', ');
@@ -119,7 +132,7 @@ How far to trust a message:
 ${trust}
 
 What you may do in this step:
-- Send one short message to each other side. A message is one or two sentences, at most ${SIDE_MESSAGE_MAX_CHARS} characters. Longer text is cut off.
+- ${sendBullet}
 - You may threaten, bargain, propose, bluff, or lie. Nothing you say binds you, and nothing another commander says binds them.
 - Send nothing when you have nothing worth saying. Silence costs nothing.
 - Set how you regard each side. A stance is your private view of one side: ${stances}. With each stance give trust, from 0 to ${max}, for how far you believe what that side tells you, and threat, from 0 to ${max}, for how dangerous that side is to you now. No other commander is told your stance, trust, or threat. Base all three on what a side has done to you, as the loss lines in ${notesTitle} and the Record column show, more than on what it says. Give a stance only for a side whose stance you want to set or change, with a reason of one short sentence.${unavailableLine}

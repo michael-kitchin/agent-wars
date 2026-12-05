@@ -16,6 +16,7 @@ import { readBasemapVectorText } from './basemapVectorRead';
 import { resolveGeneratedRegionsDirectory } from '../gameMap/regionManifestRead';
 import { regionalPackDirectory } from './basemapPackRead';
 import { startBasemapPrefetch, type BasemapPrefetchRequest } from './basemapPrefetch';
+import { startBasemapWarmup } from './basemapWarmup';
 
 /**
  * Registers the basemap channels.
@@ -44,12 +45,16 @@ export function registerBasemapIpc(ipcMain: { handle: (channel: string, listener
  * Purpose: Leaflet stretches tiles only up to the finest zoom that pack actually has.
  * When to use: From the native-zoom channel.
  * Expected outcome: 9 only when that region's `basemap_pack.json.zip` exists. Otherwise 7.
+ *   Answering 9 also starts unpacking that region's pack in the background, once per run (`startBasemapWarmup`).
  *   An id that is not global and not a shipped region is logged.
  * Exceptions: None.
  */
 export function nativeZoomForMap(mapId: unknown): { nativeZoom: 7 | 9 } {
   logDebug('basemapIpc nativeZoomForMap', { mapId });
-  if (typeof mapId === 'string' && regionalPackDirectory(mapId)) return { nativeZoom: 9 };
+  if (typeof mapId === 'string' && regionalPackDirectory(mapId)) {
+    void startBasemapWarmup(mapId).catch((err) => logError('basemapIpc nativeZoomForMap: warm-up failed', err));
+    return { nativeZoom: 9 };
+  }
   if (typeof mapId !== 'string' || (mapId !== 'global' && !regionDirectoryExists(mapId))) {
     logInfo('basemapIpc nativeZoomForMap: unknown map', { mapId });
   }

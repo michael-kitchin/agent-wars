@@ -20371,7 +20371,12 @@ ${bonuses}`;
     return seatIds.map((seatId) => `${seatId}\0${nameOf(seatId)}`).join("");
   }
   function chatPanelShouldShow(input) {
-    return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive && input.aiMessages;
+    return input.matchLoaded && !input.playbackRunning && !input.mapToastShowing && !input.autoAdvance && !input.replayActive && input.messagingAvailable;
+  }
+
+  // src/shared/sideMessageMode.ts
+  function chatMessagingAvailable(input) {
+    return input.aiToAiMessages || input.humanSeatActive;
   }
 
   // src/shared/chatPanelSize.ts
@@ -20683,7 +20688,10 @@ ${bonuses}`;
       mapToastShowing: toast != null && !toast.classList.contains("hidden"),
       autoAdvance: rendererSharedState.autoAdvance,
       replayActive: replayActive(),
-      aiMessages: rendererSharedState.gameState?.aiMessages !== false
+      messagingAvailable: chatMessagingAvailable({
+        aiToAiMessages: rendererSharedState.gameState?.aiMessages !== false,
+        humanSeatActive: activeHumanSeatId(rendererSharedState.gameState?.seats ?? []) !== null
+      })
     });
     const field = document.getElementById("chat-panel-input");
     if (!show && field instanceof HTMLElement && document.activeElement === field) field.blur();
@@ -29190,7 +29198,7 @@ ${bonuses}`;
 
   // src/shared/aiMessagesSetting.ts
   var DEFAULT_AI_MESSAGES = true;
-  var AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP = "Agreements need AI messages. Check AI messages to use them.";
+  var AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP = "Agreements need AI-to-AI messages. Check AI-to-AI messages to use them.";
   function agreementSelectsDisabled(args) {
     return !args.editable || !args.aiMessages;
   }

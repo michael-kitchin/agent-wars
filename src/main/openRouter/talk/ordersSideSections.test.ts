@@ -36,7 +36,7 @@ test('Broadcasts comes before Messages, with no triple blank line and nesting he
   });
 });
 
-test('with AI messages off a broadcast shows and there is no Messages heading', () => {
+test('with AI-to-AI messages off a broadcast shows and there is no Messages heading', () => {
   withFourSideMatch('aw-orders-side-sections-off-', () => {
     upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
     upsertCommanderPropaganda(gameDbOps, { seatId: seatB, scope: 'strategic', turnNumber: 1, battleId: '', beatNumber: 0, body: 'Rival words.' });

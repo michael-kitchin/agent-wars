@@ -17,6 +17,7 @@ import {
   stagedMessageFor,
   stagedMessagesInSeatOrder,
 } from './chatPanelState';
+import { chatMessagingAvailable } from './sideMessageMode';
 import type { SideMessageView } from './sideMessageView';
 
 const draft = (toSeatId: string, text: string): SideMessageView => ({
@@ -61,14 +62,24 @@ test('canStageText rejects blank text', () => {
 });
 
 test('chatPanelShouldShow is true only when the match is loaded and nothing else is covering the corner', () => {
-  const clear = { matchLoaded: true, playbackRunning: false, mapToastShowing: false, autoAdvance: false, replayActive: false, aiMessages: true };
+  const clear = { matchLoaded: true, playbackRunning: false, mapToastShowing: false, autoAdvance: false, replayActive: false, messagingAvailable: true };
   assert.equal(chatPanelShouldShow(clear), true);
   assert.equal(chatPanelShouldShow({ ...clear, matchLoaded: false }), false);
   assert.equal(chatPanelShouldShow({ ...clear, playbackRunning: true }), false);
   assert.equal(chatPanelShouldShow({ ...clear, mapToastShowing: true }), false);
   assert.equal(chatPanelShouldShow({ ...clear, autoAdvance: true }), false);
   assert.equal(chatPanelShouldShow({ ...clear, replayActive: true }), false);
-  assert.equal(chatPanelShouldShow({ ...clear, aiMessages: false }), false);
+  assert.equal(chatPanelShouldShow({ ...clear, messagingAvailable: false }), false);
+});
+
+test('the chat panel shows for a player when AI-to-AI messages are off and hides for an observer', () => {
+  const clear = { matchLoaded: true, playbackRunning: false, mapToastShowing: false, autoAdvance: false, replayActive: false };
+  const player = chatMessagingAvailable({ aiToAiMessages: false, humanSeatActive: true });
+  const observer = chatMessagingAvailable({ aiToAiMessages: false, humanSeatActive: false });
+  const observerWithAiToAi = chatMessagingAvailable({ aiToAiMessages: true, humanSeatActive: false });
+  assert.equal(chatPanelShouldShow({ ...clear, messagingAvailable: player }), true);
+  assert.equal(chatPanelShouldShow({ ...clear, messagingAvailable: observer }), false);
+  assert.equal(chatPanelShouldShow({ ...clear, messagingAvailable: observerWithAiToAi }), true);
 });
 
 test('chatNamedSeatKey changes when a name or the order changes', () => {

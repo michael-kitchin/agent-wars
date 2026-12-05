@@ -8,7 +8,7 @@
  */
 
 import { logDebug, logTrace } from '../logger';
-import { areAiMessagesEnabled } from '../sideMessages/aiMessagesGate';
+import { readSideMessageMode } from '../sideMessages/sideMessageModeGate';
 import { getMatchGeneration } from '../matchGeneration';
 import { stepForConsult } from '../recorder/matchRecordingEvents';
 import type { AiSeatId } from '../../shared/seatIds';
@@ -51,13 +51,13 @@ function activeTalkRunner(): TalkRunner | null {
 /**
  * Whether this process runs the talk stage.
  *
- * Purpose: Talk runs only while AI messages are on. The `AGENT_WARS_DISABLE_TALK` env flag turns AI messages off for the whole process, and the match's stored AI messages choice turns them off for one match. The agreement gates follow this answer, so no agreement is shown or used while it is false.
+ * Purpose: Talk runs whenever someone can exchange messages: AI commanders with each other, or with the player. The `AGENT_WARS_DISABLE_TALK` env flag turns it off for the whole process, and a match with AI-to-AI messages off and no active human seat has nobody to talk to. The agreement gates do not follow this answer. They follow `areAiMessagesEnabled()`.
  * When to use: Before opening a round, and wherever a prompt or an agreement gate depends on talk.
- * Expected outcome: The answer of `areAiMessagesEnabled`: false when the env flag is `1`, `true`, `yes`, or `on`, or when the stored choice is off. True otherwise.
+ * Expected outcome: True unless `readSideMessageMode()` is `off`.
  * Exceptions: None.
  */
 export function isTalkStageEnabled(): boolean {
-  const enabled = areAiMessagesEnabled();
+  const enabled = readSideMessageMode() !== 'off';
   logTrace('commanderPoolRounds isTalkStageEnabled', { enabled });
   return enabled;
 }

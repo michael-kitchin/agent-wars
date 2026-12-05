@@ -304,6 +304,15 @@ export interface TalkPromptInput {
    */
   readonly agreementKinds?: readonly SideAgreementKind[];
   /**
+   * The one side this commander may exchange messages with, when it has exactly one.
+   *
+   * Contract: Set only while AI-to-AI messages are off, the active human is the one addressable seat, and so the commander can write to that seat alone. Null or omitted otherwise.
+   * When to use: The system text, so it names the one partner instead of saying "each other side".
+   * Expected outcome: `label` is the partner's home region and `code` its side code, as the Sides table prints them.
+   * Exceptions: None.
+   */
+  readonly messagePartner?: { readonly label: string; readonly code: string } | null;
+  /**
    * The commander's agreement limits.
    *
    * Contract: Text from `formatSideAgreementLimits`, or null when the limits could not be read. Absent in a battle.

@@ -90,6 +90,23 @@ test('the history lists every sent message, and a draft stays out of the history
   });
 });
 
+test('with AI-to-AI messages off, a player can still send', () => {
+  const regions = largestHomeRegions(2);
+  assert.equal(regions.length, 2);
+  withSeatedTempGameDb('aw-side-message-ipc-ai-off-', {
+    gameMapId: 'global',
+    seats: [
+      { kind: 'human', homeRegion: regions[0] },
+      { kind: 'ai', homeRegion: regions[1] },
+    ],
+    aiMessages: false,
+  }, () => {
+    const snapshot = buildSideMessageThreadSnapshot();
+    assert.equal(snapshot.viewerSeatId, HUMAN_SEAT_ID);
+    assert.equal(snapshot.canSend, true);
+  });
+});
+
 test('an observer sees every message and cannot send', () => {
   const regions = largestHomeRegions(2);
   assert.equal(regions.length, 2);

@@ -8,7 +8,7 @@
  */
 
 /**
- * Title of the section that shows each other side's combat record while AI messages are off.
+ * Title of the section that shows each other side's combat record while nobody can exchange messages.
  *
  * Purpose: With no messages, the orders situation still shows the game's own count of what each side destroyed.
  * When to use: `topLevelHeading` in the orders messages block, in place of the Messages section.

@@ -15,6 +15,7 @@ import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOpt
 import { getScenarioHomeRegionHexes, listScenarioHomeRegions } from '../../gameDb';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../../gameDb/gameConfigRows';
+import { writeSeatKnockout } from '../../gameDb/seatRosterStore';
 import { listSentSideMessages, listSideStances } from '../../gameDb/sideMessageStore';
 import { advanceMatchGeneration, getMatchGeneration } from '../../matchGeneration';
 import { decodeRecordPayload } from '../../recorder/matchRecordCodec';
@@ -213,16 +214,54 @@ test('a round notes what the limits left out, keeps the note while the seat is s
   });
 });
 
-test('a round that finishes after AI messages were turned off stores nothing', () => {
+test('a round that finishes after AI-to-AI messages were turned off stores its message to the human and no agreement', () => {
   withAgreementMatch(() => {
     const generation = getMatchGeneration();
     upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
-    const results = new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'too late', true, [agreementEntry()])]]);
+    const results = new Map([[AI_SEAT_IDS[0], spoke(HUMAN_SEAT_ID, 'still talking', true, [agreementEntry()])]]);
     const stored = persistTalkRound(step, results, generation);
+    assert.equal(stored.get(AI_SEAT_IDS[0])?.length, 1);
+    assert.equal(listSentSideMessages(gameDbOps).length, 1);
+    assert.equal(listSideStances(gameDbOps, AI_SEAT_IDS[0]).length, 1);
+    assert.equal(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).length, 0);
+    assert.equal(readSideAgreementLimitNote(AI_SEAT_IDS[0]), null);
+    assert.deepEqual(eventTypes(), ['message_sent', 'stance_declared']);
+  });
+});
+
+test('with AI-to-AI messages off, a message and a stance toward another AI are not stored', () => {
+  withAgreementMatch(() => {
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    const result: TalkSeatResult = {
+      kind: 'spoke',
+      costUsd: 0.1,
+      reply: {
+        messages: [
+          { toSeatId: HUMAN_SEAT_ID, text: 'to you' },
+          { toSeatId: AI_SEAT_IDS[1], text: 'to the other AI' },
+        ],
+        stances: [
+          { towardSeatId: HUMAN_SEAT_ID, stance: 'wary', reason: 'massing', trust: 1, threat: 3 },
+          { towardSeatId: AI_SEAT_IDS[1], stance: 'wary', reason: 'massing', trust: 1, threat: 3 },
+        ],
+        agreements: [],
+        droppedCount: 0,
+      },
+    };
+    const stored = persistTalkRound(step, new Map([[AI_SEAT_IDS[0], result]]), getMatchGeneration());
+    assert.deepEqual(stored.get(AI_SEAT_IDS[0])?.map((message) => message.toSeatId), [HUMAN_SEAT_ID]);
+    assert.deepEqual(listSentSideMessages(gameDbOps).map((message) => message.toSeatId), [HUMAN_SEAT_ID]);
+    assert.deepEqual(listSideStances(gameDbOps, AI_SEAT_IDS[0]).map((row) => row.towardSeatId), [HUMAN_SEAT_ID]);
+  });
+});
+
+test('with AI-to-AI messages off and the human out of the match, nothing is stored', () => {
+  withAgreementMatch(() => {
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    writeSeatKnockout(gameDbOps, { seatId: HUMAN_SEAT_ID, outTurn: 2, outBy: AI_SEAT_IDS[0], outReasons: [], place: 3 });
+    const stored = persistTalkRound(step, new Map([[AI_SEAT_IDS[0], spoke(AI_SEAT_IDS[1], 'hello', true)]]), getMatchGeneration());
     assert.equal(stored.size, 0);
     assert.equal(listSentSideMessages(gameDbOps).length, 0);
     assert.equal(listSideStances(gameDbOps, AI_SEAT_IDS[0]).length, 0);
-    assert.equal(listSideAgreementsForSeat(gameDbOps, AI_SEAT_IDS[0]).length, 0);
-    assert.deepEqual(eventTypes(), []);
   });
 });

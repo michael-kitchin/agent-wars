@@ -77,14 +77,14 @@ In the first opponent's settings, **Copy from Last Game** fills it from the one 
 | Agreements | For each kind of [agreement](#agreements), how many other sides an AI commander may hold it with at once. **Off** means none, **Exclusive** one, **Default** all but one, and **Unlimited** all of them. Exclusive and Default also keep only one deal of that kind with each side, and act as Off while only one other side is left. A joint action always needs two other sides. |
 | Fog of war | On by default. With it off, everyone sees everything. |
 | Sight cues | Lines showing what each AI commander could see when it planned. Only while you're watching. |
-| AI messages | On by default. Commanders send messages to each other and to you, and make [agreements](#agreements). Uncheck it and they only write [propaganda](#propaganda) for their own people: no messages between any sides, no agreements, no chat panel, and the five agreement choices are unavailable. |
+| AI-to-AI messages | On by default. Commanders send messages to each other and to you, and make [agreements](#agreements). Uncheck it and they still exchange messages with you, but not with each other, and no one makes agreements: the five agreement choices are unavailable. Commanders always write [propaganda](#propaganda) for their own people. |
 | Auto-start AI | Turns opponent planning on when the match starts. Uncheck it to start with planning off. |
 
 Click **Start game**. If no opponent has a model, the game asks whether to start anyway, and the opponents then make no model calls.
 
 ### Changing Settings Mid-Match
 
-The **Settings** button on the top bar shows the match's options. While you plan a turn on the world map, you can change the victory rule, the turn limit (no earlier than the current turn), AI-only battles, Beat limit, Sight cues, AI messages, the four bonuses, and the five agreement choices. The change takes effect from the next turn's resolution. Turning AI messages off hides the chat panel and drops any message you had staged. Earlier messages and agreements are kept, and they come back when you check it again, with the earlier messages counted as already read. A change to an agreement choice takes effect at once: the game ends the deals it no longer allows. Nickname, Fog of war, and Auto-start AI stay as they are. To change a commander's model mid-match, use the [Command tab](#managing-commanders).
+The **Settings** button on the top bar shows the match's options. While you plan a turn on the world map, you can change the victory rule, the turn limit (no earlier than the current turn), AI-only battles, Beat limit, Sight cues, AI-to-AI messages, the four bonuses, and the five agreement choices. The change takes effect from the next turn's resolution. Turning AI-to-AI messages off stops the messages between commanders and ends agreements, but you can still message the commanders, and the chat panel and any message you had staged stay. Earlier messages and agreements are kept, and they come back when you check it again, with the earlier messages between commanders counted as already read. A change to an agreement choice takes effect at once: the game ends the deals it no longer allows. Nickname, Fog of war, and Auto-start AI stay as they are. To change a commander's model mid-match, use the [Command tab](#managing-commanders).
 
 ## The Screen
 
@@ -302,7 +302,7 @@ The full battle rules are in [combat-rules-v3.md](combat-rules-v3.md) §12.
 
 ## Talking to Commanders
 
-You can send any AI commander a message, and they send messages to you and to each other. A message is up to 280 characters, from one side to one other side. Nothing in the game enforces it, so a promise, a threat, or an offer is only as good as whoever made it (think: "Diplomacy"). Uncheck **AI messages** in [Game Options](#game-options) to turn all of this off, agreements included.
+You can send any AI commander a message, and they send messages to you and to each other. A message is up to 280 characters, from one side to one other side. Nothing in the game enforces it, so a promise, a threat, or an offer is only as good as whoever made it (think: "Diplomacy"). Uncheck **AI-to-AI messages** in [Game Options](#game-options) to stop the messages between commanders, and agreements with them. You can still message the commanders, and they still reply.
 
 *Write to a commander from the chat panel at the map's bottom right. Each commander's messages and strategy for this turn appear at the top right.*
 
@@ -354,7 +354,7 @@ Commanders can also make deals, with each other or with you. When a commander be
 
 Every turn, and every beat of a battle, each AI commander also writes a short broadcast to its own people, up to 280 characters, in a voice that fits its home nation and stays the same from turn to turn. Each broadcast is meant to say something new about what just happened, not repeat the last one. It is propaganda, not a report: a commander shows its people the war as it wants them to see it, and every other AI commander can read it. A commander sees its own last three broadcasts and the last three of each rival, so it can keep its persona and notice what others claim. In a battle, it sees the broadcasts of the side it is fighting, when that side is an AI commander.
 
-You see a broadcast in the commander's tab of the AI strategy toast, under **Messages:** and above the message lines, marked with a megaphone, and in the Reports tab. Replay shows it again. Propaganda is written whether AI messages is checked or not.
+You see a broadcast in the commander's tab of the AI strategy toast, under **Messages:** and above the message lines, marked with a megaphone, and in the Reports tab. Replay shows it again. Propaganda is written whether AI-to-AI messages is checked or not.
 
 ### Reading Messages
 

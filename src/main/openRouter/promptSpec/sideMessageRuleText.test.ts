@@ -54,3 +54,10 @@ test('a battle with no agreements keeps the shot count and drops the agreement t
   assert.equal(countOnly.toLowerCase().includes('agreement'), false);
   assert.ok(sideMessageRuleBlock({ talkStageEnabled: true, battleTruce: true }).includes('Messages section lists your own agreements'));
 });
+
+test('the message rule block for one partner names the one side, not each other side', () => {
+  const one = sideMessageRuleBlock({ talkStageEnabled: true, onePartner: true });
+  assert.ok(one.includes('The Messages section of the situation shows the recent messages between you and the one side you can exchange messages with.'));
+  assert.equal(one.includes('between you and each other side'), false);
+  assert.ok(one.endsWith(CLOSING));
+});

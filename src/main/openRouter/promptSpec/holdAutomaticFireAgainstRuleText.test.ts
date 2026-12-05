@@ -47,19 +47,19 @@ test('the field paragraph ties a listing to an agreement and says what it costs'
 });
 
 test('without promises the field paragraph makes a listing the commander\'s own choice', () => {
-  const ownChoice = buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: false, aiMessagesOn: true });
+  const ownChoice = buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: false, messagesSectionShown: true });
   assert.ok(ownChoice.includes('List a side only when you choose to leave its units alone.'));
   assert.ok(ownChoice.includes('Take a side off the list when the side attacks you.'));
   assert.equal(ownChoice.includes('agreement'), false);
   assert.equal(ownChoice.includes('promise'), false);
   const withPromises = buildHoldAutomaticFireAgainstParagraph('turn');
-  assert.equal(withPromises, buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: true, aiMessagesOn: true }));
+  assert.equal(withPromises, buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: true, messagesSectionShown: true }));
   assert.ok(withPromises.includes('an agreement or a promise'));
 });
 
 test('the field paragraph names the section that shows the stored list', () => {
   assert.ok(buildHoldAutomaticFireAgainstParagraph('turn').includes('The Messages section shows the stored list when it is not empty.'));
-  const messagesOff = buildHoldAutomaticFireAgainstParagraph('beat', { promisesAllowed: false, aiMessagesOn: false });
+  const messagesOff = buildHoldAutomaticFireAgainstParagraph('beat', { promisesAllowed: false, messagesSectionShown: false });
   assert.ok(messagesOff.includes('The Side Records section shows the stored list when it is not empty.'));
   assert.equal(messagesOff.includes('Messages section'), false);
 });

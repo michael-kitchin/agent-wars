@@ -17,7 +17,7 @@ test('a stored 0 is off, a stored 1 is on, and anything else is on', () => {
   assert.equal(aiMessagesFromStored('x'), true);
 });
 
-test('agreement dropdowns are enabled only when the dialog is editable and AI messages are on', () => {
+test('agreement dropdowns are enabled only when the dialog is editable and AI-to-AI messages are on', () => {
   assert.equal(agreementSelectsDisabled({ editable: true, aiMessages: true }), false);
   assert.equal(agreementSelectsDisabled({ editable: false, aiMessages: true }), true);
   assert.equal(agreementSelectsDisabled({ editable: true, aiMessages: false }), true);

@@ -16,7 +16,7 @@ import { gameDbOps } from '../gameDb/dbConnection';
 import { listStagedSideMessages, listUnseenInboundSideMessages } from '../gameDb/sideMessageStore';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import {
-  SIDE_MESSAGE_AI_MESSAGES_OFF,
+  SIDE_MESSAGES_TURNED_OFF,
   SIDE_MESSAGE_EMPTY,
   SIDE_MESSAGE_NO_PLAYER,
   SIDE_MESSAGE_RECIPIENT_GONE,
@@ -119,10 +119,10 @@ test('a missing message table or roster sends nothing', () => {
   });
 });
 
-test('with AI messages off, staging is refused and sending sends nothing', () => {
+test('with AI-to-AI messages off, a player can still stage and send a message', () => {
   const regions = largestHomeRegions(2);
   assert.equal(regions.length, 2);
-  withSeatedTempGameDb('aw-human-messages-off-', {
+  withSeatedTempGameDb('aw-human-messages-ai-off-', {
     gameMapId: 'global',
     seats: [
       { kind: 'human', homeRegion: regions[0] },
@@ -130,14 +130,37 @@ test('with AI messages off, staging is refused and sending sends nothing', () =>
     ],
     aiMessages: false,
   }, () => {
-    assert.deepEqual(stageHumanSideMessage(AI_SEAT_IDS[0], 'hello'), { success: false, reason: SIDE_MESSAGE_AI_MESSAGES_OFF });
-    assert.equal(SIDE_MESSAGE_AI_MESSAGES_OFF, 'AI messages are turned off for this match.');
-    gameDbOps.run(
-      `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
-       VALUES (?, ?, 'staged', 'leftover', 'strategic', 1, '', 0, 0)`,
-      [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
-    );
-    assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 0);
-    assert.equal(listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).length, 0);
+    assert.deepEqual(stageHumanSideMessage(AI_SEAT_IDS[0], 'hello'), { success: true });
+    assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 1);
+    assert.equal(listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).length, 1);
   });
+});
+
+test('with the talk env flag set, staging is refused and sending sends nothing', () => {
+  const regions = largestHomeRegions(2);
+  assert.equal(regions.length, 2);
+  const previous = process.env.AGENT_WARS_DISABLE_TALK;
+  process.env.AGENT_WARS_DISABLE_TALK = '1';
+  try {
+    withSeatedTempGameDb('aw-human-messages-env-', {
+      gameMapId: 'global',
+      seats: [
+        { kind: 'human', homeRegion: regions[0] },
+        { kind: 'ai', homeRegion: regions[1] },
+      ],
+    }, () => {
+      assert.deepEqual(stageHumanSideMessage(AI_SEAT_IDS[0], 'hello'), { success: false, reason: SIDE_MESSAGES_TURNED_OFF });
+      assert.equal(SIDE_MESSAGES_TURNED_OFF, 'Messages are turned off.');
+      gameDbOps.run(
+        `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
+         VALUES (?, ?, 'staged', 'leftover', 'strategic', 1, '', 0, 0)`,
+        [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
+      );
+      assert.equal(sendStagedHumanSideMessages(tacticalStep(1, '', 0)), 0);
+      assert.equal(listUnseenInboundSideMessages(gameDbOps, AI_SEAT_IDS[0]).length, 0);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
+    else process.env.AGENT_WARS_DISABLE_TALK = previous;
+  }
 });

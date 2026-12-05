@@ -306,30 +306,30 @@ test('a changed agreement choice is stored with the other options', () => {
   });
 });
 
-test('turning AI messages off stores 0 and deletes staged drafts', () => {
+test("turning AI-to-AI messages off stores 0 and keeps the player's drafts", () => {
   withMatch('aw-match-options-ai-messages-off-', () => {
     assert.equal(stageHumanSideMessage(AI_SEAT_IDS[0], 'a draft').success, true);
     assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'staged'").length, 1);
     assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: false }).ok, true);
     assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '0');
     assert.equal(readAiMessagesEnabled(gameDbOps), false);
-    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'staged'").length, 0);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'staged'").length, 1);
   });
 });
 
-test('turning AI messages back on keeps sent messages and marks the unread ones seen', () => {
+test("turning AI-to-AI messages back on marks unread AI-to-AI messages seen and leaves the player's messages unread", () => {
   withMatch('aw-match-options-ai-messages-on-', () => {
-    dbRun(
-      `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
-       VALUES (?, ?, 'sent', 'delivered', 'strategic', 1, '', 0, 0)`,
-      [HUMAN_SEAT_ID, AI_SEAT_IDS[0]]
-    );
+    const insert = `INSERT INTO side_messages (from_seat_id, to_seat_id, status, body, scope, turn_number, battle_id, beat_number, seen_by_recipient)
+       VALUES (?, ?, 'sent', ?, 'strategic', 1, '', 0, 0)`;
+    dbRun(insert, [HUMAN_SEAT_ID, AI_SEAT_IDS[0], 'from the player']);
+    dbRun(insert, [AI_SEAT_IDS[1], AI_SEAT_IDS[0], 'between commanders']);
     assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: false }).ok, true);
-    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 1);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 2);
     assert.equal(applyUpdate({ ...BASE_UPDATE, aiMessages: true }).ok, true);
     assert.equal(selectGameConfigValue(gameDbOps, 'ai_messages'), '1');
-    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'sent'").length, 1);
-    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE seen_by_recipient = 0").length, 0);
+    assert.equal(dbGetAll("SELECT message_id FROM side_messages WHERE status = 'sent'").length, 2);
+    const unread = dbGetAll("SELECT body FROM side_messages WHERE seen_by_recipient = 0") as Array<{ body: string }>;
+    assert.deepEqual(unread.map((row) => row.body), ['from the player']);
   });
 });
 
@@ -345,10 +345,10 @@ test('a write that leaves AI messages on keeps unread messages unread', () => {
   });
 });
 
-test('a non-boolean AI messages choice is refused', () => {
+test('a non-boolean AI-to-AI messages choice is refused', () => {
   withMatch('aw-match-options-ai-messages-refused-', () => {
     const before = configRows();
-    assert.deepEqual(applyUpdate({ ...BASE_UPDATE, aiMessages: 'yes' }), { ok: false, reason: 'The AI messages choice must be on or off.' });
+    assert.deepEqual(applyUpdate({ ...BASE_UPDATE, aiMessages: 'yes' }), { ok: false, reason: 'The AI-to-AI messages choice must be on or off.' });
     assert.deepEqual(configRows(), before);
   });
 });

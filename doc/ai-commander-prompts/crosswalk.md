@@ -125,8 +125,8 @@ Every heading the strategic prompt emits today, from [`source-inventory.md`](sou
 | `### Best Options This Turn` | Kept — 1.6, with a contracted absent case |
 | `## Supplemental Hex Intelligence` | Kept — 1.6 |
 | `## Recent Turn Notes` | Kept — 1.6 |
-| `# Broadcasts` | Added in the situation message, directly before `# Messages` (or `# Side Records` while AI messages are off), at the same heading level. `readPropagandaSectionText` through `buildOrdersSideSections`. The commander's own last 3 broadcasts, then each rival's. Omitted when no one has a broadcast. |
-| `# Side Records` | Added in the situation message in place of `# Messages` while AI messages are off. `buildSideRecordsBlock` in `ordersMessagesBlock.ts`. Combat records and the automatic-fire text only. |
+| `# Broadcasts` | Added in the situation message, directly before `# Messages` (or `# Side Records` while nobody can exchange messages), at the same heading level. `readPropagandaSectionText` through `buildOrdersSideSections`. The commander's own last 3 broadcasts, then each rival's. Omitted when no one has a broadcast. |
+| `# Side Records` | Added in the situation message in place of `# Messages` while nobody can exchange messages. `buildSideRecordsBlock` in `ordersMessagesBlock.ts`. Combat records and the automatic-fire text only. |
 | `# Messages` | Added in the situation message, immediately before Scenario Progress. `buildOrdersMessagesBlock`. Stance lines carry this commander's own trust and threat. The commander's agreements and then the pact contact lines follow the records, and the automatic-fire text comes before the caution when the list is not empty. Omitted when this commander has no visible message, stance, combat record, agreement, contact line, or listed side. |
 | `## Production Status` | Kept and extended — 1.6 adds the income rule. The cost line now ends with the credits sentence, and the queue table adds a Building column. |
 | `### Paused Queues` | Under Production Status when a queue is paused for occupation or a full city. `###` in the situation message, `##` when production stands alone. |

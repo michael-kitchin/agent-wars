@@ -27,19 +27,19 @@ const FIRE_STOPPING_AGREEMENT_KINDS: readonly SideAgreementKind[] = ['non_aggres
  *
  * Purpose: When the match allows no deal to stop fighting, the prompts must not invite a promise that the unavailable-deals rule forbids.
  * When to use: Choosing the wording of the contract paragraph and the talk bullet.
- * Expected outcome: True when AI messages are on and `offeredKinds` includes a kind in `FIRE_STOPPING_AGREEMENT_KINDS`.
+ * Expected outcome: True when AI-to-AI messages are on and `offeredKinds` includes a kind in `FIRE_STOPPING_AGREEMENT_KINDS`.
  * Exceptions: None.
  */
-export function holdFirePromisesAllowed(aiMessagesOn: boolean, offeredKinds: readonly SideAgreementKind[]): boolean {
-  const allowed = aiMessagesOn && offeredKinds.some((kind) => FIRE_STOPPING_AGREEMENT_KINDS.includes(kind));
-  logTrace('holdAutomaticFireAgainstRuleText holdFirePromisesAllowed', { aiMessagesOn, offeredKindCount: offeredKinds.length, allowed });
+export function holdFirePromisesAllowed(aiToAiMessagesOn: boolean, offeredKinds: readonly SideAgreementKind[]): boolean {
+  const allowed = aiToAiMessagesOn && offeredKinds.some((kind) => FIRE_STOPPING_AGREEMENT_KINDS.includes(kind));
+  logTrace('holdAutomaticFireAgainstRuleText holdFirePromisesAllowed', { aiToAiMessagesOn, offeredKindCount: offeredKinds.length, allowed });
   return allowed;
 }
 
 /**
  * What the contract paragraph may say about why a side is listed and where the list is shown.
  *
- * Contract: `promisesAllowed` comes from `holdFirePromisesAllowed`. `aiMessagesOn` picks the section that shows the stored list.
+ * Contract: `promisesAllowed` comes from `holdFirePromisesAllowed`. `messagesSectionShown` picks the section that shows the stored list.
  * When to use: `buildHoldAutomaticFireAgainstParagraph`.
  * Expected outcome: Two flags read once per contract.
  * Exceptions: None.
@@ -48,32 +48,32 @@ export interface HoldAutomaticFireAgainstWording {
   /**
    * Whether a listing may keep an agreement or a promise to hold fire.
    *
-   * Contract: False when AI messages are off or the match offers no kind that stops fighting.
+   * Contract: False when AI-to-AI messages are off or the match offers no kind that stops fighting.
    * When to use: The two sentences about when to list a side and when to take it off.
    * Expected outcome: True keeps the agreement-or-promise wording; false says a listing is the commander's own choice.
    * Exceptions: None.
    */
   readonly promisesAllowed: boolean;
   /**
-   * Whether AI messages are on for the match.
+   * Whether the orders situation has a Messages section.
    *
-   * Contract: The orders situation shows the stored list in its Messages section when true and in its Side Records section when false.
+   * Contract: True unless nobody can exchange messages in the match. The orders situation shows the stored list in its Messages section when true and in its Side Records section when false.
    * When to use: The last sentence but one, which names that section.
    * Expected outcome: The matching section title.
    * Exceptions: None.
    */
-  readonly aiMessagesOn: boolean;
+  readonly messagesSectionShown: boolean;
 }
 
 /**
- * The wording of a match with AI messages on and every agreement kind offered.
+ * The wording of a match with AI-to-AI messages on and every agreement kind offered.
  *
  * Purpose: The default for callers and tests that do not read the match.
  * When to use: `buildHoldAutomaticFireAgainstParagraph` with no wording argument.
  * Expected outcome: Promises allowed, list shown under Messages.
  * Exceptions: None.
  */
-const DEFAULT_HOLD_FIRE_WORDING: HoldAutomaticFireAgainstWording = { promisesAllowed: true, aiMessagesOn: true };
+const DEFAULT_HOLD_FIRE_WORDING: HoldAutomaticFireAgainstWording = { promisesAllowed: true, messagesSectionShown: true };
 
 /**
  * The contract paragraph for the optional field.
@@ -83,7 +83,7 @@ const DEFAULT_HOLD_FIRE_WORDING: HoldAutomaticFireAgainstWording = { promisesAll
  * When to use: Once in every orders contract.
  * Expected outcome: One line. `periodNoun` names the turn or the beat the commander may not be consulted for. With
  * `wording.promisesAllowed` false, a listing is the commander's own choice and the text names no agreement or promise. The stored list is
- * said to show in the Messages section, or in the Side Records section when `wording.aiMessagesOn` is false.
+ * said to show in the Messages section, or in the Side Records section when `wording.messagesSectionShown` is false.
  * Exceptions: None.
  */
 export function buildHoldAutomaticFireAgainstParagraph(periodNoun: 'turn' | 'beat', wording: HoldAutomaticFireAgainstWording = DEFAULT_HOLD_FIRE_WORDING): string {
@@ -94,7 +94,7 @@ export function buildHoldAutomaticFireAgainstParagraph(periodNoun: 'turn' | 'bea
   const removeWhen = wording.promisesAllowed
     ? 'Take a side off the list when that agreement ends or the side attacks you.'
     : 'Take a side off the list when the side attacks you.';
-  const listSection = wording.aiMessagesOn ? SECTION_TITLE_MESSAGES : SECTION_TITLE_SIDE_RECORDS;
+  const listSection = wording.messagesSectionShown ? SECTION_TITLE_MESSAGES : SECTION_TITLE_SIDE_RECORDS;
   return `Optional "holdAutomaticFireAgainst": a list of side codes from the Sides table. Your units hold automatic fire against every side in this list. Automatic fire is this: a unit of yours that has a legal shot and no attack order from you fires on its own at the nearest enemy, also on a ${periodNoun} you are not consulted for. Against a listed side it does not. The one exception is a world-map hex that also holds a unit of a side you have not listed: automatic fire can pick that hex, and its hits can fall on units of a listed side there. Only automatic fire stops: your units still return fire, they still fight units in the same hex or cell, and an attack you order against a listed side still fires. ${listWhen} A listed side can still fire at your units on its own, so listing a side you are fighting, or every side, gives up shots and protects nothing. ${removeWhen} Against every other side, the nearest enemy is not always the best target, so keep ordering your own attacks. The list is stored and holds on the world map and in battles until you change it. A list of codes replaces the stored list. Send ["none"] to stop holding automatic fire against every side. Omit the field or send an empty list to keep the stored list. The ${listSection} section shows the stored list when it is not empty. You cannot list Neutral or your own side.`;
 }
 

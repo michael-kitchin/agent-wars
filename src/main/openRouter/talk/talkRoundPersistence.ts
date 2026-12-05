@@ -9,6 +9,8 @@
 
 import { logDebug, logError } from '../../logger';
 import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
+import { readActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
+import { seatsMayExchangeMessages } from '../../../shared/sideMessageMode';
 import { gameDbOps, getDbHandle, hasDbHandle } from '../../gameDb/dbConnection';
 import { readSeatRoster } from '../../gameDb/seatRosterStore';
 import { writeSideAgreementLimitNote } from '../../gameDb/sideAgreementLimitNotes';
@@ -40,7 +42,7 @@ function activeSeatIds(): Set<string> {
  *
  * Purpose: The orders stage reads these rows as soon as the round's promise resolves.
  * When to use: From the round's close, with the generation captured when the round opened.
- * Expected outcome: A map of stored messages per seat. A strategic reply's agreements are stored in the same transaction, after its stances, under the match's agreement limits. Each seat that spoke in a strategic round has its note of unrecorded agreements replaced, and removed when nothing was left out. Nothing is written when the generation has moved, the database is not open, or AI messages were turned off while the round ran. A message whose recipient has left is skipped.
+ * Expected outcome: A map of stored messages per seat. A strategic reply's agreements are stored in the same transaction, after its stances, under the match's agreement limits. Each seat that spoke in a strategic round has its note of unrecorded agreements replaced, and removed when nothing was left out. Nothing is written when the generation has moved, the database is not open, or nobody can exchange messages any longer. With AI-to-AI messages off only messages and stances between a commander and the active human are stored, and no agreement or limit note is stored. A message whose recipient has left is skipped.
  * Exceptions: None. A failure rolls back and returns an empty map.
  */
 export function persistTalkRound(
@@ -50,10 +52,15 @@ export function persistTalkRound(
 ): ReadonlyMap<AiSeatId, readonly StoredTalkMessage[]> {
   logDebug('talkRoundPersistence persistTalkRound', { stepTurn: step.turnNumber, seatCount: results.size, matchGenerationAtOpen });
   if (!hasDbHandle() || getMatchGeneration() !== matchGenerationAtOpen) return new Map();
-  if (!areAiMessagesEnabled()) {
-    logDebug('talkRoundPersistence persistTalkRound skipped', { aiMessagesEnabled: false });
+  const mode = readSideMessageMode();
+  if (mode === 'off') {
+    logDebug('talkRoundPersistence persistTalkRound skipped', { mode });
     return new Map();
   }
+  const activeHumanSeatId = readActiveHumanSeatId();
+  const mayExchange = (firstSeatId: string, secondSeatId: string): boolean =>
+    seatsMayExchangeMessages({ mode, firstSeatId, secondSeatId, activeHumanSeatId });
+  const agreementsStored = areAiMessagesEnabled();
   const ownTransaction = getDbHandle()?.inTransaction !== true;
   try {
     if (ownTransaction) gameDbOps.run('BEGIN');
@@ -66,7 +73,7 @@ export function persistTalkRound(
       if (!result || result.kind !== 'spoke') continue;
       const messages: StoredTalkMessage[] = [];
       for (const message of result.reply.messages) {
-        if (message.toSeatId === seatId || !active.has(message.toSeatId)) continue;
+        if (!mayExchange(seatId, message.toSeatId) || !active.has(message.toSeatId)) continue;
         const messageId = insertSentSideMessage(gameDbOps, {
           fromSeatId: seatId,
           toSeatId: message.toSeatId,
@@ -77,7 +84,7 @@ export function persistTalkRound(
         messages.push({ messageId, toSeatId: message.toSeatId, text: message.text });
       }
       for (const stance of result.reply.stances) {
-        if (!isSeatId(stance.towardSeatId) || stance.towardSeatId === seatId) continue;
+        if (!isSeatId(stance.towardSeatId) || !mayExchange(seatId, stance.towardSeatId)) continue;
         const written = upsertSideStance(gameDbOps, {
           seatId,
           towardSeatId: stance.towardSeatId,
@@ -100,7 +107,7 @@ export function persistTalkRound(
           });
         }
       }
-      if (step.scope === 'strategic') {
+      if (step.scope === 'strategic' && agreementsStored) {
         const outcome = result.reply.agreements.length > 0
           ? persistTalkAgreements({ seatId, step, agreements: result.reply.agreements, activeSeatIds: active, limits })
           : null;

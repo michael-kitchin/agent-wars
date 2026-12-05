@@ -102,7 +102,7 @@ While [replay](replay-panel.md) is on, each step shows its own turn's update and
 
   The broadcast line is a `div.commander-propaganda-line`: `PROPAGANDA_ICON` and a space, then the broadcast in italics (an `<em>`), with `margin-top: 1em` and `margin-bottom: 1em` (`static/feedbackChrome.css`). Its bottom margin collapses with the first message line's top margin, so every gap, including the gap under Messages, is `1em`.
 
-  A consult with a broadcast and no messages still shows the Messages heading and the broadcast, and the broadcast alone enables and selects the tab, as a strategy does. The broadcast is shown whether AI messages are on or off. The gap under Messages and the gap under Strategy are `1em`. Message lines sit against each other. There is no blank line between the message lines and Strategy, and the lines have no bullets.
+  A consult with a broadcast and no messages still shows the Messages heading and the broadcast, and the broadcast alone enables and selects the tab, as a strategy does. The broadcast is shown whether AI-to-AI messages are on or off. The gap under Messages and the gap under Strategy are `1em`. Message lines sit against each other. There is no blank line between the message lines and Strategy, and the lines have no bullets.
 
   The human is the seat-1 flag and `sideDisplayName`, not You. A side code (`h1`, `a1` to `a4`) of a side in the match, in the broadcast, a message line, or the Strategy text, shows as that side's `sideDisplayName`, and hovering a text that changed shows the original text as a tooltip. A unit id, an uppercase hex code, and a code of a side not in the match are not changed. A later fog change does not rewrite that tab.
 

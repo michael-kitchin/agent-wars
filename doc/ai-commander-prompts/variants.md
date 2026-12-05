@@ -329,7 +329,7 @@ Gate: the active battle has `leadPartyId`. A human-versus-AI battle and every st
 | user | The quoted field list includes `exitBattle` in that same place. |
 | tools | unchanged |
 | envelope | `exitBattle` is a required boolean. Missing or non-boolean parses as false and does not drop the orders on that beat. |
-| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. With AI messages off, the sentence leaves out the agreement reason (`exitBattleBullet`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While the talk stage is on, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS`, or `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `sideAgreementsShownInBattle()` is false (section 12), and `# Messages` carries `buildBattleTruceText`. |
+| coaching | One bullet: set `exitBattle` to true when you and the other commander have agreed to stop fighting, when your side has an overwhelming numerical advantage, or when you have no order you can legally give, and set it to false otherwise. When AI-to-AI messages are off and the player is not in the battle, or nobody can message, the sentence leaves out the agreement reason (`exitBattleBullet`, `isBattleTalkEnabled`). It says the battle ends after a beat in which both commanders set it, or after `QUIET_BEATS_TO_END` (3) quiet beats in a row, that both sides then stay in the same world-map hex, and that orders in this reply still resolve. While the talk stage is on, the message rules also carry `BATTLE_TRUCE_ORDERS_BULLETS`, or `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `sideAgreementsShownInBattle()` is false (section 12), and `# Messages` carries `buildBattleTruceText`. |
 | empty-state | unchanged |
 
 ## 12. No agreement kind in use
@@ -344,9 +344,28 @@ Gate: `sideAgreementKindsOffered()` is false, because the match's agreement choi
 | envelope | No `agreementDecisions` field in orders and no `agreements` list in the talk reply, in the contract, the schema, and the parser. |
 | empty-state | A battle with no last-beat count has no truce text. |
 
-## 13. AI messages off
+## 13. AI-to-AI messages off
 
-Gate: `areAiMessagesEnabled()` is false, because the match stores `ai_messages` as off or `AGENT_WARS_DISABLE_TALK` is set. A missing or unreadable stored row reads as on. Propaganda is not gated. The talk side is in [talk-prompt.md](talk-prompt.md), which is never built in this variant.
+Two gates, both from `src/main/sideMessages/sideMessageModeGate.ts`:
+
+- **Human only.** The match stores `ai_messages` as off (`areAiMessagesEnabled()` false) and a human seat is still in the match, so `readSideMessageMode()` is `human_only`. Commanders still talk to the player. Propaganda is not gated.
+- **Nobody can message.** `AGENT_WARS_DISABLE_TALK` is set, or the option is off and no human seat is in the match (`readSideMessageMode()` is `off`). A missing or unreadable stored row reads as on.
+
+### Human only
+
+| Surface | Contract |
+| --- | --- |
+| talk system | `buildTalkSystemText` is called with `messagePartner` (`readTalkPromptInput`) when the player is the one addressable seat, so its first bullet under `What you may do in this step:` reads `Send one short message to {label} ({code}). In this match, that is the only side you can exchange messages with.` and so on. It offers no agreement kind (`agreementKinds: []`), so the reply has no `agreements` field and the unavailable-deals bullet stands. In a battle between two AI commanders no seat is addressable, and `requestTalk` makes no model call (`no_recipients`). |
+| talk user | Threads and stances show only the player. Another side keeps its record in the Sides table, with no stance, reason, trust, or threat. |
+| orders system | `sideMessageRuleBlock` is built with `onePartner`, so its first line says the Messages section shows the recent messages between you and the one side you can exchange messages with. It has no agreement or battle truce bullets, because `sideAgreementsEnabled('strategic')` is false, and a battle between two AI commanders has no exit-battle agreement reason (`isBattleTalkEnabled`, `exitBattleBullet`). The `propaganda` paragraph stays. The `holdAutomaticFireAgainst` paragraph names no agreement or promise (`holdFirePromisesAllowed` is false) and says the Messages section shows the stored list, because the section is written (`messagesSectionShown`). |
+| orders user | `# Messages` holds only the player's thread and the commander's stances toward the player. Its intro names the player's side as the only side the commander exchanges messages with. No `Your agreements`, contact lines, or truce text. `# Broadcasts` stays when any commander has a broadcast. |
+| tools | unchanged |
+| envelope | No `agreementDecisions` field in orders. `propaganda` stays required. |
+| empty-state | `# Messages` is omitted when there is no player thread, stance, record, or automatic-fire text. |
+
+### Nobody can message
+
+Gate: `readSideMessageMode()` is `off`. The talk side is in [talk-prompt.md](talk-prompt.md), which is never built in this variant.
 
 | Surface | Contract |
 | --- | --- |

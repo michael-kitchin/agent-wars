@@ -9,6 +9,8 @@
 
 import { logError, logTrace } from '../../logger';
 import { areAiMessagesEnabled } from '../../sideMessages/aiMessagesGate';
+import { readActiveHumanSeatId, readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
+import { seatsMayExchangeMessages } from '../../../shared/sideMessageMode';
 import { gameDbOps } from '../../gameDb/dbConnection';
 import { isFogOfWarEnabled } from '../../gameDb/fogState';
 import { readVictorySettings } from '../../gameDb/gameConfigKv';
@@ -43,25 +45,43 @@ import { sideAgreementsShownInBattle } from '../sideAgreementGate';
 import type { TalkPromptInput, TalkPromptSide, TalkPromptThread } from './talkPrompt';
 
 /**
+ * Builds the test for which seats a commander may exchange messages with.
+ *
+ * Purpose: Threads, stances, and addressable seats all ask the same question about many seats, so the mode and the active human are read once.
+ * When to use: At the start of any function in this file that loops over the roster.
+ * Expected outcome: A function that is true for a seat the commander may exchange messages with right now. With AI-to-AI messages on that is every other seat. With them off it is the active human alone. It is always false for the commander itself.
+ * Exceptions: None.
+ */
+function messagePartnerTest(seatId: AiSeatId): (otherSeatId: string) => boolean {
+  const mode = readSideMessageMode();
+  const activeHumanSeatId = readActiveHumanSeatId();
+  return (otherSeatId) => seatsMayExchangeMessages({ mode, firstSeatId: seatId, secondSeatId: otherSeatId, activeHumanSeatId });
+}
+
+/**
  * One roster row as a side in the talk table.
  *
  * Purpose: The label is the home region the orders prompt prints in its Side column.
  * When to use: Every roster seat.
- * Expected outcome: A `TalkPromptSide`. The commander's own stance and record cells stay empty. Another side's record is the one `records` holds for it, or null, followed by a conflict sentence when a cordial or friendly stance meets a recent attack by that side.
+ * Expected outcome: A `TalkPromptSide`. The commander's own stance and record cells stay empty. A side the commander may not exchange messages with keeps its record but shows no stance, reason, trust, or threat. Another side's record is the one `records` holds for it, or null, followed by a conflict sentence when a cordial or friendly stance meets a recent attack by that side.
  * Exceptions: `playerIdCodeFor` throws when the id is not a seat. Callers pass roster ids.
  */
 function sideFromRoster(
   seat: SeatRecord,
-  ownSeatId: AiSeatId,
-  stanceByTarget: ReadonlyMap<
-    string,
-    { stance: TalkPromptSide['stance']; reason: string; trust: number | null; threat: number | null }
-  >,
-  records: ReadonlyMap<string, SideCombatRecordView>,
-  currentTurnNumber: number
+  context: {
+    readonly ownSeatId: AiSeatId;
+    readonly stanceByTarget: ReadonlyMap<
+      string,
+      { stance: TalkPromptSide['stance']; reason: string; trust: number | null; threat: number | null }
+    >;
+    readonly records: ReadonlyMap<string, SideCombatRecordView>;
+    readonly currentTurnNumber: number;
+    readonly isPartner: (seatId: string) => boolean;
+  }
 ): TalkPromptSide {
-  const stance = stanceByTarget.get(seat.seatId);
+  const { ownSeatId, stanceByTarget, records, currentTurnNumber, isPartner } = context;
   const own = seat.seatId === ownSeatId;
+  const stance = own || !isPartner(seat.seatId) ? undefined : stanceByTarget.get(seat.seatId);
   const code = playerIdCodeFor(seat.seatId);
   const view = own ? undefined : records.get(seat.seatId);
   const conflict = view
@@ -85,11 +105,12 @@ function sideFromRoster(
  *
  * Purpose: The talk prompt and the orders prompt show the same history.
  * When to use: Before either prompt is built for this seat.
- * Expected outcome: Active other sides first, in seat order, then sides that have left and still have a visible line. Each line has passed `sideMessageVisibleTo`. A line is new when it is addressed to this seat and not yet seen.
+ * Expected outcome: Only sides this commander may exchange messages with: every other side while AI-to-AI messages are on, the active human alone while they are off, and none when nobody can talk. Active sides first, in seat order, then sides that have left and still have a visible line. Each line has passed `sideMessageVisibleTo`. A line is new when it is addressed to this seat and not yet seen.
  * Exceptions: Propagates a SQLite error.
  */
 export function readSideMessageThreads(seatId: AiSeatId): TalkPromptThread[] {
-  const roster = sortSeatsByOrder(readSeatRoster(gameDbOps)).filter((seat) => isSeatId(seat.seatId) && seat.seatId !== seatId);
+  const isPartner = messagePartnerTest(seatId);
+  const roster = sortSeatsByOrder(readSeatRoster(gameDbOps)).filter((seat) => isSeatId(seat.seatId) && isPartner(seat.seatId));
   const fogOfWarEnabled = isFogOfWarEnabled(gameDbOps);
   const threads = roster.map((seat) => {
     const rows = listSideMessageThread(gameDbOps, seatId, seat.seatId, SIDE_MESSAGE_THREAD_PROMPT_LINES).filter((row) =>
@@ -124,12 +145,13 @@ export function readSideMessageThreads(seatId: AiSeatId): TalkPromptThread[] {
  *
  * Purpose: An older unread message stays unread, and it does not by itself request another orders consult, because the line limit keeps it out of the prompt.
  * When to use: The post-resolution decision, after the talk round has closed.
- * Expected outcome: The number of lines `readSideMessageThreads` marks new. Zero when every visible line has been seen, and zero while AI messages are off, so no message requests a consult.
+ * Expected outcome: The number of lines `readSideMessageThreads` marks new. Zero when every visible line has been seen, and zero when nobody can exchange messages, so no message requests a consult. A message from the player still counts while AI-to-AI messages are off.
  * Exceptions: Propagates a SQLite error from the message tables.
  */
 export function countUnreadPromptMessages(seatId: AiSeatId): number {
-  if (!areAiMessagesEnabled()) {
-    logTrace('talkPromptInput countUnreadPromptMessages', { seatId, count: 0, aiMessagesEnabled: false });
+  const mode = readSideMessageMode();
+  if (mode === 'off') {
+    logTrace('talkPromptInput countUnreadPromptMessages', { seatId, count: 0, mode });
     return 0;
   }
   const count = readSideMessageThreads(seatId).reduce((sum, thread) => sum + thread.lines.filter((line) => line.isNew).length, 0);
@@ -142,7 +164,7 @@ export function countUnreadPromptMessages(seatId: AiSeatId): number {
  *
  * Purpose: The talk prompt and the orders prompt name sides the same way.
  * When to use: Before either prompt prints a side label or a stance.
- * Expected outcome: One row per roster seat. The label is the home region. A stance, with its trust and threat, is this commander's own stored report toward that side. A record is this commander's combat record with that side over the strategic window before the stored turn, which a battle shares with the world map.
+ * Expected outcome: One row per roster seat. The label is the home region. A stance, with its trust and threat, is this commander's own stored report toward that side, shown only for a side it may exchange messages with. A record is this commander's combat record with that side over the strategic window before the stored turn, which a battle shares with the world map.
  * Exceptions: Propagates a SQLite error. `playerIdCodeFor` throws when a roster id is not a seat.
  */
 export function readTalkSides(seatId: AiSeatId): TalkPromptSide[] {
@@ -150,8 +172,10 @@ export function readTalkSides(seatId: AiSeatId): TalkPromptSide[] {
   const stanceByTarget = new Map(listSideStances(gameDbOps, seatId).map((row) => [row.towardSeatId, { stance: row.stance, reason: row.reason, trust: row.trust, threat: row.threat }] as const));
   const currentTurnNumber = readTurnNumberOrFirst(gameDbOps.getOne);
   const records = readSideCombatRecords(seatId, currentTurnNumber);
+  const isPartner = messagePartnerTest(seatId);
   logTrace('talkPromptInput readTalkSides', { seatId, sideCount: roster.length, recordCount: records.size });
-  return roster.map((seat) => sideFromRoster(seat, seatId, stanceByTarget, records, currentTurnNumber));
+  const context = { ownSeatId: seatId, stanceByTarget, records, currentTurnNumber, isPartner };
+  return roster.map((seat) => sideFromRoster(seat, context));
 }
 
 /**
@@ -346,7 +370,7 @@ function readAgreementLimitsText(args: {
  *
  * Purpose: `requestTalk` does not assemble SQL itself. In a battle, only the two sides fighting talk to each other, so a beat does not flood the sides that are not in it.
  * When to use: Once per talk call, before the model is called.
- * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. On the world map the input also carries the kinds of agreement the match offers and the commander's limits text. When the match offers no kind, the views and the limits text are null and neither is read. The input carries the Broadcasts section when any commander has a broadcast. It also carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
+ * Expected outcome: The prompt input, the seats a reply may name, and their side codes. On the world map those are the other active seats this commander may exchange messages with: every one while AI-to-AI messages are on, only the active human while they are off. With AI-to-AI messages off the input offers no agreement kind, carries no agreement views, and names the player as `messagePartner` when the player is the one seat the commander can address. In a battle they are the opposing seat only, or none when that owner is Neutral or has left the match. On the world map the input also carries the kinds of agreement the match offers and the commander's limits text. When the match offers no kind, the views and the limits text are null and neither is read. The input carries the Broadcasts section when any commander has a broadcast. It also carries the commander's agreement views and standings text on the world map, and null for both in a battle, where a battle between two commanders carries its truce text instead.
  * Exceptions: Propagates a SQLite error.
  */
 export function readTalkPromptInput(args: {
@@ -359,13 +383,19 @@ export function readTalkPromptInput(args: {
   const sides = readTalkSides(args.seatId);
   const activeSeatIds = roster.filter((seat) => isSeatActive(seat)).map((seat) => seat.seatId);
   const opponentId = args.battle ? battleOpponentSeatId(args.seatId, args.battle) : null;
+  const isPartner = messagePartnerTest(args.seatId);
   const addressableSeatIds = activeSeatIds.filter((seatId) =>
-    seatId !== args.seatId && (args.battle === null || seatId === opponentId)
+    isPartner(seatId) && (args.battle === null || seatId === opponentId)
   );
   const sideCodes = addressableSeatIds.map((seatId) => playerIdCodeFor(seatId));
+  const partnerSeat = readSideMessageMode() === 'human_only' && addressableSeatIds.length === 1
+    ? roster.find((seat) => seat.seatId === addressableSeatIds[0])
+    : undefined;
+  const messagePartner = partnerSeat ? { label: partnerSeat.homeRegion, code: playerIdCodeFor(partnerSeat.seatId) } : null;
   const scope = args.battle ? 'tactical' as const : 'strategic' as const;
   const availability = args.battle ? null : readSideAgreementAvailability();
-  const agreementsHidden = args.battle !== null || availability?.kinds.length === 0;
+  const agreementsAllowed = areAiMessagesEnabled();
+  const agreementsHidden = args.battle !== null || !agreementsAllowed || availability?.kinds.length === 0;
   const battleId = args.battle?.battleId ?? '';
   const noteTurn = args.battle ? args.battle.tacticalTurnNumber : args.turnNumber;
   const notes = getRecentTurnNotes(gameDbOps, args.seatId, scope, battleId, noteTurn);
@@ -406,7 +436,8 @@ export function readTalkPromptInput(args: {
       recentTurnsSection,
       threads: readSideMessageThreads(args.seatId),
       agreements: agreementsHidden ? null : readSideAgreementViews(args.seatId, args.turnNumber),
-      agreementKinds: availability?.kinds,
+      agreementKinds: agreementsAllowed ? availability?.kinds : [],
+      messagePartner,
       agreementLimitsText: agreementsHidden
         ? (args.battle ? undefined : null)
         : readAgreementLimitsText({ seatId: args.seatId, turnNumber: args.turnNumber, otherSeatIds: addressableSeatIds, sides }),

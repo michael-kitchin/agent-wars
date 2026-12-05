@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AI_SEAT_IDS, type AiSeatId } from '../../../shared/seatIds';
+import { AI_SEAT_IDS, HUMAN_SEAT_ID, type AiSeatId } from '../../../shared/seatIds';
 import { SIDE_MESSAGE_THREAD_PROMPT_LINES } from '../../../shared/aiConsultationLimits';
 import { DEFAULT_SIDE_AGREEMENT_OPTIONS } from '../../../shared/sideAgreementOptions';
 import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
@@ -23,6 +23,7 @@ import { insertSideAgreement } from '../../gameDb/sideAgreementStore';
 import { writeHoldAutomaticFireAgainstSeatIds } from '../../gameDb/holdAutomaticFireAgainstMemory';
 import { insertSentSideMessage, listUnseenInboundSideMessages, markSideMessagesSeen, upsertSideStance } from '../../gameDb/sideMessageStore';
 import { withSeatedTempGameDbAsync } from '../../testSupport/withSeatedTempGameDb';
+import { withFourSideMatch } from '../../testSupport/withFourSideMatch';
 import { assertHeadingsNest, headingOutline } from '../../testSupport/promptOutlineHelpers';
 import { setActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { tacticalDbFixtureRegisterDefaultAfterEach } from '../../tacticalBattle/testSupport/tacticalDbFixture';
@@ -31,7 +32,7 @@ import { applyHoldAutomaticFireAgainstChoice } from '../holdAutomaticFireAgainst
 import { countUnreadPromptMessages, readTalkPromptInput, readTalkSides } from './talkPromptInput';
 import { buildTalkSituationText } from './talkPrompt';
 import { buildOrdersMessagesBlock } from './ordersMessagesBlock';
-import { topLevelHeading } from '../promptSpec/sectionHeadings';
+import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHeadings';
 import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
 
 tacticalDbFixtureRegisterDefaultAfterEach();
@@ -132,7 +133,7 @@ test('a record lists every other side with its stance, and the record sentence f
   });
 });
 
-test('with AI messages off, the section holds only records and shows no thread, stance, or claim', async () => {
+test('with nobody able to message, the section holds only records and shows no thread, stance, or claim', async () => {
   await withThreeAi(async () => {
     const lost = { unitType: 'infantry', displayName: 'a1-i1', unitId: 'a1-i1', attribution: { ownerId: seatA, lossH3Index: null, responsibleOwnerIds: [seatB], killerUnits: [] } };
     const none = { ranged: [], melee: [], returnFire: [], airStrike: [], missileStrike: [], other: [] };
@@ -157,7 +158,7 @@ test('with AI messages off, the section holds only records and shows no thread, 
   });
 });
 
-test('with AI messages off and nothing to show, the section is null', async () => {
+test('with nobody able to message and nothing to show, the section is null', async () => {
   await withThreeAi(async () => {
     sent(seatB, seatA, 1, 'from-b');
     upsertSideStance(gameDbOps, { seatId: seatA, towardSeatId: seatB, stance: 'friendly', reason: 'ally', trust: 3, threat: 1, turnNumber: 1 });
@@ -168,7 +169,7 @@ test('with AI messages off and nothing to show, the section is null', async () =
   });
 });
 
-test('with AI messages off, the automatic-fire text alone opens the Side Records section', async () => {
+test('with nobody able to message, the automatic-fire text alone opens the Side Records section', async () => {
   await withThreeAi(async () => {
     writeHoldAutomaticFireAgainstSeatIds(gameDbOps, seatA, [seatB], 1);
     upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
@@ -483,4 +484,19 @@ test('a battle counts the listed opponent shots in both prompts, with the talk s
     if (previous === undefined) delete process.env.AGENT_WARS_DISABLE_TALK;
     else process.env.AGENT_WARS_DISABLE_TALK = previous;
   }
+});
+
+test('with AI-to-AI messages off and a human player, the Messages section holds only the human thread', () => {
+  withFourSideMatch('aw-orders-messages-human-only-', () => {
+    upsertGameConfigValue(gameDbOps, 'ai_messages', '0');
+    insertSentSideMessage(gameDbOps, { fromSeatId: HUMAN_SEAT_ID, toSeatId: seatA, body: 'from-the-player', step: strategicStep(1) });
+    insertSentSideMessage(gameDbOps, { fromSeatId: seatB, toSeatId: seatA, body: 'from-the-other-ai', step: strategicStep(1) });
+    const text = buildOrdersMessagesBlock({ seatId: seatA, inBattle: false, includeAgreements: false }).text ?? '';
+    assert.ok(text.startsWith(topLevelHeading(SECTION_TITLE_MESSAGES)), text);
+    assert.match(text, /from-the-player" \(new\)/);
+    assert.equal(text.includes('from-the-other-ai'), false);
+    assert.equal(text.includes(SECTION_TITLE_SIDE_RECORDS), false);
+    assert.match(text, /the only side you exchange messages with in this match\. Lines marked \(new\)/);
+    assert.equal(text.includes('\n\n\n'), false);
+  });
 });

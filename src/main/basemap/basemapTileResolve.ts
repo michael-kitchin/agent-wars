@@ -14,11 +14,12 @@ import {
   globalPackDirectory,
   knownBasemapMapIds,
   readBasemapManifest,
-  readPartitionIndex,
+  readPartitionIndexLookup,
   readSharedTile,
   regionalPackDirectory,
 } from './basemapPackRead';
 import { unpackBasemapIndexes, unpackBasemapPartition } from './basemapPartitionExtract';
+import { SHADED_TILE_BYTES } from './basemapTileByteCache';
 import type { BasemapPackManifest } from './basemapPackTypes';
 
 const TILE_PATH = /^\/([a-z0-9_]+)\/(\d+)\/(\d+)\/(\d+)\.webp$/;
@@ -78,6 +79,9 @@ export interface BasemapTileResult {
  * When to use: For every `agentwars-basemap` request.
  * Expected outcome: Water bytes when the tile is unlisted. Land bytes when it is flat. Shaded bytes after that partition unpacks.
  *   Zoom 0–7 always uses the global pack. Zoom 8–9 uses the region pack, or global water when that pack is missing.
+ *   Pack folders, manifests, and partition indexes are read once per process (see `basemapPackRead.ts`), so a repeat request
+ *   costs a few set lookups. A shaded tile is read without blocking the main thread, and the most recent ones stay in
+ *   memory (`SHADED_TILE_BYTES`), so drawing them again reads no file.
  * Exceptions: Throws when a pack on disk is corrupt. Callers log that and return 404.
  */
 export async function resolveBasemapTile(rawUrl: string): Promise<BasemapTileResult> {
@@ -143,27 +147,41 @@ function partitionZoomFor(zoom: number): number {
 
 async function serveTile(packDirectory: string, mapId: string, zoom: number, x: number, y: number): Promise<BasemapTileResult> {
   const manifest = readBasemapManifest(packDirectory);
-  const indexDirectory = await unpackBasemapIndexes(
+  const indexDirectory = await unpackBasemapIndexes({
     mapId,
-    path.join(packDirectory, manifest.indexesZip),
-    manifest.indexesSha256,
-  );
+    zipPath: path.join(packDirectory, manifest.indexesZip),
+    sha256: manifest.indexesSha256,
+    priority: 'now',
+  });
   const key = ancestorKey(zoom, x, y);
-  const index = readPartitionIndex(indexDirectory, key);
+  const index = readPartitionIndexLookup(indexDirectory, key);
   const tileKey = `${zoom}/${x}/${y}`;
-  if (!index || (!index.flat.includes(tileKey) && !index.shaded.includes(tileKey))) {
+  if (!index || (!index.flat.has(tileKey) && !index.shaded.has(tileKey))) {
     return tileResult(readSharedTile(packDirectory, manifest.waterTile));
   }
-  if (index.flat.includes(tileKey)) return tileResult(readSharedTile(packDirectory, manifest.landTile));
+  if (index.flat.has(tileKey)) return tileResult(readSharedTile(packDirectory, manifest.landTile));
   const entry = manifest.partitions[key];
   if (!entry?.zip || !entry.sha256) return missing();
-  const unpacked = await unpackBasemapPartition(mapId, key, path.join(packDirectory, entry.zip), entry.sha256);
+  const unpacked = await unpackBasemapPartition({
+    mapId,
+    partitionKey: key,
+    zipPath: path.join(packDirectory, entry.zip),
+    sha256: entry.sha256,
+    priority: 'now',
+  });
   const tilePath = path.join(unpacked, String(zoom), String(x), `${y}.webp`);
-  if (!fs.existsSync(tilePath)) {
+  const kept = SHADED_TILE_BYTES.get(tilePath);
+  if (kept) return tileResult(kept);
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await fs.promises.readFile(tilePath));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     logError('basemapTileResolve serveTile: shaded tile missing', { tilePath });
     return missing();
   }
-  return tileResult(new Uint8Array(fs.readFileSync(tilePath)));
+  SHADED_TILE_BYTES.set(tilePath, bytes);
+  return tileResult(bytes);
 }
 
 function tileResult(body: Uint8Array): BasemapTileResult {

@@ -89,12 +89,12 @@ test('a packaged root outside app.asar wins over the archive copy', () => {
 test('a shaded partition unpacks once and a changed hash unpacks again', async () => {
   const fixture = writeFixture();
   const counter = { count: 0 };
-  const first = await unpackBasemapPartition('global', 'z0_x0_y0', fixture.zipPath, fixture.sha256, counter);
-  const second = await unpackBasemapPartition('global', 'z0_x0_y0', fixture.zipPath, fixture.sha256, counter);
+  const first = await unpackBasemapPartition({ mapId: 'global', partitionKey: 'z0_x0_y0', zipPath: fixture.zipPath, sha256: fixture.sha256, counter });
+  const second = await unpackBasemapPartition({ mapId: 'global', partitionKey: 'z0_x0_y0', zipPath: fixture.zipPath, sha256: fixture.sha256, counter });
   assert.equal(counter.count, 1);
   assert.equal(first, second);
   assert.equal(fs.readFileSync(path.join(first, 'partition.ready'), 'utf8'), fixture.sha256);
-  await unpackBasemapPartition('global', 'z0_x0_y0', fixture.zipPath, `${'c'.repeat(64)}`, counter);
+  await unpackBasemapPartition({ mapId: 'global', partitionKey: 'z0_x0_y0', zipPath: fixture.zipPath, sha256: 'c'.repeat(64), counter });
   assert.equal(counter.count, 2);
   fs.rmSync(fixture.root, { recursive: true, force: true });
   setTerrainMetadataPathOverrideForTests(null);
@@ -104,8 +104,8 @@ test('a shaded partition unpacks once and a changed hash unpacks again', async (
 test('two overlapping unpacks write once', async () => {
   const fixture = writeFixture();
   const counter = { count: 0 };
-  const first = unpackBasemapPartition('global', 'z0_x0_y0', fixture.zipPath, fixture.sha256, counter);
-  const second = unpackBasemapPartition('global', 'z0_x0_y0', fixture.zipPath, fixture.sha256, counter);
+  const first = unpackBasemapPartition({ mapId: 'global', partitionKey: 'z0_x0_y0', zipPath: fixture.zipPath, sha256: fixture.sha256, counter });
+  const second = unpackBasemapPartition({ mapId: 'global', partitionKey: 'z0_x0_y0', zipPath: fixture.zipPath, sha256: fixture.sha256, counter });
   await Promise.all([first, second]);
   assert.equal(counter.count, 1);
   fs.rmSync(fixture.root, { recursive: true, force: true });
@@ -113,9 +113,30 @@ test('two overlapping unpacks write once', async () => {
   setTerrainMetadataPathOverrideForTests(null);
 });
 
+test('a partition known to be current is not checked on disk again', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'basemap-known-current-'));
+  const zipPath = path.join(root, 'current.zip');
+  fs.writeFileSync(zipPath, zipSync({ '0/0/0.webp': new Uint8Array([1]) }));
+  const userData = path.join(root, 'user-data');
+  fs.mkdirSync(userData);
+  setBasemapUserDataRootForTests(userData);
+  try {
+    const counter = { count: 0 };
+    const args = { mapId: 'global', partitionKey: 'z0_x0_y0', zipPath, sha256: 'd'.repeat(64), counter };
+    const folder = await unpackBasemapPartition(args);
+    fs.rmSync(path.join(folder, 'partition.ready'));
+    await unpackBasemapPartition(args);
+    assert.equal(counter.count, 1);
+    assert.equal(fs.existsSync(path.join(folder, 'partition.ready')), false);
+  } finally {
+    setBasemapUserDataRootForTests(null);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a partition key with a parent segment is refused before a read', async () => {
   const fixture = writeFixture();
-  await assert.rejects(() => unpackBasemapPartition('global', '../outside', fixture.zipPath, fixture.sha256));
+  await assert.rejects(() => unpackBasemapPartition({ mapId: 'global', partitionKey: '../outside', zipPath: fixture.zipPath, sha256: fixture.sha256 }));
   assert.equal(fs.existsSync(path.join(fixture.userData, 'generated-basemap', 'outside')), false);
   fs.rmSync(fixture.root, { recursive: true, force: true });
   setBasemapUserDataRootForTests(null);

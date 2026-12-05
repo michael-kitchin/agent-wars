@@ -246,7 +246,7 @@ When this guide and the running app disagree, the app wins until this file is up
 
   Rules: the four bonus dropdowns (Off, Default, High, starting at Default) in two columns, Origin and Tech, then Terrain and Weather. Agreements, under Rules: five dropdowns (Off, Exclusive, Default, Unlimited, starting at Default), Non-aggression and Ceasefire in place on one row, No-entry zone and Joint action on the next, and Information sharing alone and centered across both columns (`static/newGameAgreements.css`).
 
-  Other, under Agreements, holds Fog of war, Sight cues, AI messages, and Auto-start AI in four equal columns, each checked when the overlay opens, with each box centered vertically on its label and each box and label pair centered vertically in the row. Labels have no colons. Controls are 30 px tall, and the commander popover uses that same control height.
+  Other, under Agreements, holds Fog of war, Sight cues, AI-to-AI messages, and Auto-start AI in four equal columns, each checked when the overlay opens, with each box centered vertically on its label and each box and label pair centered vertically in the row. Labels have no colons. Controls are 30 px tall, and the commander popover uses that same control height.
 
   The footer's Start game reads New game after a match ends. The choices are showing whenever the overlay opens. While they are hidden, the header bar shows that button in place of the message. Drag and the wheel pan and zoom the map beside the panel, either way.
 

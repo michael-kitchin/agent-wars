@@ -55,7 +55,7 @@ Two rules the builders actually enforce:
 - [`tactical-prompt.md`](tactical-prompt.md) — the tactical system prompt as emitted.
 - [`talk-prompt.md`](talk-prompt.md) — the diplomacy call that runs before an orders consult, including the Broadcasts section it shares with the orders prompt.
 - [`consultation-flow.md`](consultation-flow.md) — the opening message, tool results, the corrective message, the repair request, and outcomes with no prompt.
-- [`variants.md`](variants.md) — fog, tool groups, roster composition, scenarios, game size, consultation policy, agreement kinds, and AI messages off.
+- [`variants.md`](variants.md) — fog, tool groups, roster composition, scenarios, game size, consultation policy, agreement kinds, and AI-to-AI messages off.
 - [`crosswalk.md`](crosswalk.md) — item to carrier, existing section to disposition, and closed or remaining defects.
 - [`example-strategic-prompt.md`](example-strategic-prompt.md) — one strategic consultation, formatted for reading.
 - [`example-tactical-prompt.md`](example-tactical-prompt.md) — one tactical system message, formatted for reading.

@@ -43,7 +43,7 @@ export const SIDE_MESSAGE_TRUST_BULLETS = [
  *
  * Purpose: The system text says where the Messages section comes from and that an orders reply sends nothing.
  * When to use: Inside both mode context builders. Pass `talkStageEnabled` from `isTalkStageEnabled`, `includeAgreements` from `sideAgreementsEnabled` in the strategic builder only, and `battleTruce` in the tactical builder only, for a battle between two commanders while the talk stage is enabled, with `battleAgreements` from `sideAgreementsShownInBattle`.
- * Expected outcome: The empty string when `talkStageEnabled` is false, so a prompt with AI messages off carries no message rule. Otherwise one parent line and indented sub-lines. With `includeAgreements` true, the `SIDE_AGREEMENT_ORDERS_BULLETS` follow the trust bullets and come before the closing line. With `battleTruce` true, the `BATTLE_TRUCE_ORDERS_BULLETS` follow them in the same way, or the `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `battleAgreements` is false. With neither, only the source and trust bullets are listed. The last line names the diplomacy step and says that only propaganda, which every AI commander can read, leaves an orders reply. No turn number, count, or message text.
+ * Expected outcome: The empty string when `talkStageEnabled` is false, so a prompt in a match where nobody can exchange messages carries no message rule. With `onePartner` true, the first line says the Messages section shows the messages with the one side the commander can exchange messages with, instead of each other side. Otherwise one parent line and indented sub-lines. With `includeAgreements` true, the `SIDE_AGREEMENT_ORDERS_BULLETS` follow the trust bullets and come before the closing line. With `battleTruce` true, the `BATTLE_TRUCE_ORDERS_BULLETS` follow them in the same way, or the `BATTLE_LAST_BEAT_ORDERS_BULLETS` when `battleAgreements` is false. With neither, only the source and trust bullets are listed. The last line names the diplomacy step and says that only propaganda, which every AI commander can read, leaves an orders reply. No turn number, count, or message text.
  * Exceptions: None.
  */
 export function sideMessageRuleBlock(args: {
@@ -51,15 +51,19 @@ export function sideMessageRuleBlock(args: {
   readonly includeAgreements?: boolean;
   readonly battleTruce?: boolean;
   readonly battleAgreements?: boolean;
+  readonly onePartner?: boolean;
 }): string {
   if (!args.talkStageEnabled) return '';
   const agreementLines = args.includeAgreements === true ? SIDE_AGREEMENT_ORDERS_BULLETS.map((line) => `\n    - ${line}`).join('') : '';
   const battleBullets = args.battleAgreements === false ? BATTLE_LAST_BEAT_ORDERS_BULLETS : BATTLE_TRUCE_ORDERS_BULLETS;
   const battleTruceLines = args.battleTruce === true ? battleBullets.map((line) => `\n    - ${line}`).join('') : '';
+  const messagesLine = args.onePartner === true
+    ? 'The Messages section of the situation shows the recent messages between you and the one side you can exchange messages with.'
+    : 'The Messages section of the situation shows the recent messages between you and each other side.';
   const closing =
     'You answer messages in the diplomacy step, not in your orders. Apart from your propaganda, which every AI commander can read, nothing in your orders reply is sent to another side.';
   return `- Messages from other sides:
-    The Messages section of the situation shows the recent messages between you and each other side.
+    ${messagesLine}
 ${[...SIDE_MESSAGE_SOURCE_BULLETS, ...SIDE_MESSAGE_TRUST_BULLETS].map((line) => `    - ${line}`).join('\n')}${agreementLines}${battleTruceLines}
     ${closing}`;
 }

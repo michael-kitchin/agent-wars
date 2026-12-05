@@ -172,6 +172,12 @@ function testIconPackagingContract() {
   assert.strictEqual(Boolean(ciChromiumNotice), chromiumOnDisk, 'CI config ships Chromium notices when the Electron binary is installed');
 }
 
+function testBasemapWorkerUnpackContract() {
+  const { BASEMAP_WORKER_ASAR_UNPACK } = require('./electronBuilderBaseConfig.cjs');
+  assert.deepStrictEqual(buildConfig.asarUnpack, BASEMAP_WORKER_ASAR_UNPACK, 'electron-builder config must unpack the basemap worker');
+  assert.deepStrictEqual(ciBuildConfig.asarUnpack, BASEMAP_WORKER_ASAR_UNPACK, 'CI electron-builder config must unpack the basemap worker');
+}
+
 function main() {
   testVersionedIdentityContract();
   testGeneratedTerrainResourcesContract();
@@ -181,6 +187,7 @@ function main() {
   testLinuxAndMacIconContract();
   testLinuxSandboxLauncherContract();
   testIconPackagingContract();
+  testBasemapWorkerUnpackContract();
   console.log('electron-builder-config.test.cjs passed');
 }
 

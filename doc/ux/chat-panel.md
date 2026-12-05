@@ -10,7 +10,7 @@ Show every message sent between sides, and let a player stage a message to one c
 
 Shown in Strategic planning and Tactical planning while a match is loaded, playback is not running, the map toast is hidden, and the checkbox "Start the next turn when every commander is ready" is off (`S.autoAdvance`). Hidden while that checkbox is on, while resolution playback is running, and while the map toast is showing, including an error toast. Hidden for the whole New game and Game over overlay (`body:has(#game-over-overlay:not(.hidden)) #chat-panel` in `static/chatChrome.css`). Clearing the checkbox shows the panel again, unless playback or the map toast is using that corner. An observer with the checkbox off sees the panel and cannot write. See [modes-and-transitions.md](modes-and-transitions.md) and [resolution-playback.md](resolution-playback.md).
 
-While [replay](replay-panel.md) is on, the panel is hidden. It is also hidden while the match's AI messages option is off (`chatPanelShouldShow`, from `GameStateSnapshot.aiMessages`, where a missing value counts as on): with no messages between any sides there is nothing to read or write. Checking AI messages in Game Options shows the panel again with the earlier history. Turning it off deletes any draft that was staged and not yet sent.
+While [replay](replay-panel.md) is on, the panel is hidden. It is also hidden when nobody can message (`chatPanelShouldShow` with `chatMessagingAvailable` in `src/shared/sideMessageMode.ts`): the AI-to-AI messages option is off (`GameStateSnapshot.aiMessages`, where a missing value counts as on) and no human seat is still in the match. A player always has the panel, because AI commanders still exchange messages with the player when AI-to-AI messages are off. An observer has it, read-only, only while AI-to-AI messages are on. Turning AI-to-AI messages off or on keeps the history and every staged draft. The talk env flag (`AGENT_WARS_DISABLE_TALK`) still stops sending: the panel shows with `canSend` false.
 
 ## Information Displayed
 
@@ -59,7 +59,7 @@ While [replay](replay-panel.md) is on, the panel is hidden. It is also hidden wh
 ## States
 
 - Compact, expanded, and the slide between them (`expanding`, `collapsing`).
-- Hidden, while AI messages are off, while the auto-advance checkbox is on, while playback runs, while `#map-toast` lacks the class `hidden`, while no match is loaded, and during New game and Game over.
+- Hidden, while nobody can message (AI-to-AI messages off with no active human seat), while the auto-advance checkbox is on, while playback runs, while `#map-toast` lacks the class `hidden`, while no match is loaded, and during New game and Game over.
 - Can send, or read only.
 - Resized: the panel keeps the size the player dragged it to.
 
@@ -106,6 +106,8 @@ The panel is the same in both theaters. A message sent on a battle beat is marke
 - `src/renderer/gameplay/observeChrome.ts` (the auto-advance checkbox, `stopObserveAutoAdvance`)
 - `src/renderer/gameplay/observeIntent.ts` (`chooseWatchTheRest`, `clearObserveAfterKnockout`)
 - `src/shared/chatPanelState.ts` (`stagedMessagesInSeatOrder`, `stagedMessageFor`, `nextRecipientSeatId`, `canStageText`, `chatPanelShouldShow`)
+- `src/shared/sideMessageMode.ts` (`chatMessagingAvailable`)
+- `src/main/sideMessages/sideMessageModeGate.ts` (`isHumanMessagingEnabled`, which decides `canSend`)
 - `src/renderer/chat/chatPanelResize.ts` (`wireChatPanelResize`, `chatPanelDraggedWidth`, `applyDraggedChatHeight`, `clearChatPanelHeight`)
 - `src/shared/chatPanelSize.ts` (`clampChatPanelSize`)
 - `src/shared/mapChromePlacement.ts` (`chatPanelPlacement`)

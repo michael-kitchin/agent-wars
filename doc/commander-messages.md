@@ -30,7 +30,7 @@ A wave that is about to ask for orders can start with a talk call. `buildTalkSys
 
 A commander talks only when the existing consult policy is about to ask it for orders. An unread message the prompt would show, `countUnreadPromptMessages`, causes an orders consult and does not start a talk call. That holds on the world map and in a battle. A hard skip, such as a seat with no model, no key, or a battle that has already been annihilated, is not overridden by an unread message.
 
-Both the talk prompt and the orders prompt show the messages `sideMessageVisibleTo` allows, through `readSideMessageThreads` and `formatSideMessageThreads`. A thread keeps the newest `SIDE_MESSAGE_THREAD_PROMPT_LINES` (8) lines. The orders section is `buildOrdersMessagesBlock`. While AI messages are off it writes the Side Records section instead (see Turning AI messages off). In a battle between two AI commanders both also show `buildBattleTruceText` (see Agreements).
+Both the talk prompt and the orders prompt show the messages `sideMessageVisibleTo` allows, through `readSideMessageThreads` and `formatSideMessageThreads`. A thread keeps the newest `SIDE_MESSAGE_THREAD_PROMPT_LINES` (8) lines. The orders section is `buildOrdersMessagesBlock`. With AI-to-AI messages off and a player in the match it shows only the thread with the player. When nobody can exchange messages it writes the Side Records section instead (see Turning AI-to-AI messages off). In a battle between two AI commanders both also show `buildBattleTruceText` (see Agreements).
 
 Both prompts also show this commander's combat record with each other active side, counted by `readSideCombatRecords` from the loss lines in Recent Turn Notes: a Record column in the talk prompt's Sides table, and a record line under each stance in the orders section. It is a count the game made, not a message. The count uses the strategic window before the stored turn, including during a battle, and does not include the battle in progress. When the stance is cordial or friendly and that side destroyed one of this commander's units by its own attack, in close combat, or in a battle within `STANCE_CONFLICT_RECENT_TURNS` (2) turns, `formatStanceConflict` adds `Your stance toward {code} is {stance}, but {code} destroyed your units on turn {t}.` to that side's record.
 
@@ -38,7 +38,7 @@ A line marked `(new)` is an unread message inside that window. `countUnreadPromp
 
 On the world map the talk prompt also has a Standings section, directly after the Sides table, that ranks the sides still in the match by the city hexes they hold (`readCityHexStandingsText`, `buildCityHexStandingsBody`). The orders prompt ends Scenario Progress with the same table and paragraphs. In a match with a turn limit they say when the match ends and who would win if it ended now. They state facts and give no advice. A battle prompt has none.
 
-Both system prompts carry `SIDE_MESSAGE_SOURCE_BULLETS` and `SIDE_MESSAGE_TRUST_BULLETS`. The orders copy is `sideMessageRuleBlock`. Its closing sentence says the commander answers messages in the diplomacy step, and that apart from its propaganda, which every AI commander can read, nothing in the orders reply is sent to another side. With AI messages off, `sideMessageRuleBlock` is the empty string. A talk call that hits its own deadline records outcome `wallClock`. A stop records `cancelled`. The cached system text does not contain a turn number, a count, or a message.
+Both system prompts carry `SIDE_MESSAGE_SOURCE_BULLETS` and `SIDE_MESSAGE_TRUST_BULLETS`. The orders copy is `sideMessageRuleBlock`. Its closing sentence says the commander answers messages in the diplomacy step, and that apart from its propaganda, which every AI commander can read, nothing in the orders reply is sent to another side. When nobody can exchange messages, `sideMessageRuleBlock` is the empty string. With AI-to-AI messages off and a player in the match, `onePartner` makes its first line say the Messages section shows the messages with the one side the commander can exchange messages with. A talk call that hits its own deadline records outcome `wallClock`. A stop records `cancelled`. The cached system text does not contain a turn number, a count, or a message.
 
 The talk call uses the same model, key, provider, and reasoning as the orders call. It does not retry, and an unparseable reply is not asked for again. The commander stays silent. `requestTalk` records a `consultation` event with `stage` `talk` when the model was reached and the consult still belongs to the open match.
 
@@ -72,7 +72,7 @@ Stored and recorded text is exactly what the commander or the player wrote. The 
 
 ## Propaganda
 
-Every orders reply, on the world map and in a battle, carries a required `propaganda` field: one short broadcast to the commander's own people. It does not depend on AI messages and is written whether they are on or off.
+Every orders reply, on the world map and in a battle, carries a required `propaganda` field: one short broadcast to the commander's own people. It does not depend on AI-to-AI messages and is written whether they are on or off.
 
 `buildPropagandaFieldParagraph` writes the reply-contract paragraph, directly after the `strategy` paragraph. It asks for one persona that fits the commander's home nation and stays the same from turn to turn (from beat to beat in a battle), with a voice of its own rather than a generic call to the citizens. It asks for something new each period about what has just happened, and forbids repeating or lightly rewording a recent broadcast or opening two in a row the same way. It also tells the commander that every other AI commander can read the broadcast. The field is always present in the envelope, directly after `strategy`, and is listed in `required` in the reply schema. Parsing is lenient: `cleanPropagandaText` returns an empty string for a missing or non-string value, and otherwise calls `cleanSideMessageText` with `PROPAGANDA_MAX_CHARS` (280). A blank broadcast stores nothing, and the consult still succeeds.
 
@@ -110,7 +110,7 @@ The game still enforces no agreement. A commander that wants its units to hold f
 
 Each open agreement is shown to its commander with the game's record of losses both ways since it began (`formatSideAgreementEvidence`), in the wording of the Record column of the Sides table, or `No turn has resolved since this agreement began.` when no turn has resolved.
 
-`side_agreements` holds the rows. `ensureSideAgreementTable` creates it on open, it is not in `GAME_DB_REQUIRED_TABLES`, `EXPECTED_USER_VERSION` is unchanged, `resetGameForNewMatch` clears it, and it is a frame table. A save from before agreements loads with none. With AI messages off no agreement is recorded, shown, or decided.
+`side_agreements` holds the rows. `ensureSideAgreementTable` creates it on open, it is not in `GAME_DB_REQUIRED_TABLES`, `EXPECTED_USER_VERSION` is unchanged, `resetGameForNewMatch` clears it, and it is a frame table. A save from before agreements loads with none. With AI-to-AI messages off no agreement is recorded, shown, or decided.
 
 Two recorder events carry the history, both visible only to the owning commander and with no display text: `agreement_recorded` (`recordSideAgreementRecorded`), written when an agreement is created or any stored field changes, including when the game ends one, and carrying `previousStatus`, and `agreement_decision` (`recordSideAgreementDecision`). Their payloads are in [match-recording.md](match-recording.md). The charts dialog shows every commander's agreements over time, rebuilt from these events and the strategic loss events when the charts snapshot is read (see [ux/charts-dialog.md](ux/charts-dialog.md)).
 
@@ -139,19 +139,35 @@ A `joint_action` needs a third side to act against, so it allows 0 whenever `n` 
 
 When the choices or the seats cannot be read, every kind is offered with no limit per kind and no replacement (`readSideAgreementAvailability`). The per-side limit still applies.
 
-## Turning AI messages off
+## Turning AI-to-AI messages off
 
-`areAiMessagesEnabled` (`src/main/sideMessages/aiMessagesGate.ts`) is the one reader of the option for behavior. It is false when the env flag `AGENT_WARS_DISABLE_TALK` is set (read by `isEnvFlagEnabled` in `src/main/envFlag.ts`), whatever the match stores, or when the `ai_messages` row of `game_config` is `'0'`. A missing or unreadable row reads as on, so an older save keeps the behavior it had. A new match stores on unless the new-game request says otherwise (`aiMessagesForRequest`). Game Options changes the row during a match (`writeMatchOptions`). `isTalkStageEnabled` returns the same answer, and `sideAgreementsEnabled` and `sideAgreementsShownInBattle` are false while it is false.
+The Game Options checkbox **AI-to-AI messages** is the `ai_messages` row of `game_config`. It decides messages between two AI commanders and agreements. It never decides messages with the player. Three symbols answer the questions:
 
-With AI messages off:
+- `areAiMessagesEnabled` (`src/main/sideMessages/aiMessagesGate.ts`) is the one reader of the option for AI-to-AI behavior. It is false when the env flag `AGENT_WARS_DISABLE_TALK` is set (read by `isEnvFlagEnabled` in `src/main/envFlag.ts`), whatever the match stores, or when the `ai_messages` row is `'0'`. A missing or unreadable row reads as on, so an older save keeps the behavior it had. A new match stores on unless the new-game request says otherwise (`aiMessagesForRequest`). Game Options changes the row during a match (`writeMatchOptions`). `sideAgreementsEnabled` and `sideAgreementsShownInBattle` follow it.
+- `readSideMessageMode` (`src/main/sideMessages/sideMessageModeGate.ts`, rule in `sideMessageModeFor` in `src/shared/sideMessageMode.ts`) returns `off` when the env flag is set, `all` when AI-to-AI messages are on, `human_only` when they are off and a human seat is still in the match, and `off` when they are off and none is. `mayExchangeSideMessages` answers for one pair of seats: in `human_only` only a pair that includes the human may.
+- `isHumanMessagingEnabled` is false only when the env flag is set. It alone gates the player's own staging and sending, and `canSend`.
 
-- No talk round opens, and a round already running when the player turns the option off stores nothing (`persistTalkRound` checks the gate when it persists).
-- No agreement is shown, decided, or used by the engine: no prompt shows one, none is decided, the engine ignores them (`readActivePactPartnerSeatIds`), and the battle exit rule leaves out agreeing to stop fighting.
-- Stored agreements, messages, and stances are kept untouched, and they come back when the option is turned on again. Turning it back on marks every unread sent message seen in the same transaction (`markSentSideMessagesSeen`), so messages from before the off period do not cause consults on the first turn back. They stay in their threads without the `(new)` mark.
+`isTalkStageEnabled` is true unless the mode is `off`, so the talk round opens in `all` and `human_only`.
+
+With AI-to-AI messages off and a player in the match (`human_only`):
+
+- The talk round opens. An AI commander can address only the player (`readTalkPromptInput`), in a battle only when the player is one of the two parties (`isBattleTalkEnabled`). Its talk prompt names the player as the one side it can message (`messagePartner`, `buildTalkSystemText`), offers no agreement kind, and carries no agreements.
+- Threads in the talk and orders prompts show only the player. A side other than the player keeps its combat record in the Sides table, but its stance, reason, trust, and threat are not shown.
+- `persistTalkRound` stores only messages and stances between a commander and the player, and no agreement or limit note.
+- A message from the player counts toward an orders consult (`countUnreadPromptMessages`). The orders situation has a Messages section with only the player's thread, whose intro names the player's side as the only side the commander exchanges messages with.
+- No agreement is shown, decided, or used by the engine: no prompt shows one, none is decided, the engine ignores them (`readActivePactPartnerSeatIds`), and the battle exit rule leaves out agreeing to stop fighting. The five agreement dropdowns of Game Options are disabled and keep their values.
+- Stored agreements, messages, and stances are kept untouched, and they come back when the option is turned on again. Turning it back on marks every unread message between two AI seats seen in the same transaction (`markAiToAiSideMessagesSeen`), so those from before the off period do not cause consults on the first turn back. A message from the player that is still unread stays unread and still causes a consult. The player's drafts are never deleted when the option changes.
+- `stageHumanSideMessage` and `sendStagedHumanSideMessages` work as usual, the side-message snapshot reports `canSend: true`, and the chat panel stays visible (`chatPanelShouldShow` with `chatMessagingAvailable`).
+- Cost: each AI commander that talks to the player makes its talk call each turn, as it did before AI-to-AI messages could be turned off.
+
+When nobody can exchange messages (the env flag is set, or the option is off and the player is out or only observing):
+
+- No talk round opens, and a round already running stores nothing (`persistTalkRound` checks the mode when it persists).
 - `countUnreadPromptMessages` returns 0, so no message causes a consult. Orders consults continue.
-- `stageHumanSideMessage` refuses with `SIDE_MESSAGE_AI_MESSAGES_OFF`, `sendStagedHumanSideMessages` sends nothing, and the side-message snapshot reports `canSend: false`. Turning the option off deletes every staged draft in the same transaction as the option write (`deleteStagedSideMessages`).
-- The chat panel is hidden (`chatPanelShouldShow`), and the five agreement dropdowns of Game Options are disabled. They keep their values.
+- With the env flag set, `stageHumanSideMessage` refuses with `SIDE_MESSAGES_TURNED_OFF` and `sendStagedHumanSideMessages` sends nothing. The chat panel is hidden when AI-to-AI messages are off and there is no active human seat, so an observer sees it, read-only, only while AI-to-AI messages are on.
 - The orders system text has no message rule block (`sideMessageRuleBlock` returns the empty string). The orders situation has no Messages section. `buildOrdersMessagesBlock` writes a Side Records section (`SECTION_TITLE_SIDE_RECORDS`) in its place when there is something to show: each other side's combat record from `readSideCombatRecords`, one `- {label} ({code}): {record}` line in seat order, followed by the sentence that the game counted each record, and the automatic-fire text when `holdAutomaticFireAgainst` is not empty. It writes no stance, stance-conflict sentence, intro sentence, or caution sentence, and marks no message seen. With neither, the section is omitted. `holdAutomaticFireAgainst` stays in the reply contract.
+
+The orders prompt's hold-fire paragraph names the section that is actually written: `holdAutomaticFireAgainstWording` sets `messagesSectionShown` from the mode, and `promisesAllowed` from `areAiMessagesEnabled` and the offered kinds.
 
 Propaganda is not affected by the option: it is always required, stored, shown to commanders in the Broadcasts section, and shown to the player.
 

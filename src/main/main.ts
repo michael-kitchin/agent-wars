@@ -17,6 +17,7 @@ import {
 } from './gameDb';
 import { handleBasemapProtocol } from './basemap/basemapProtocolHandler';
 import { registerBasemapIpc } from './basemap/basemapIpc';
+import { startBasemapWarmup } from './basemap/basemapWarmup';
 import { listGameMaps } from './gameMap/listGameMaps';
 import { buildNewGameMapPreview } from './gameMap/newGameMapPreview';
 import {
@@ -492,6 +493,7 @@ if (!isPrimaryInstance) {
 } else {
   app.whenReady().then(async () => {
     protocol.handle('agentwars-basemap', (request) => handleBasemapProtocol(request));
+    void startBasemapWarmup('global').catch((err) => logError('main basemap warm-up failed', err));
     await initDatabase();
     restorePersistedTacticalBattleSession();
     // The match left open by an earlier version can hold agreements its limits do not allow.

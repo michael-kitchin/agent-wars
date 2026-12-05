@@ -560,10 +560,10 @@ const NEW_GAME_CHECKS = Object.freeze([
       const sightCues = el('label[for="new-game-sight-cues-checkbox"]');
       const autoStart = el('label[for="new-game-auto-start-checkbox"]'), aiMessages = el('label[for="new-game-ai-messages-checkbox"]');
       if (!(fog.y > other.y) || [sightCues, aiMessages, autoStart].some((check) => !near(check.y + check.h / 2, fog.y + fog.h / 2))) {
-        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
+        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI-to-AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
       }
       if (!(fog.x < sightCues.x && sightCues.x < aiMessages.x && aiMessages.x < autoStart.x)) {
-        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
+        return `the checks are Fog ${fmt(fog)}, Sight cues ${fmt(sightCues)}, AI-to-AI messages ${fmt(aiMessages)}, Auto-start AI ${fmt(autoStart)}`;
       }
       if (!near(fog.w, sightCues.w) || !near(sightCues.w, aiMessages.w) || !near(aiMessages.w, autoStart.w)) {
         return `the Other columns are ${Math.round(fog.w)}, ${Math.round(sightCues.w)}, ${Math.round(aiMessages.w)}, and ${Math.round(autoStart.w)} px`;

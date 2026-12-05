@@ -107,7 +107,13 @@ export async function startBasemapPrefetch(request: BasemapPrefetchRequest): Pro
     const entry = manifest.partitions[key];
     if (!entry?.zip || !entry.sha256) continue;
     try {
-      await unpackBasemapPartition(request.gameMapId, key, path.join(packDirectory, entry.zip), entry.sha256);
+      await unpackBasemapPartition({
+        mapId: request.gameMapId,
+        partitionKey: key,
+        zipPath: path.join(packDirectory, entry.zip),
+        sha256: entry.sha256,
+        priority: 'now',
+      });
       logDebug('basemapPrefetch finished', { key });
     } catch (err) {
       logError('basemapPrefetch failed', { key, err });

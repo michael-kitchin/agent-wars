@@ -8,7 +8,7 @@
  */
 
 import { logDebug, logError } from '../logger';
-import { areAiMessagesEnabled } from './aiMessagesGate';
+import { isHumanMessagingEnabled } from './sideMessageModeGate';
 import { gameDbOps, getDbHandle, hasDbHandle } from '../gameDb/dbConnection';
 import { readSeatRoster } from '../gameDb/seatRosterStore';
 import {
@@ -56,14 +56,14 @@ export const SIDE_MESSAGE_RECIPIENT_GONE = 'That side is no longer in the match.
 export const SIDE_MESSAGE_EMPTY = 'Type a message first.';
 
 /**
- * Why a message cannot be staged while AI messages are off.
+ * Why a message cannot be staged while the talk env flag is set.
  *
  * Purpose: The chat panel can show this sentence.
- * When to use: The failure from `stageHumanSideMessage` when the match has turned AI messages off.
+ * When to use: The failure from `stageHumanSideMessage` when `AGENT_WARS_DISABLE_TALK` turns messaging off.
  * Expected outcome: That sentence.
  * Exceptions: None.
  */
-export const SIDE_MESSAGE_AI_MESSAGES_OFF = 'AI messages are turned off for this match.';
+export const SIDE_MESSAGES_TURNED_OFF = 'Messages are turned off.';
 
 /**
  * The result of staging one draft.
@@ -80,13 +80,13 @@ export type StageSideMessageResult = { readonly success: true } | { readonly suc
  *
  * Purpose: The player can rewrite a draft until the turn or beat is committed.
  * When to use: Before `sendStagedHumanSideMessages`.
- * Expected outcome: Success replaces any staged draft to that recipient. A refusal returns one of the four sentences. While AI messages are off, nothing is staged and the refusal is `SIDE_MESSAGE_AI_MESSAGES_OFF`.
+ * Expected outcome: Success replaces any staged draft to that recipient. A refusal returns one of the four sentences. While the talk env flag is set, nothing is staged and the refusal is `SIDE_MESSAGES_TURNED_OFF`. The AI-to-AI messages option does not affect it.
  * Exceptions: Propagates a SQLite error.
  */
 export function stageHumanSideMessage(toSeatId: string, rawText: unknown): StageSideMessageResult {
-  if (!areAiMessagesEnabled()) {
-    logDebug('humanSideMessages stageHumanSideMessage refused', { toSeatId, reason: 'ai-messages-off' });
-    return { success: false, reason: SIDE_MESSAGE_AI_MESSAGES_OFF };
+  if (!isHumanMessagingEnabled()) {
+    logDebug('humanSideMessages stageHumanSideMessage refused', { toSeatId, reason: 'messaging-off' });
+    return { success: false, reason: SIDE_MESSAGES_TURNED_OFF };
   }
   const humanSeatId = activeHumanSeatId(readSeatRoster(gameDbOps));
   if (!humanSeatId) {
@@ -133,12 +133,12 @@ export function cancelStagedHumanSideMessage(toSeatId: string): void {
  *
  * Purpose: A committed turn or beat delivers the drafts the player wrote.
  * When to use: Directly after the recorder writes that commit.
- * Expected outcome: The count of messages sent. A draft to a side that has left is deleted and not sent. Nothing is sent when no human seat is in the match, or while AI messages are off. Turning AI messages off already deleted the drafts, so nothing is deleted here.
+ * Expected outcome: The count of messages sent. A draft to a side that has left is deleted and not sent. Nothing is sent when no human seat is in the match, or while the talk env flag is set. Drafts are kept when AI-to-AI messages are turned off, and are sent normally.
  * Exceptions: None. A SQLite error rolls back when this call opened the transaction, logs a failed rollback, and returns 0.
  */
 export function sendStagedHumanSideMessages(step: StepKey): number {
-  if (!areAiMessagesEnabled()) {
-    logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: 0, aiMessagesEnabled: false });
+  if (!isHumanMessagingEnabled()) {
+    logDebug('humanSideMessages sendStagedHumanSideMessages', { sent: 0, messagingEnabled: false });
     return 0;
   }
   if (!hasDbHandle()) {

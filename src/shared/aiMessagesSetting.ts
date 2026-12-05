@@ -8,9 +8,9 @@
  */
 
 /**
- * `game_config` key for the AI messages checkbox.
+ * `game_config` key for the AI-to-AI messages checkbox.
  *
- * Purpose: A match remembers whether sides may talk, message, and make agreements.
+ * Purpose: A match remembers whether AI commanders may message each other and make agreements. The player's own messages do not depend on it.
  * When to use: Writing the row at match start or from Game Options, and reading it back.
  * Expected outcome: The string `ai_messages`.
  * Exceptions: None.
@@ -64,21 +64,21 @@ export function aiMessagesFromStored(value: unknown): boolean {
 }
 
 /**
- * Tooltip for an agreement dropdown while AI messages is unchecked.
+ * Tooltip for an agreement dropdown while AI-to-AI messages is unchecked.
  *
  * Purpose: Tells the player why the dropdowns are locked and what unlocks them.
- * When to use: `syncAgreementSelectsWithAiMessages`, while the AI messages box is unchecked.
+ * When to use: `syncAgreementSelectsWithAiMessages`, while the AI-to-AI messages box is unchecked.
  * Expected outcome: The fixed sentence.
  * Exceptions: None.
  */
-export const AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP = 'Agreements need AI messages. Check AI messages to use them.';
+export const AGREEMENTS_NEED_AI_MESSAGES_TOOLTIP = 'Agreements need AI-to-AI messages. Check AI-to-AI messages to use them.';
 
 /**
  * Whether the agreement dropdowns are locked.
  *
- * Purpose: Agreements exist only while sides may talk, and a read-only dialog locks every control.
+ * Purpose: Agreements exist only while AI commanders may message each other, and a read-only dialog locks every control.
  * When to use: `syncAgreementSelectsWithAiMessages`.
- * Expected outcome: True when the dialog is not editable or AI messages is off.
+ * Expected outcome: True when the dialog is not editable or AI-to-AI messages is off.
  * Exceptions: None.
  */
 export function agreementSelectsDisabled(args: { readonly editable: boolean; readonly aiMessages: boolean }): boolean {

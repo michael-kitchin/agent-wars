@@ -12,6 +12,7 @@ import { PRODUCTION_CAP_QUEUE_GUIDANCE } from '../../productionCaps';
 import { PRODUCTION_EXPOSED_RADIUS } from '../productionExposure';
 import { logTrace } from '../../logger';
 import { isTalkStageEnabled } from '../commanderPoolRounds';
+import { readSideMessageMode } from '../../sideMessages/sideMessageModeGate';
 import { offeredPactKinds, sideAgreementsEnabled } from '../sideAgreementGate';
 import { missileRangeHexes } from '../../../shared/gameRules';
 import { AIR_STRIKE_RANGE_HEXES } from '../../../shared/tacticalRanges';
@@ -46,7 +47,7 @@ import { sideMessageRuleBlock } from './sideMessageRuleText';
  *
  * Purpose: These used to live in the assembler; they are coaching, not computed state.
  * When to use: `buildContextCoaching` in strategic mode.
- * Expected outcome: The goals, the strategy lines, the tools block when a gate holds, the doctrine block, and the message rules. While AI messages are off, the message rules are left out and no blank line remains. When `campaignEnabled` is true, the Campaign section follows that block. When `operationsEnabled` is true, the Operations section follows the campaign section, or the context block when the campaign section is absent. When `postureEnabled` is true, the Postures section follows Operations.
+ * Expected outcome: The goals, the strategy lines, the tools block when a gate holds, the doctrine block, and the message rules. While nobody can exchange messages, the message rules are left out and no blank line remains. When `campaignEnabled` is true, the Campaign section follows that block. When `operationsEnabled` is true, the Operations section follows the campaign section, or the context block when the campaign section is absent. When `postureEnabled` is true, the Postures section follows Operations.
  * Exceptions: None.
  */
 export function buildStrategicContextCoaching(gates: CoachingGates): string {
@@ -64,7 +65,11 @@ export function buildStrategicContextCoaching(gates: CoachingGates): string {
   const message = [
     buildStrategicGoalsBlock(gates),
     `${buildStrategyBlock('strategic')}${toolsLine}${doctrineLine}`,
-    sideMessageRuleBlock({ talkStageEnabled: isTalkStageEnabled(), includeAgreements: sideAgreementsEnabled('strategic') }),
+    sideMessageRuleBlock({
+      talkStageEnabled: isTalkStageEnabled(),
+      includeAgreements: sideAgreementsEnabled('strategic'),
+      onePartner: readSideMessageMode() === 'human_only',
+    }),
   ]
     .filter((part) => part.length > 0)
     .join('\n');
