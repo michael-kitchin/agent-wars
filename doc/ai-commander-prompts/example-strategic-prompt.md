@@ -356,7 +356,7 @@ Use tools selectively for memory lookup (memory_read) and production queue check
 
 The "strategy" field is a one-line summary of your plan for this turn.
 
-The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this turn. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from turn to turn. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section shows your recent broadcasts. Say something new each turn about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
+The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this turn. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from turn to turn. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section, when present, shows your recent broadcasts. Say something new each turn about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
 
 The "orders" array is processed in list order. Each entry includes "action" and "unitId" or "unitIds" (copy several ids from one Best Options row into unitIds instead of one object per unit).
 
@@ -405,7 +405,7 @@ Example (illustrative only — use briefing hex codes and unit ids from this ope
 ```json
 {
   "strategy": "Close with observed enemies and keep production moving.",
-  "propaganda": "People of our homeland, we stand together and we will not yield.",
+  "propaganda": "<one new broadcast to your people, in your own voice>",
   "orders": [
     {
       "action": "assign_order",
@@ -638,7 +638,7 @@ Persistent: 0 of 5 slots used. Stored: 0 of 15 slots used.
 
 ## Broadcasts
 
-Each commander writes propaganda for its own people. A broadcast is a claim, not a fact reported by the game, and it is not addressed to you.
+Each commander writes propaganda for its own people. A rival's broadcast is a claim, not a fact reported by the game, and it is not addressed to you.
 
 ### Yours
 

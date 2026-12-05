@@ -30,9 +30,8 @@ import {
   runEventDrivenAfterResolutionConsultation,
   runEventDrivenAfterTacticalBeatConsultation,
   toTacticalPostBeatConsultFields,
-  type StrategicConsultArgs,
-  type TacticalBeatConsultArgs,
 } from './readyIpcResolutionMapping';
+import type { StrategicConsultArgs, TacticalBeatConsultArgs } from './postResolutionConsultTypes';
 
 export type PendingPlaybackConsult =
   | {

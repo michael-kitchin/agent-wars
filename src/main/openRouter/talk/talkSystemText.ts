@@ -10,8 +10,7 @@
 import { logTrace } from '../../logger';
 import { RELATIONSHIP_SCALE_MAX, SIDE_MESSAGE_MAX_CHARS, SIDE_STANCES } from '../../../shared/sideMessages';
 import {
-  BATTLE_LAST_BEAT_TALK_BULLETS,
-  BATTLE_TRUCE_TALK_BULLETS,
+  battleTalkBullets,
   DIPLOMACY_PURPOSE_BULLETS,
   sideAgreementReplyRules,
   sideAgreementReplyShape,
@@ -19,7 +18,7 @@ import {
   STANDINGS_TALK_BULLET,
   unavailableDealsBullet,
 } from '../promptSpec/diplomacyRuleText';
-import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET } from '../promptSpec/holdAutomaticFireAgainstRuleText';
+import { holdAutomaticFireAgainstTalkBullet, holdFirePromisesAllowed } from '../promptSpec/holdAutomaticFireAgainstRuleText';
 import { SIDE_MESSAGE_SOURCE_BULLETS, SIDE_MESSAGE_TRUST_BULLETS } from '../promptSpec/sideMessageRuleText';
 import { SECTION_TITLE_RECENT_TURN_NOTES } from '../promptSpec/sectionHeadings';
 import { SECTION_TITLE_RECENT_BEAT_NOTES } from '../../briefing/recentTurnNotesSection';
@@ -85,10 +84,11 @@ export function buildTalkSystemText(
   const agreementsOffered = strategic && kinds.length > 0;
   const agreementBullets = sideAgreementTalkBullets(kinds, options.agreementLimits === true).map((line) => `- ${line}`).join('\n');
   const battleAgreements = options.battleAgreements !== false;
-  const battleLines: readonly string[] = battleAgreements ? BATTLE_TRUCE_TALK_BULLETS : BATTLE_LAST_BEAT_TALK_BULLETS;
+  const promisesAllowed = holdFirePromisesAllowed(true, kinds);
+  const battleLines = battleTalkBullets(battleAgreements, promisesAllowed);
   const battleBullets = battleLines.map((line) => `- ${line}`).join('\n');
   const battleLabel = battleAgreements ? 'Agreements and last beat' : 'Last beat';
-  const holdAutomaticFireAgainstBullet = `- ${HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET}`;
+  const holdAutomaticFireAgainstBullet = `- ${holdAutomaticFireAgainstTalkBullet(promisesAllowed)}`;
   const strategicBlock = agreementsOffered
     ? `\nAgreements:\n${agreementBullets}\n${holdAutomaticFireAgainstBullet}\n`
     : `\nHolding automatic fire:\n${holdAutomaticFireAgainstBullet}\n`;

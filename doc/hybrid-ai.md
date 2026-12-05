@@ -200,12 +200,6 @@ A reply may carry `"posture": "<name>"`. The name is one of `POSTURES`: `overlan
 
 With no row stored, any valid name is stored, `overland` included, and its turn starts the hold. A different name than the stored one is stored only when `turnNumber - sinceTurn` is at least `POSTURE_MIN_HOLD_TURNS` (6). An earlier change is dropped. The Posture section of the briefing states the turn it may next change.
 
-Each AI seat also has a stored list of sides its units do not fire at on their own (`holdAutomaticFireAgainst`), in the `game_config` row `hold_automatic_fire_against` (`HOLD_AUTOMATIC_FIRE_AGAINST_CONFIG_KEY`, `src/main/gameDb/holdAutomaticFireAgainstMemory.ts`). The row keeps, for each listed side, the turn it was first listed from, which the briefing uses to decide what it flags. The list applies between consults, on the world map and in battles. `resetGameForNewMatch` deletes the row, and `applyKnockout` removes a knocked-out seat from every list. On the world map, a hex that also holds a unit of an unlisted side can still be picked.
-
-A world-map plan stored before the list changed, as before a battle, is re-aimed when it changes (`repickStoredPlanAttacks`, `src/main/openRouter/holdAutomaticFireAgainstStoredPlan.ts`): an attack the engine chose that now reaches only listed sides is removed, and the sweep may fire that unit at another side. Ordered attacks and `pursue` shots stay.
-
-The re-aim knows the engine's choices from the row `hold_automatic_fire_against_plan_picks` (`HOLD_AUTOMATIC_FIRE_AGAINST_PLAN_PICKS_CONFIG_KEY`). `mergeCommanderAttackOrders` stages them (`stagePlanAttackPicks`), and they are saved only when that plan is stored (`storeConsultedPlan`), so a reply that is discarded leaves the saved plan and its record as they were.
-
 Each posture is a row of `POSTURE_SETTINGS` in `src/shared/postureTypes.ts`. Decisions read a field. They do not branch on the name. `overland` matches the constants those decisions used before a posture existed.
 
 | Setting | overland | maritime | strangle | blitz |
@@ -230,6 +224,14 @@ A home is near by land when those steps are at most `CAMPAIGN_MAX_LAND_STEPS` (1
 A home near by land fits `overland`, and also `blitz` while the garrison is at most `POSTURE_FIT_LIGHT_GARRISON_MAX` (3). A sea-only home fits `maritime` when `campaignLiftRequiredUnits` for that garrison, with no reinforcers and no friendly units, is at most the maritime figure, and `strangle, then maritime` otherwise. That Fit line names the landing needed and the maritime figure, or, when the needed force is only the minimum `OPERATION_MIN_GROUND_UNITS` (2), says maritime could not land even that minimum. Counts of one ground unit are printed in the singular. A home beyond the march with no sea route fits `overland`. A home out of every reach fits `strangle`. Each Fit line prints the step count.
 
 The posture attention flag (`postureAttentionBullet`) joins Attention Flags when the seat has a campaign plan, the holder of the target (`campaignTargetHolderSeatId`) is an active enemy with a Fit line, and the seat's posture (the stored one, or `overland`) is not among that line's fits. It says when a stored posture can next change. An active pact partner is marked `(active pact)`. A thrown error is logged and prints no fit lines or flag. The text is in [strategic-prompt.md](ai-commander-prompts/strategic-prompt.md).
+
+## Holding automatic fire
+
+Each AI seat also has a stored list of sides its units do not fire at on their own (`holdAutomaticFireAgainst`), in the `game_config` row `hold_automatic_fire_against` (`HOLD_AUTOMATIC_FIRE_AGAINST_CONFIG_KEY`, `src/main/gameDb/holdAutomaticFireAgainstMemory.ts`). The row keeps, for each listed side, the turn it was first listed from, which the briefing uses to decide what it flags. The list applies between consults, on the world map and in battles. `resetGameForNewMatch` deletes the row, and `applyKnockout` removes a knocked-out seat from every list. On the world map, a hex that also holds a unit of an unlisted side can still be picked.
+
+A world-map plan stored before the list changed, as before a battle, is re-aimed when it changes (`repickStoredPlanAttacks`, `src/main/openRouter/holdAutomaticFireAgainstStoredPlan.ts`): an attack the engine chose that now reaches only listed sides is removed, and the sweep may fire that unit at another side. Ordered attacks and `pursue` shots stay.
+
+The re-aim knows the engine's choices from the row `hold_automatic_fire_against_plan_picks` (`HOLD_AUTOMATIC_FIRE_AGAINST_PLAN_PICKS_CONFIG_KEY`). `mergeCommanderAttackOrders` stages them (`stagePlanAttackPicks`), and they are saved only when that plan is stored (`storeConsultedPlan`), so a reply that is discarded leaves the saved plan and its record as they were.
 
 ## Consult loop bounds
 

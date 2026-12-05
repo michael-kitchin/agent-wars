@@ -7,10 +7,11 @@
  * Exceptions: None.
  */
 
-import { SIDE_AGREEMENT_PACT_KINDS, type SideAgreementKind } from '../../shared/sideAgreements';
+import { SIDE_AGREEMENT_KINDS, SIDE_AGREEMENT_PACT_KINDS, type SideAgreementKind } from '../../shared/sideAgreements';
 import { logTrace } from '../logger';
 import { readSideAgreementAvailability } from '../sideAgreements/sideAgreementAvailability';
 import { isTalkStageEnabled } from './commanderPoolRounds';
+import { holdFirePromisesAllowed, type HoldAutomaticFireAgainstWording } from './promptSpec/holdAutomaticFireAgainstRuleText';
 
 /**
  * Tells whether the match offers any kind of agreement.
@@ -69,4 +70,21 @@ export function sideAgreementsShownInBattle(): boolean {
   const shown = isTalkStageEnabled() && sideAgreementKindsOffered();
   logTrace('sideAgreementGate sideAgreementsShownInBattle', { shown });
   return shown;
+}
+
+/**
+ * How the orders contract words the automatic-fire list for this match.
+ *
+ * Purpose: The contract must not invite a promise to hold fire when AI messages are off or the match offers no kind that stops fighting, and it
+ * must name the section that shows the stored list.
+ * When to use: Building an orders contract in either theater.
+ * Expected outcome: `aiMessagesOn` from `isTalkStageEnabled()`. `promisesAllowed` from `holdFirePromisesAllowed` with the stored kinds, or
+ * every kind when nothing is stored.
+ * Exceptions: None.
+ */
+export function holdAutomaticFireAgainstWording(): HoldAutomaticFireAgainstWording {
+  const aiMessagesOn = isTalkStageEnabled();
+  const availability = readSideAgreementAvailability();
+  const kinds = availability === null ? SIDE_AGREEMENT_KINDS : availability.kinds;
+  return { aiMessagesOn, promisesAllowed: holdFirePromisesAllowed(aiMessagesOn, kinds) };
 }

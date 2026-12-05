@@ -45,9 +45,9 @@ export interface FootprintReconcileResult {
    */
   readonly keptWithUnits: readonly string[];
   /**
-   * Saved naval passage hexes whose stored terrain was updated.
+   * Saved naval passage hexes whose stored terrain was raised to coastal.
    *
-   * Contract: Each one now has the terrain and kind the loaded pack stores for it.
+   * Contract: Each one now has `coastal` terrain and kind. A saved water or coastal passage hex is never listed.
    * When to use: Read after `reconcileSavedHexesWithFootprint` returns.
    * Expected outcome: Sorted hex ids; empty when every saved passage hex already matched.
    * Exceptions: None.
@@ -88,11 +88,24 @@ function removeOffMapHex(h3Index: string): void {
 }
 
 /**
+ * Says whether a saved naval passage hex must be raised to coastal.
+ *
+ * Purpose: The passage rule only raises a hex so ships can use it. A regenerated pack can change a cell's land-mass record, and copying the pack's kind would then lower a saved coastal or land hex to water and strand the land unit on it.
+ * When to use: From `reconcileSavedHexesWithFootprint`, for each saved row on a named passage, with the kind the loaded pack stores for that hex.
+ * Expected outcome: True only when the pack stores the hex as `coastal` and the saved row is neither water nor coastal in either column.
+ * Exceptions: None.
+ */
+function passageHexNeedsRaise(row: { terrain: string; kind: string | null }, packKind: string): boolean {
+  if (packKind !== 'coastal') return false;
+  return ![row.terrain, row.kind].some((value) => value === 'water' || value === 'coastal');
+}
+
+/**
  * Makes a saved regional match's hex rows match the regional map that is loaded now.
  *
  * Purpose: A regenerated regional pack can add or drop hexes. The main process reads the map from the pack while the renderer reads the save's rows, so a save made on the older pack would show hex codes, terrain, and home outlines that disagree with what the commanders are told.
  * When to use: When an existing match database is opened, after its map has loaded and before infrastructure rows are backfilled. A global match has no loaded footprint and is left alone.
- * Expected outcome: A map hex with no row is inserted from the pack with no controller. A saved hex off the map with no unit on it is removed with its per-hex rows. One that still holds a unit is kept and logged. A saved naval passage hex whose terrain differs from the pack's is relabeled, which is the one case where an existing match's stored terrain changes. Runs in one transaction.
+ * Expected outcome: A map hex with no row is inserted from the pack with no controller. A saved hex off the map with no unit on it is removed with its per-hex rows. One that still holds a unit is kept and logged. A saved naval passage hex that the pack stores as coastal is raised to coastal unless its row is already water or coastal; it is never lowered. That is the one case where an existing match's stored terrain changes. Runs in one transaction.
  * Exceptions: Throws when the pack has no terrain for an added hex; the transaction is rolled back.
  */
 export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
@@ -121,8 +134,7 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
     const byH3 = needsTerrain ? getTerrainStrategicKindsFromCache() : new Map();
     const landMassByH3 = needsTerrain ? getStrategicLandMassByH3() : new Map();
     for (const row of savedPassageRows) {
-      const { terrain, kind } = storedStrategicHexTerrain(row.h3Index, byH3, landMassByH3);
-      if (row.terrain !== terrain || row.kind !== kind) relabeled.push(row.h3Index);
+      if (passageHexNeedsRaise(row, storedStrategicHexTerrain(row.h3Index, byH3, landMassByH3).kind)) relabeled.push(row.h3Index);
     }
     relabeled.sort();
     if (missing.length === 0 && removed.length === 0 && keptWithUnits.length === 0 && relabeled.length === 0) return empty;
@@ -130,8 +142,7 @@ export function reconcileSavedHexesWithFootprint(): FootprintReconcileResult {
     began = true;
     for (const h3Index of missing) insertStrategicHexRow(h3Index, byH3, landMassByH3);
     for (const h3Index of relabeled) {
-      const { terrain, kind } = storedStrategicHexTerrain(h3Index, byH3, landMassByH3);
-      run('UPDATE hexes SET terrain = ?, terrain_kind = ? WHERE h3_index = ?', [terrain, kind, h3Index]);
+      run("UPDATE hexes SET terrain = 'coastal', terrain_kind = 'coastal' WHERE h3_index = ?", [h3Index]);
     }
     for (const h3Index of removed) removeOffMapHex(h3Index);
     run('COMMIT');

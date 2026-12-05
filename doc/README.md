@@ -34,7 +34,7 @@ Release **2.16.0** shortens commander prompts, lists the odds of each fight the 
 
 Release **2.17.0** lets an air unit carry one infantry unit, drop it within strike range, or ferry it through your airports, and shows Kill, Hurt, and Loss for a ranged shot.
 
-Release **3.9.0** has AI commanders broadcast propaganda to their own people whenever they give orders, shown in the message popup, the Reports tab, and replay, adds an AI messages option to Game Options that turns commander messages and agreements off, and tightens what commanders are told about agreement kinds.
+Release **3.9.0** has AI commanders broadcast propaganda to their own people whenever they give orders, shown in the message popup, the Reports tab, and replay, adds an AI messages option to Game Options that turns commander messages and agreements off, tightens what commanders are told about agreement kinds, and fills the gaps in every regional map, with ten straits and canals ships can sail through.
 
 Release **3.8.2** joins the Caribbean islands of Aruba, Curaçao, and Bonaire and the Kufra oases in Libya to the rest of their regional maps, and removes stray sea hexes no unit could reach from three other maps.
 

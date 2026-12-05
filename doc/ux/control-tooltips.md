@@ -23,7 +23,7 @@ The top bar's four readouts show a tip the same way, though they are not control
 - Hiding a control hides its tip. The in-battle Exit Battle tip does not remain over the annihilation dialog.
 - The model dropdown keeps the model description tooltip. Unit origin flags keep the Bonuses tooltip. This tip is not added to either.
 
-## Sentences
+### Sentences
 
 - Global tab: Start on the world map. Each side picks a different home region.
 - Regional tab: Start on one region. Each side picks a different home.
@@ -188,7 +188,7 @@ The top bar's four readouts show a tip the same way, though they are not control
 - Stack `+ All` with Shift: Add every unit you can select in this hex. The list stays open (`stackAddAllTooltipText`).
 - Stack `- All`: Remove every unit you can select in this hex. The list stays open (`stackRemoveAllTooltipText`).
 
-## Controls with no tip
+### Controls with No Tip
 
 - The map toast dismiss control and the AI strategy toast dismiss control.
 - Order rows in the Orders tab, and their cancel controls.
@@ -227,11 +227,20 @@ The top bar's four readouts show a tip the same way, though they are not control
 - A control shows at most one of these sentences.
 - The model description tooltip, the Bonuses tooltip, the hex tooltip, the blocked-order tip, and the order-effects tip stay their own tips.
 - This tip does not show together with the hex tooltip, the blocked-order tip, or the order-effects tip.
-- The controls listed under "Controls with no tip" never show this tip.
+- The controls listed under "Controls with No Tip" never show this tip.
 
 ## Strategic and Tactical Differences
 
 Ready, sealift, and Exit Battle name the battle case in the same sentence. Production says it does nothing during a battle. The terrain bonus sentence applies in a battle.
+
+## Related Documents
+
+- [hex-tooltips.md](hex-tooltips.md)
+- [notifications-and-feedback.md](notifications-and-feedback.md)
+- [stack-callout.md](stack-callout.md)
+- [opponent-tab-commander.md](opponent-tab-commander.md)
+- [top-bar.md](top-bar.md)
+- [save-and-load.md](save-and-load.md)
 
 ## Known Deviations
 

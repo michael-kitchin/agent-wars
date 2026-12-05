@@ -12,7 +12,7 @@ import type { PipelineTerrainKind } from './pipelineTerrain';
  *
  * Purpose: Land kinds on a passage must become coastal, while water stays water and non-passage hexes never change.
  * When to use: After changes to `storedKindWithNavalPassage`.
- * Expected outcome: Desert, forest, plains and wetlands become coastal on a passage. Water and coastal are unchanged.
+ * Expected outcome: Desert, forest, plains, wetlands and mountain become coastal on a passage and are unchanged off one. Water and coastal are unchanged.
  * Exceptions: Propagates assertion failures to the process exit code.
  */
 function testPassageRule(): void {

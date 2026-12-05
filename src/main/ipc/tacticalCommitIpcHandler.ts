@@ -9,7 +9,8 @@
 
 import type { IpcMain } from 'electron';
 import { activeHumanSeatId } from '../../shared/observeModeControls';
-import { fallbackConsultModelId, type TacticalBeatConsultArgs } from './readyIpcResolutionMapping';
+import { fallbackConsultModelId } from './readyIpcResolutionMapping';
+import type { TacticalBeatConsultArgs } from './postResolutionConsultTypes';
 import { commitHumanTacticalDraftOrders } from '../gameActions';
 import { getActiveTacticalBattleSnapshot } from '../tacticalBattle/tacticalBattleSession';
 import { recordTacticalBeat } from '../recorder/matchRecordingEvents';

@@ -18,8 +18,8 @@ import {
   fallbackConsultModelId,
   pickReadyResolutionIpcMirrorFields,
   runEventDrivenAfterResolutionConsultation,
-  type StrategicConsultArgs,
 } from './ipc/readyIpcResolutionMapping';
+import type { StrategicConsultArgs } from './ipc/postResolutionConsultTypes';
 import { buildReadyPlaybackMoves } from './ipc/readyPlaybackMoves';
 import { gameDbOps } from './gameDb/dbConnection';
 import { readHumanOrderTables } from './recorder/matchFrameCapture';

@@ -13,7 +13,7 @@ import {
   setPendingStrategicReadyConsult,
   setPendingTacticalBeatConsult,
 } from './deferredResolutionPlaybackConsult';
-import { type StrategicConsultArgs, type TacticalBeatConsultArgs } from './readyIpcResolutionMapping';
+import type { StrategicConsultArgs, TacticalBeatConsultArgs } from './postResolutionConsultTypes';
 import { cancelModelCalls, modelCallsBegun } from '../openRouter/modelCallControl';
 import { resetCommanderPool } from '../openRouter/commanderPool';
 import { AI_SEAT_IDS } from '../../shared/seatIds';

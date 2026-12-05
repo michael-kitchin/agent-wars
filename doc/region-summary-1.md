@@ -87,9 +87,9 @@ Hits are air-strike hits on urban cells. The average side is the map's land hexe
 | western-asia-north | Western Asia north | 4 | 2.8 / 85 | 47 | 29% | 28% | 1 | 3% / 34% / 16% | Anatolian and Caucasus ranges around the Mesopotamian plain |
 | southern-asia-west | Southern Asia west | 5 | 2.8 / 153 | 99 | 32% | 31% | 4 | 0% / 45% / 5% | Zagros, Elburz, Hindu Kush; almost no sea |
 | northern-america | Northern America, lower 48 + southern Canada | 3 | 3.3 / 94 | 35 | 14% | 14% | 1 | 30% / 0% / 24% | Rockies, Appalachians; mostly open land war |
-| southern-asia-east | Southern Asia east | 3 | 3.3 / 159 | 88 | 20% | 20% | 1 | 14% / 3% / 11% | Himalayan edge, highland interior; no open sea |
+| southern-asia-east | Southern Asia east | 3 | 3.3 / 159 | 88 | 20% | 20% | 1 | 14% / 3% / 11% | Himalayan edge, highland interior; the Arabian Sea and Bay of Bengal on either coast |
 | central-asia | Central Asia | 3 | 3.0 / 68 | 84 | 16% | 15% | 1 | 1% / 52% / 7% | Tian Shan and Pamirs east, desert west; Caspian only |
-| central-america | Central America | 2 | 3.5 / 76 | 69 | 26% | 26% | 0 | 28% / 0% / 25% | Mexican sierras, the isthmus spine; no open sea |
+| central-america | Central America | 2 | 3.5 / 76 | 69 | 26% | 26% | 0 | 28% / 0% / 25% | Mexican sierras, the isthmus spine; Pacific, Gulf and Caribbean coasts |
 | northern-europe | Northern Europe, south of 67°N | 6 | 3.3 / 80 | 81 | 6% | 5% | 3 | 14% / 0% / 49% | The sea; flat land; shoreline wetlands on half its hexes |
 | southern-africa | Southern Africa | 3 | 2.7 / 48 | 59 | 7% | 7% | 1 | 16% / 9% / 5% | Open highveld; Gauteng as the fortress objective |
 | libya-egypt-sudan | Libya, Egypt, Sudan (desert trimmed) | 3 | 2.7 / 46 | 87 | 1% | 1% | 0 | 3% / 64% / 8% | Desert, the coast road and the Nile |
@@ -101,9 +101,9 @@ Hits are air-strike hits on urban cells. The average side is the map's land hexe
 | caribbean | Caribbean | 2 | 2.5 / 11 | 24 | 3% | 3% | 0 | 0% / 0% / 26% | The sea; tiny economy |
 | australia-nz | Australia & New Zealand | 1 | 3.0 / 47 | 36 | 3% | 3% | 0 | 10% / 31% / 14% | Sea and desert; coasts far apart |
 | middle-africa-north | Middle Africa north | 1 | 5.0 / 20 | 68 | 4% | 4% | 0 | 55% / 23% / 2% | Forest and Sahel; thin economy |
-| middle-africa-south | Middle Africa south | 2 | 3.0 / 22 | 113 | 4% | 4% | 0 | 89% / 0% / 6% | Forest; no open sea; thin economy |
+| middle-africa-south | Middle Africa south | 2 | 3.0 / 22 | 113 | 4% | 4% | 0 | 89% / 0% / 6% | Forest; the Atlantic coast; thin economy |
 | southern-east-africa | Southern East Africa | 2 | 3.5 / 28 | 64 | 3% | 3% | 0 | 72% / 0% / 11% | Woodland; thin economy |
-| horn-great-lakes | Horn & Great Lakes | 2 | 3.0 / 20 | 86 | 14% | 14% | 0 | 23% / 17% / 11% | Ethiopian Highlands and the Rift; no open sea; thin economy |
+| horn-great-lakes | Horn & Great Lakes | 2 | 3.0 / 20 | 86 | 14% | 14% | 0 | 23% / 17% / 11% | Ethiopian Highlands and the Rift; Red Sea and Indian Ocean coasts through Bab-el-Mandeb; thin economy |
 
 ## Rules these tables assume
 

@@ -9,6 +9,7 @@
 
 import { logTrace } from '../../logger';
 import type { AiSeatId } from '../../../shared/seatIds';
+import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
 import { topLevelHeading } from '../promptSpec/sectionHeadings';
 import { SECTION_TITLE_BROADCASTS } from '../promptSpec/sideSectionHeadings';
 import { buildOrdersMessagesBlock, type OrdersMessagesBlock } from './ordersMessagesBlock';
@@ -28,7 +29,11 @@ export function buildOrdersSideSections(args: {
   readonly includeAgreements: boolean;
 }): OrdersMessagesBlock {
   const headingLevel = topLevelHeading(SECTION_TITLE_BROADCASTS).indexOf(' ');
-  const broadcasts = readPropagandaSectionText({ seatId: args.seatId, inBattle: args.inBattle, headingLevel });
+  const broadcasts = readPropagandaSectionText({
+    seatId: args.seatId,
+    battle: args.inBattle ? getActiveTacticalBattleSnapshotRef() : null,
+    headingLevel,
+  });
   const messages = buildOrdersMessagesBlock(args);
   const parts = [broadcasts, messages.text].filter((part): part is string => part !== null);
   logTrace('ordersSideSections buildOrdersSideSections', {

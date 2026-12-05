@@ -123,7 +123,8 @@ function assignOrder(
     }
   }
 
-  if (orderType === 'defend' && order.defendHex !== undefined) {
+  // Null and omitted both mean "defend the unit's own hex", matching `order.defendHex ?? unitLatLng` below.
+  if (orderType === 'defend' && order.defendHex != null) {
     const post: unknown = order.defendHex;
     const postH3 = isLatLngPair(post) ? resolveToH3(post[0], post[1]) : undefined;
     if (!postH3 || !hexSet.has(postH3)) {

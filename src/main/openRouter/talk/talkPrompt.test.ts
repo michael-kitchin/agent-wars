@@ -21,7 +21,7 @@ import {
   STANDINGS_TALK_BULLET,
   unavailableDealsBullet,
 } from '../promptSpec/diplomacyRuleText';
-import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET } from '../promptSpec/holdAutomaticFireAgainstRuleText';
+import { holdAutomaticFireAgainstTalkBullet } from '../promptSpec/holdAutomaticFireAgainstRuleText';
 import { sideStatusWithCityHexes } from '../../testSupport/knockoutStatusFixtures';
 import { assertHeadingsNest, assertNoTripleBlankLines, headingOutline } from '../../testSupport/promptOutlineHelpers';
 import { buildTalkSituationText, type TalkPromptInput, type TalkPromptSide } from './talkPrompt';
@@ -196,7 +196,7 @@ test('only the battle system text explains the agreements and last beat section'
 test('both system texts end the agreements block with the automatic-fire bullet', () => {
   const strategic = buildTalkSystemText('Iberia', 'strategic');
   const tactical = buildTalkSystemText('Iberia', 'tactical');
-  const bullet = `- ${HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET}`;
+  const bullet = `- ${holdAutomaticFireAgainstTalkBullet(true)}`;
   assert.ok(strategic.includes(`- ${sideAgreementTalkBullets().at(-1)}\n${bullet}\n\nReply with`), strategic);
   assert.ok(tactical.includes(`- ${BATTLE_TRUCE_TALK_BULLETS.at(-1)}\n${bullet}\n\nReply with`), tactical);
 });
@@ -369,4 +369,16 @@ test('a strategic system text ends its what-you-may-do list with the unavailable
   const none = buildTalkSystemText('Iberia', 'strategic', { agreementKinds: [] });
   assert.ok(none.includes('sharing what each side sees.'), none);
   assert.equal(none.toLowerCase().includes('agreement'), false, none);
+});
+
+test('a match with no kind that stops fighting asks for no promise to hold fire in either system text', () => {
+  for (const scope of ['strategic', 'tactical'] as const) {
+    for (const agreementKinds of [[], ['information_sharing', 'joint_action']] as const) {
+      const text = buildTalkSystemText('Iberia', scope, { agreementKinds: [...agreementKinds] });
+      assert.ok(text.includes(`- ${holdAutomaticFireAgainstTalkBullet(false)}`), text);
+      assert.equal(text.includes('A promise to hold fire'), false, text);
+    }
+    const withCeasefire = buildTalkSystemText('Iberia', scope, { agreementKinds: ['ceasefire_in_place'] });
+    assert.ok(withCeasefire.includes(`- ${holdAutomaticFireAgainstTalkBullet(true)}`), withCeasefire);
+  }
 });

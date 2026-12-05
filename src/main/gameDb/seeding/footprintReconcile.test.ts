@@ -150,3 +150,28 @@ test('reconciliation relabels a saved naval passage hex and leaves other hexes a
     }
   });
 });
+
+test('reconciliation never lowers a saved coastal passage hex to water', (t) => {
+  const seats = caribbeanSeats();
+  if (!seats) {
+    t.skip('the Caribbean pack is not listed');
+    return;
+  }
+  withSeatedTempGameDb('aw-footprint-passage-raise-only-', { gameMapId: 'caribbean', seats }, () => {
+    const footprint = [...(loadedStrategicFootprint() ?? [])];
+    const roles = new Map(footprint.map((h3Index) => [h3Index, loadedHexRole(h3Index) ?? 'sea']));
+    const seaHex = dbGetOne<{ h3_index: string }>(
+      "SELECT h3_index FROM hexes WHERE terrain = 'water' AND terrain_kind = 'water' ORDER BY h3_index LIMIT 1"
+    )?.h3_index;
+    assert.ok(seaHex, 'expected a water hex');
+    dbRun("UPDATE hexes SET terrain = 'coastal', terrain_kind = 'coastal' WHERE h3_index = ?", [seaHex]);
+    try {
+      setLoadedStrategicFootprint(footprint, roles, new Set([seaHex!]));
+      assert.deepEqual(reconcileSavedHexesWithFootprint().relabeled, []);
+      assert.equal(hexRow(seaHex!)?.terrain, 'coastal');
+      assert.equal(hexRow(seaHex!)?.terrain_kind, 'coastal');
+    } finally {
+      setLoadedStrategicFootprint(footprint, roles);
+    }
+  });
+});

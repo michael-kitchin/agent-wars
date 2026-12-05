@@ -277,7 +277,7 @@ async function run(): Promise<void> {
       );
 
       assert.ok(
-        systemPrompt.includes('Strict schema: top-level must be a JSON object with "strategy" (string) and "orders" (array); do not return a top-level array.'),
+        systemPrompt.includes('Strict schema: top-level must be a JSON object with "strategy" (string), "propaganda" (string), and "orders" (array); do not return a top-level array.'),
         `strict-schema prompt guidance missing for mask=${mask}`
       );
       const hasAir = state.units.some((u) => u.player === 'opponent' && u.unitType === 'air');

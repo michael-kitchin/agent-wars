@@ -274,6 +274,29 @@ export const BATTLE_LAST_BEAT_TALK_BULLETS = [
 ] as const;
 
 /**
+ * The last sentence of `BATTLE_COUNT_TALK_RULES`.
+ *
+ * Purpose: It speaks of a promise to hold fire, so `battleTalkBullets` drops it when the match allows no such promise.
+ * When to use: `battleTalkBullets`.
+ * Expected outcome: One sentence, the exact tail of the count rules.
+ * Exceptions: None.
+ */
+const BATTLE_PROMISE_CHECK_SENTENCE = 'A promise to hold fire is checked against that count on the next beat.';
+
+/**
+ * The battle talk bullets for the "Agreements and last beat:" or "Last beat:" block.
+ *
+ * Purpose: The count bullet ends with how a promise to hold fire is checked, which must not appear when the match allows no such promise.
+ * When to use: The tactical talk system text. `promisesAllowed` comes from `holdFirePromisesAllowed`.
+ * Expected outcome: `BATTLE_TRUCE_TALK_BULLETS` when `battleAgreements` is true, else `BATTLE_LAST_BEAT_TALK_BULLETS`. Without promises, each bullet loses its promise sentence.
+ * Exceptions: None.
+ */
+export function battleTalkBullets(battleAgreements: boolean, promisesAllowed: boolean): readonly string[] {
+  const lines: readonly string[] = battleAgreements ? BATTLE_TRUCE_TALK_BULLETS : BATTLE_LAST_BEAT_TALK_BULLETS;
+  return promisesAllowed ? lines : lines.map((line) => line.replace(` ${BATTLE_PROMISE_CHECK_SENTENCE}`, ''));
+}
+
+/**
  * The `agreements` part of the strategic talk reply shape.
  *
  * Purpose: Shows the model the exact fields of one agreement entry, built from the shared lists so it cannot drift.

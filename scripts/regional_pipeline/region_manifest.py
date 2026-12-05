@@ -206,7 +206,8 @@ def read_manifest(path: Path) -> RegionManifest:
     When to use:
         Before a regional export or a pack check.
     What to expect:
-        A manifest whose resolutions, id, roles, and cell resolutions match the catalog.
+        A manifest whose resolutions, id, roles, and cell resolutions match the catalog. The footprint's
+        ``naval_passages`` holds each passage's cells in path order, and is empty when the file has none.
     Exceptions:
         ``ValueError`` naming the file and the problem. ``KeyError`` when the region id is unknown.
     """
@@ -237,6 +238,11 @@ def read_manifest(path: Path) -> RegionManifest:
                 roles[cell] = HexRole(str(entry["role"]))
             except ValueError as exc:
                 raise ValueError(f"{path}: unknown role {entry['role']!r} for {cell}.") from exc
+        # Same layout ``naval_passages_document`` writes; manifests older than passages have none.
+        naval_passages = {
+            str(passage["id"]): tuple(str(cell) for cell in passage["hexes"])
+            for passage in document.get("naval_passages") or []
+        }
     except Exception:
         LOGGER.error("Failed to read manifest %s.", path, exc_info=True)
         raise
@@ -249,5 +255,6 @@ def read_manifest(path: Path) -> RegionManifest:
             strategic_resolution=definition.strategic_resolution,
             tactical_resolution=definition.tactical_resolution,
             roles=roles,
+            naval_passages=naval_passages,
         ),
     )

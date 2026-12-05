@@ -51533,7 +51533,9 @@ ${bonuses}`;
   async function showStoredMatchOptions(epoch) {
     try {
       const live = await fetchMatchSnapshot();
-      if (rendererMatchEpochCurrent(epoch)) await dialogDeps?.applySnapshot(live, LIVE_SNAPSHOT_APPLY_OPTIONS);
+      if (!rendererMatchEpochCurrent(epoch)) return;
+      await dialogDeps?.applySnapshot(live, LIVE_SNAPSHOT_APPLY_OPTIONS);
+      await refreshChatThread();
     } catch (error) {
       console.error("Game Options could not show the new settings", error);
     }

@@ -15,7 +15,7 @@ import { PROPAGANDA_PROMPT_LINES } from '../../../shared/commanderPropaganda';
 import type { AiSeatId } from '../../../shared/seatIds';
 import { AI_SEAT_KIND, isSeatActive, sortSeatsByOrder } from '../../../shared/seatRoster';
 import { playerIdCodeFor } from '../../../shared/unitIds';
-import { getActiveTacticalBattleSnapshotRef } from '../../tacticalBattle/activeTacticalBattleRef';
+import type { TacticalBattleSnapshot } from '../../../shared/tacticalBattleTypes';
 import { SECTION_TITLE_BROADCASTS } from '../promptSpec/sideSectionHeadings';
 import { battleOpponentSeatId } from './battleOpponentSeat';
 
@@ -136,7 +136,7 @@ export function formatPropagandaSection(args: {
   const sub = '#'.repeat(args.headingLevel + 1);
   const own = args.own.length > 0 ? args.own.map(propagandaBullet).join('\n') : '- None yet.';
   const parts = [
-    `${top} ${SECTION_TITLE_BROADCASTS}\nEach commander writes propaganda for its own people. A broadcast is a claim, not a fact reported by the game, and it is not addressed to you.`,
+    `${top} ${SECTION_TITLE_BROADCASTS}\nEach commander writes propaganda for its own people. A rival's broadcast is a claim, not a fact reported by the game, and it is not addressed to you.`,
     `${sub} Yours\n${own}`,
     ...rivals.map((rival) => `${sub} ${rival.label} (${rival.code})\n${rival.lines.map(propagandaBullet).join('\n')}`),
   ];
@@ -164,27 +164,27 @@ function readSeatLines(seatId: string): PropagandaPromptLine[] {
  * Reads the Broadcasts section for one commander from the open match.
  *
  * Purpose: A commander sees its own broadcasts and those of the AI commanders it may face. Fog does not hide them.
- * When to use: Building an orders or talk prompt. `inBattle` limits the rivals to the battle opponent.
+ * When to use: Building an orders or talk prompt. Pass the battle being fought, or null on the world map; a battle limits the rivals to its opponent.
  * Expected outcome: The section text, or null when no one has a broadcast or the read failed. Rivals are the other active AI seats in seat order. In a battle the only rival is the opponent, and only when it is an active AI seat, so a battle against a human or Neutral shows only the commander's own list.
  * Exceptions: None. A read failure is logged with `logError` and returns null.
  */
 export function readPropagandaSectionText(args: {
   readonly seatId: AiSeatId;
-  readonly inBattle: boolean;
+  readonly battle: TacticalBattleSnapshot | null;
   readonly headingLevel: number;
 }): string | null {
   try {
     const roster = sortSeatsByOrder(readSeatRoster(gameDbOps));
-    const battle = args.inBattle ? getActiveTacticalBattleSnapshotRef() : null;
-    const opponentSeatId = battle === null ? null : battleOpponentSeatId(args.seatId, battle);
+    const inBattle = args.battle !== null;
+    const opponentSeatId = args.battle === null ? null : battleOpponentSeatId(args.seatId, args.battle);
     const rivals = roster
       .filter((seat) => seat.kind === AI_SEAT_KIND && isSeatActive(seat) && seat.seatId !== args.seatId)
-      .filter((seat) => !args.inBattle || seat.seatId === opponentSeatId)
+      .filter((seat) => !inBattle || seat.seatId === opponentSeatId)
       .map((seat) => ({ label: seat.homeRegion, code: playerIdCodeFor(seat.seatId), lines: readSeatLines(seat.seatId) }));
     const own = readSeatLines(args.seatId);
     logTrace('propagandaSection readPropagandaSectionText', {
       seatId: args.seatId,
-      inBattle: args.inBattle,
+      inBattle,
       ownCount: own.length,
       rivalCount: rivals.length,
       rivalLineCount: rivals.reduce((sum, rival) => sum + rival.lines.length, 0),

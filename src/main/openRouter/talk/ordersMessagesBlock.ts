@@ -24,8 +24,8 @@ import { topLevelHeading, SECTION_TITLE_MESSAGES } from '../promptSpec/sectionHe
 import { SECTION_TITLE_SIDE_RECORDS } from '../promptSpec/sideSectionHeadings';
 import { formatSideAgreementLines } from './sideAgreementPromptLines';
 import { formatSideMessageThreads, formatStanceScores, type TalkPromptSide } from './talkPrompt';
+import { battleOpponentSeatId } from './battleOpponentSeat';
 import {
-  battleOpponentSeatId,
   readBattleTruceText,
   readHoldAutomaticFireAgainstText,
   readSideMessageThreads,

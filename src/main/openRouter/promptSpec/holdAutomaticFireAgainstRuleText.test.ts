@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET, buildHoldAutomaticFireAgainstParagraph } from './holdAutomaticFireAgainstRuleText';
+import { buildHoldAutomaticFireAgainstParagraph, holdAutomaticFireAgainstTalkBullet, holdFirePromisesAllowed } from './holdAutomaticFireAgainstRuleText';
 
 test('the field paragraph is one line that names the field and the clear word', () => {
   const paragraph = buildHoldAutomaticFireAgainstParagraph('turn');
@@ -28,9 +28,14 @@ test('the field paragraph says a shared world-map hex can still be fired on', ()
 });
 
 test('the talk bullet is one line that names the field and carries no list marker', () => {
-  assert.ok(HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET.includes('"holdAutomaticFireAgainst"'));
-  assert.equal(HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET.startsWith('-'), false);
-  assert.equal(HOLD_AUTOMATIC_FIRE_AGAINST_TALK_BULLET.includes('\n'), false);
+  for (const promisesAllowed of [true, false]) {
+    const bullet = holdAutomaticFireAgainstTalkBullet(promisesAllowed);
+    assert.ok(bullet.includes('"holdAutomaticFireAgainst"'));
+    assert.equal(bullet.startsWith('-'), false);
+    assert.equal(bullet.includes('\n'), false);
+  }
+  assert.ok(holdAutomaticFireAgainstTalkBullet(true).includes('A promise to hold fire is kept only when'));
+  assert.ok(holdAutomaticFireAgainstTalkBullet(false).includes('this match allows no deal to stop fighting, so do not offer or trade that as a promise.'));
 });
 
 test('the field paragraph ties a listing to an agreement and says what it costs', () => {
@@ -41,12 +46,28 @@ test('the field paragraph ties a listing to an agreement and says what it costs'
   assert.ok(paragraph.includes('Take a side off the list when that agreement ends or the side attacks you.'));
 });
 
-test('with no agreement kind the field paragraph ties a listing to a promise only', () => {
-  const promiseOnly = buildHoldAutomaticFireAgainstParagraph('turn', false);
-  assert.ok(promiseOnly.includes('List a side only to keep a promise to hold fire toward it.'));
-  assert.ok(promiseOnly.includes('Take a side off the list when that promise ends or the side attacks you.'));
-  assert.equal(promiseOnly.includes('agreement'), false);
-  const withAgreements = buildHoldAutomaticFireAgainstParagraph('turn');
-  assert.equal(withAgreements, buildHoldAutomaticFireAgainstParagraph('turn', true));
-  assert.ok(withAgreements.includes('an agreement or a promise'));
+test('without promises the field paragraph makes a listing the commander\'s own choice', () => {
+  const ownChoice = buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: false, aiMessagesOn: true });
+  assert.ok(ownChoice.includes('List a side only when you choose to leave its units alone.'));
+  assert.ok(ownChoice.includes('Take a side off the list when the side attacks you.'));
+  assert.equal(ownChoice.includes('agreement'), false);
+  assert.equal(ownChoice.includes('promise'), false);
+  const withPromises = buildHoldAutomaticFireAgainstParagraph('turn');
+  assert.equal(withPromises, buildHoldAutomaticFireAgainstParagraph('turn', { promisesAllowed: true, aiMessagesOn: true }));
+  assert.ok(withPromises.includes('an agreement or a promise'));
+});
+
+test('the field paragraph names the section that shows the stored list', () => {
+  assert.ok(buildHoldAutomaticFireAgainstParagraph('turn').includes('The Messages section shows the stored list when it is not empty.'));
+  const messagesOff = buildHoldAutomaticFireAgainstParagraph('beat', { promisesAllowed: false, aiMessagesOn: false });
+  assert.ok(messagesOff.includes('The Side Records section shows the stored list when it is not empty.'));
+  assert.equal(messagesOff.includes('Messages section'), false);
+});
+
+test('a promise to hold fire needs AI messages and a kind that stops fighting', () => {
+  assert.equal(holdFirePromisesAllowed(true, ['non_aggression']), true);
+  assert.equal(holdFirePromisesAllowed(true, ['ceasefire_in_place', 'joint_action']), true);
+  assert.equal(holdFirePromisesAllowed(true, ['information_sharing', 'joint_action', 'no_entry_zone']), false);
+  assert.equal(holdFirePromisesAllowed(true, []), false);
+  assert.equal(holdFirePromisesAllowed(false, ['non_aggression', 'ceasefire_in_place']), false);
 });

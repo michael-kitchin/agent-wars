@@ -27,8 +27,8 @@ import {
   fallbackConsultModelId,
   pickReadyResolutionIpcMirrorFields,
   runEventDrivenAfterResolutionConsultation,
-  type StrategicConsultArgs,
 } from './readyIpcResolutionMapping';
+import type { StrategicConsultArgs } from './postResolutionConsultTypes';
 
 /**
  * Reuses ready IPC dependencies while swapping the game-action entry point to melee-intercept resolve.

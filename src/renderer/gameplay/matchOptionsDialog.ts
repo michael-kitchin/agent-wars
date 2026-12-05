@@ -8,6 +8,7 @@
  */
 
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
+import { refreshChatThread } from '../chat/chatPanelClient';
 import { blockingDialogIsOpen } from '../chrome/blockingDialogGuards';
 import { focusableControls, trapTabWithin, wireBackdropDismiss } from '../chrome/modalDialogKit';
 import { currentRendererMatchEpoch, rendererMatchEpochCurrent } from '../core/matchEpoch';
@@ -385,15 +386,17 @@ function closeMatchOptionsDialogByPlayer(): void {
 /**
  * Puts the re-read live match on screen after a stored change.
  *
- * Purpose: The top bar and the panels must show the new settings even when the dialog was closed while the write was in flight.
+ * Purpose: The top bar and the panels must show the new settings even when the dialog was closed while the write was in flight. The chat thread is read again too, because changing AI messages drops staged drafts, marks old messages read, and changes whether the viewer may send.
  * When to use: After `setMatchOptions` succeeded, with the epoch captured when Apply started.
- * Expected outcome: When the match is still the one Apply wrote to, a fresh snapshot is applied. Otherwise nothing happens.
+ * Expected outcome: When the match is still the one Apply wrote to, a fresh snapshot is applied and the chat thread is re-read. Otherwise nothing happens.
  * Exceptions: None. A failed read or apply is logged with `console.error`.
  */
 async function showStoredMatchOptions(epoch: number): Promise<void> {
   try {
     const live = await fetchMatchSnapshot();
-    if (rendererMatchEpochCurrent(epoch)) await dialogDeps?.applySnapshot(live, LIVE_SNAPSHOT_APPLY_OPTIONS);
+    if (!rendererMatchEpochCurrent(epoch)) return;
+    await dialogDeps?.applySnapshot(live, LIVE_SNAPSHOT_APPLY_OPTIONS);
+    await refreshChatThread();
   } catch (error) {
     console.error('Game Options could not show the new settings', error);
   }

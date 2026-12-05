@@ -43,16 +43,6 @@ import { sideAgreementsShownInBattle } from '../sideAgreementGate';
 import type { TalkPromptInput, TalkPromptSide, TalkPromptThread } from './talkPrompt';
 
 /**
- * The other owner in a battle, when that owner is a seat.
- *
- * Purpose: Callers that import it from here keep working. The lookup lives in `battleOpponentSeat.ts` so the Broadcasts section can use it without a cycle.
- * When to use: A talk call or an orders consult inside a battle.
- * Expected outcome: The other seat, or null when the other owner is Neutral or missing.
- * Exceptions: None.
- */
-export { battleOpponentSeatId };
-
-/**
  * One roster row as a side in the talk table.
  *
  * Purpose: The label is the home region the orders prompt prints in its Side column.
@@ -422,7 +412,7 @@ export function readTalkPromptInput(args: {
         : readAgreementLimitsText({ seatId: args.seatId, turnNumber: args.turnNumber, otherSeatIds: addressableSeatIds, sides }),
       standingsText: args.battle ? null : readCityHexStandingsText({ seatId: args.seatId, turnNumber: args.turnNumber }),
       holdAutomaticFireAgainstText: readHoldAutomaticFireAgainstText({ seatId: args.seatId, sides, turnNumber: args.turnNumber, battle: args.battle }),
-      broadcasts: readPropagandaSectionText({ seatId: args.seatId, inBattle: args.battle !== null, headingLevel: 2 }),
+      broadcasts: readPropagandaSectionText({ seatId: args.seatId, battle: args.battle, headingLevel: 2 }),
     },
     addressableSeatIds,
     sideCodes,

@@ -146,7 +146,7 @@ Never copy a Target Hex from a row that does not list that sub-unit.
 
 The "strategy" field is a one-line summary of your plan for this beat.
 
-The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this beat. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from beat to beat. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section shows your recent broadcasts. Say something new each beat about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
+The "propaganda" field is one short broadcast, at most 280 characters, to the people of your own nation this beat. Speak as their leader, in one persona that fits your nation's history, culture, and way of speaking, and keep that persona from beat to beat. Give that persona a voice of its own, with its own sayings and images, not a generic call to the citizens. The Broadcasts section, when present, shows your recent broadcasts. Say something new each beat about what has just happened in the war. Never repeat or lightly reword one of those broadcasts, and do not open two in a row the same way. Rally your people and show them the war as you want them to see it. Every other AI commander can read it, so never reveal your plans or where your units are.
 
 The "orders" array is processed in list order. Each entry includes "action" and "unitId" or "unitIds" (copy several ids from one Best Options row into unitIds instead of one object per unit).
 
@@ -174,7 +174,7 @@ Example (illustrative only — use briefing hex codes and unit ids from this ope
 ```json
 {
   "strategy": "Close with observed enemies this beat using explicit moves and fire.",
-  "propaganda": "People of our homeland, we stand together and we will not yield.",
+  "propaganda": "<one new broadcast to your people, in your own voice>",
   "orders": [
     {
       "action": "explicit_move",

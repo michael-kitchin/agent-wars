@@ -3,7 +3,7 @@
  *
  * Purpose: A model reply once stored a defend post as text, and the next standing-order pass threw inside the route planner, failing that commander's whole consult.
  * When to use: `npm run build:main`, then `node dist/main/tools/standingOrdersDefendHex.test.js`.
- * Expected outcome: Text, NaN, numbers given as text, or a single number is refused when assigned. A text post already stored in a save is skipped without throwing, and the unit is given no move.
+ * Expected outcome: Text, NaN, numbers given as text, or a single number is refused when assigned, while a null or omitted post defends the unit's own hex. A text or numbers-as-text post already stored in a save is skipped without throwing: the unit is given no move, no route back is stored, and the briefing shows no post hex.
  * Exceptions: None. Each case closes its temporary match.
  */
 
@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { cellToLatLng, latLngToCell } from 'h3-js';
 import { closeGameDatabaseForTests, dbGetOne, dbRun, getGameState, openGameDatabaseAtPathForTests, resetGameForNewMatch } from '../gameDb';
 import { buildLatLngCoordinateMap } from '../mapData';
-import { executeStandingOrderActionForPlayer, generateOrdersForStandingOrders } from './standingOrders';
+import { executeStandingOrderActionForPlayer, generateOrdersForStandingOrders, getInjectionText } from './standingOrders';
 
 type LatLngPair = [number, number];
 
@@ -86,9 +86,9 @@ test('a defend post that is not a pair of numbers is refused and stores nothing'
   });
 });
 
-test('a defend post on the unit, or omitted, is still accepted', () => {
+test('a defend post on the unit, null, or omitted, is still accepted', () => {
   withMatch(({ unitId, unitH3, latLngByH3, resolveToH3 }) => {
-    for (const order of [{ type: 'defend', defendHex: cellToLatLng(unitH3) }, { type: 'defend' }]) {
+    for (const order of [{ type: 'defend', defendHex: cellToLatLng(unitH3) }, { type: 'defend', defendHex: null }, { type: 'defend' }]) {
       const result = executeStandingOrderActionForPlayer('opponent', 'assign_order', { unitId, order }, getGameState(), latLngByH3, resolveToH3);
       assert.notEqual(result.status, 'error', JSON.stringify(result));
       assert.equal(storedOrderType(unitId), 'defend');
@@ -96,17 +96,30 @@ test('a defend post on the unit, or omitted, is still accepted', () => {
   });
 });
 
-test('a defend post already stored as text is skipped without throwing', () => {
-  withMatch(({ unitId, unitH3 }) => {
-    const state = getGameState();
-    // The game's own resolver snaps any input, even NaN, to the nearest hex, so text reaches the route planner.
-    const { latLngByH3, resolveToH3 } = buildLatLngCoordinateMap(state.hexes.map((hex) => hex.h3Index));
-    dbRun(
-      `INSERT OR REPLACE INTO standing_orders (player_id, unit_id, order_type, params, computed_route, status, created_turn, origin_hex)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      ['opponent', unitId, 'defend', JSON.stringify({ type: 'defend', defendHex: 'KM' }), null, 'en_route', state.turnNumber, JSON.stringify(cellToLatLng(unitH3))]
-    );
-    const generated = generateOrdersForStandingOrders('opponent', getGameState(), latLngByH3, resolveToH3);
-    assert.equal(generated.movementOrders.some((order) => order.unitId === unitId), false);
-  });
+test('a defend post already stored as text or numbers-as-text is skipped without throwing', () => {
+  for (const defendHex of ['KM', ['12', '34']]) {
+    withMatch(({ unitId, unitH3 }) => {
+      const state = getGameState();
+      // The game's own resolver snaps any input, even NaN, to the nearest hex, so text reaches the route planner.
+      const { latLngByH3, resolveToH3 } = buildLatLngCoordinateMap(state.hexes.map((hex) => hex.h3Index));
+      dbRun(
+        `INSERT OR REPLACE INTO standing_orders (player_id, unit_id, order_type, params, computed_route, status, created_turn, origin_hex)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['opponent', unitId, 'defend', JSON.stringify({ type: 'defend', defendHex }), null, 'en_route', state.turnNumber, JSON.stringify(cellToLatLng(unitH3))]
+      );
+      const generated = generateOrdersForStandingOrders('opponent', getGameState(), latLngByH3, resolveToH3);
+      assert.equal(generated.movementOrders.some((order) => order.unitId === unitId), false, JSON.stringify(defendHex));
+      const text = getInjectionText('opponent', getGameState());
+      const stored = dbGetOne<{ status: string; computed_route: string | null }>(
+        'SELECT status, computed_route FROM standing_orders WHERE player_id = ? AND unit_id = ?',
+        ['opponent', unitId]
+      );
+      assert.equal(stored?.status, 'en_route', JSON.stringify(defendHex));
+      assert.equal(JSON.parse(stored?.computed_route ?? '{}').nextMoveHex, undefined, JSON.stringify(defendHex));
+      const row = text.split('\n').find((line) => line.includes(`| ${unitId} |`));
+      assert.ok(row, `expected a standing-order row for ${unitId}`);
+      const destination = row.split('|').slice(1, -1).map((cell) => cell.trim())[3];
+      assert.equal(destination, '—', row);
+    });
+  }
 });

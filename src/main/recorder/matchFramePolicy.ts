@@ -66,7 +66,7 @@ export const MATCH_TABLE_RECORDING_POLICY: Readonly<Record<string, TableRecordin
   side_stances: { mode: 'frame' },
   side_agreements: { mode: 'frame' },
   side_messages: { mode: 'excluded', reason: 'A growing log. Each sent message is a message_sent event.' },
-  commander_propaganda: { mode: 'excluded', reason: 'each broadcast is a commander_propaganda event' },
+  commander_propaganda: { mode: 'excluded', reason: 'A growing log. Each broadcast is a commander_propaganda event.' },
 };
 
 /**

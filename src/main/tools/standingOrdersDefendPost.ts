@@ -8,6 +8,7 @@
  */
 
 import { strategicCellAt } from '../../shared/h3Resolutions';
+import { isLatLngPair } from '../../shared/latLngPair';
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
 import { dbGetOne, dbRun, saveDatabase } from '../gameDb';
 import { logDebug, logError, logTrace } from '../logger';
@@ -24,18 +25,15 @@ import {
  *
  * Purpose: Status and walk-back both compare the unit's cell with the post, and the stored value is a lat/lng center.
  * When to use: Before deciding whether a defender is on its post.
- * Expected outcome: The strategic H3 of `params.defendHex`, or undefined when the post is missing or cannot be resolved.
+ * Expected outcome: The strategic H3 of `params.defendHex`, or undefined when the post is missing, is not a pair of numbers (`isLatLngPair`), or cannot be resolved. Numbers stored as text count as missing.
  * Exceptions: A throw from `strategicCellAt` is logged and returned as undefined.
  */
 export function resolveDefendPostH3(row: StandingOrderRow): string | undefined {
   logTrace('standingOrdersDefendPost resolveDefendPostH3', { unitId: row.unit_id });
   const defendHex = parseOrderParams(row).defendHex;
-  if (!Array.isArray(defendHex) || defendHex.length < 2) return undefined;
-  const lat = Number(defendHex[0]);
-  const lng = Number(defendHex[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  if (!isLatLngPair(defendHex)) return undefined;
   try {
-    return strategicCellAt(lat, lng);
+    return strategicCellAt(defendHex[0], defendHex[1]);
   } catch (err) {
     logError('standingOrdersDefendPost resolveDefendPostH3: unresolved', { unitId: row.unit_id, err });
     return undefined;
@@ -67,7 +65,7 @@ function writeDefendProgress(
  *
  * Purpose: An off-post defender is walked back every turn. The stored status and next step have to say that before the briefing is built.
  * When to use: `expireAndUpdateStatus` for each defend row. Air units hold station and are not rewritten.
- * Expected outcome: On the post, `holding` and `{"turnsRemaining":0}` with no next step. Off the post with a route, `en_route` and a full route payload. Off the post with no route, `blocked` and `{"turnsRemaining":0}`. A missing post is left unchanged.
+ * Expected outcome: On the post, `holding` and `{"turnsRemaining":0}` with no next step. Off the post with a route, `en_route` and a full route payload. Off the post with no route, `blocked` and `{"turnsRemaining":0}`. A missing post, or one that is not a pair of numbers, is left unchanged.
  * Exceptions: None. A route error is stored as `blocked` and logged.
  */
 export function refreshDefendPostProgress(args: {
@@ -88,10 +86,11 @@ export function refreshDefendPostProgress(args: {
     writeDefendProgress(args.playerId, args.row.unit_id, 'holding', { turnsRemaining: 0 });
     return;
   }
-  const defendHex = parseOrderParams(args.row).defendHex as [number, number];
+  const defendHex = parseOrderParams(args.row).defendHex;
+  if (!isLatLngPair(defendHex)) return;
   const routeResult = executePlanRouteWithSession(
     args.row.unit_id,
-    [Number(defendHex[0]), Number(defendHex[1])],
+    [defendHex[0], defendHex[1]],
     { avoidEnemies: false },
     args.getRouteSession()
   );

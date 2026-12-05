@@ -181,7 +181,7 @@ export function randomizeNewGameStartMonth(): void {
 /**
  * Restores Fog of war, AI messages, Auto-start AI, the bonus dropdowns, and the agreement dropdowns.
  *
- * Purpose: Each refresh while the overlay is showing turns both checkboxes on and sets every bonus and agreement choice to Default.
+ * Purpose: Each refresh while the overlay is showing turns those three checkboxes on and sets every bonus and agreement choice to Default.
  * The starting month is drawn when the dialog opens, and a refresh leaves that draw in place.
  * When to use: Whenever the overlay is shown, including a refresh that does not reopen it.
  * Expected outcome: Fog, AI messages, and Auto-start AI are checked, the agreement dropdowns are enabled, and each present bonus dropdown shows Default. The stored value stays `low`. Each agreement dropdown shows Default. The month control is unchanged. Sight cues follow Fog, so with Fog checked the box is enabled with its remembered choice. Missing controls are skipped.

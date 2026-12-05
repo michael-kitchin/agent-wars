@@ -1,4 +1,5 @@
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
+import { isLatLngPair } from '../../shared/latLngPair';
 import { dbGetAll } from '../gameDb';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { logDebug, logTrace } from '../logger';
@@ -115,15 +116,15 @@ attention: 'yes' | 'no';
  *
  * Purpose: Keeps standing-order status tables aligned with the JSON hex-code contract while DB rows remain lat/lng.
  * When to use: Only when formatting strategic `getInjectionText` rows.
- * Expected outcome: Two-character code when the tuple snaps to a registered cell; em dash when off-registry or unmapped.
+ * Expected outcome: Two-character code when the tuple snaps to a registered cell; em dash when the stored value is not a pair of numbers (`isLatLngPair`), such as a legacy text post, or when it is off-registry or unmapped.
  * Exceptions: None; failures downgrade to an em dash rather than throwing into the prompt builder.
  */
 function latLngTupleToBriefingHexDisplay(
-  ll: [number, number] | undefined,
+  ll: unknown,
   coordinateContext: CoordinateContext,
   resolveToH3: (lat: number, lng: number) => string | undefined
 ): string {
-  if (!ll || ll.length < 2) return '—';
+  if (!isLatLngPair(ll)) return '—';
   const h3 = resolveToH3(ll[0], ll[1]);
   if (!h3) return '—';
   return h3ToBriefingHexDisplay(h3, coordinateContext);
@@ -168,10 +169,10 @@ function toStandingOrderPromptRow(
   const turnsRemaining = Number(computed?.turnsRemaining ?? 0);
   let destination = '—';
   if (row.order_type === 'march' && params.destination) {
-    destination = latLngTupleToBriefingHexDisplay(params.destination as [number, number], coordinateContext, resolveToH3);
+    destination = latLngTupleToBriefingHexDisplay(params.destination, coordinateContext, resolveToH3);
   }
   if (row.order_type === 'defend' && params.defendHex) {
-    destination = latLngTupleToBriefingHexDisplay(params.defendHex as [number, number], coordinateContext, resolveToH3);
+    destination = latLngTupleToBriefingHexDisplay(params.defendHex, coordinateContext, resolveToH3);
   }
   if (row.order_type === 'pursue' && params.targetUnitId) {
     destination = String(params.targetUnitId);
@@ -492,8 +493,7 @@ export function buildCampaignOrderRows(args: {
     if (!unit) continue;
     const params = parseOrderParams(row);
     const stored = row.order_type === 'march' ? params.destination : row.order_type === 'defend' ? params.defendHex : undefined;
-    const storedH3 =
-      Array.isArray(stored) && stored.length >= 2 ? resolveToH3(Number(stored[0]), Number(stored[1])) : undefined;
+    const storedH3 = isLatLngPair(stored) ? resolveToH3(stored[0], stored[1]) : undefined;
     const desired =
       campaignOrderFor(args.plan, { id: unit.id, h3Index: unit.h3Index }) ??
       homeDefenderRecallOrder({

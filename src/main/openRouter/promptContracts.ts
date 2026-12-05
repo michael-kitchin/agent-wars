@@ -3,7 +3,7 @@ import { POSTURE_MIN_HOLD_TURNS, POSTURES } from '../../shared/postureTypes';
 import { SIDE_AGREEMENT_DECISIONS_PARAGRAPH } from './promptSpec/diplomacyRuleText';
 import { buildHoldAutomaticFireAgainstParagraph } from './promptSpec/holdAutomaticFireAgainstRuleText';
 import { buildPropagandaFieldParagraph } from './promptSpec/propagandaRuleText';
-import { sideAgreementKindsOffered } from './sideAgreementGate';
+import { holdAutomaticFireAgainstWording } from './sideAgreementGate';
 import {
   EXAMPLE_CALLBACKS,
   EXAMPLE_MEMORY_UPDATES,
@@ -252,7 +252,7 @@ export function buildFinalJsonContractInstruction(args: {
     .join(', ')} }.`;
   const periodNoun = coordinateMode === 'tactical' ? 'beat' : 'turn';
   const strictSchemaParagraphs = [
-    'Strict schema: top-level must be a JSON object with "strategy" (string) and "orders" (array); do not return a top-level array.',
+    'Strict schema: top-level must be a JSON object with "strategy" (string), "propaganda" (string), and "orders" (array); do not return a top-level array.',
     `The "strategy" field is a one-line summary of your plan for this ${periodNoun}.`,
     buildPropagandaFieldParagraph(periodNoun),
   ];
@@ -294,7 +294,7 @@ export function buildFinalJsonContractInstruction(args: {
       ? `Required "posture": one of ${POSTURES.join(', ')}. Send your current posture to keep it. A new posture holds for ${POSTURE_MIN_HOLD_TURNS} turns before it can change; the Posture section of the briefing says when.`
       : '';
   const agreementDecisionsParagraph = gates.includeAgreementDecisions === true ? SIDE_AGREEMENT_DECISIONS_PARAGRAPH : '';
-  const holdAutomaticFireAgainstParagraph = buildHoldAutomaticFireAgainstParagraph(periodNoun, sideAgreementKindsOffered());
+  const holdAutomaticFireAgainstParagraph = buildHoldAutomaticFireAgainstParagraph(periodNoun, holdAutomaticFireAgainstWording());
   const paragraphs = [
     ...(structuredOutputs ? [] : [submitHeader]),
     ...(structuredOutputs ? strictSchemaParagraphs.slice(1) : strictSchemaParagraphs),
@@ -427,7 +427,7 @@ export function getFinalJsonOrdersExampleBlock(flags: FinalJsonExampleFlags): st
     strategy: tactical
       ? 'Close with observed enemies this beat using explicit moves and fire.'
       : 'Close with observed enemies and keep production moving.',
-    propaganda: 'People of our homeland, we stand together and we will not yield.',
+    propaganda: '<one new broadcast to your people, in your own voice>',
     exitBattle: false,
     orders: tactical || !standingOrdersIssuable
       ? [

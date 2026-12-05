@@ -1,7 +1,7 @@
 /**
  * Stored broadcasts.
  *
- * Purpose: A second broadcast for one step replaces the first, and a reader gets one seat's newest rows, oldest first.
+ * Purpose: A second broadcast for one step replaces the first, and a reader gets one seat's newest rows, oldest first. A new match empties the table, and opening an older file creates it.
  * When to use: `npm run build:main`, then `node dist/main/gameDb/commanderPropagandaStore.test.js`.
  * Expected outcome: The cases below.
  * Exceptions: None. The temporary directory is removed afterward.
@@ -10,8 +10,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI_SEAT_IDS } from '../../shared/seatIds';
+import { resetGameForNewMatch } from '../gameDb';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
 import { gameDbOps } from './dbConnection';
+import { ensureCommanderPropagandaTable } from './commanderPropagandaTable';
 import { listRecentCommanderPropaganda, upsertCommanderPropaganda, type CommanderPropagandaRow } from './commanderPropagandaStore';
 
 const [FIRST_AI, SECOND_AI] = AI_SEAT_IDS;
@@ -54,5 +56,17 @@ test('a battle row keeps its battle id and beat number', () => {
     assert.equal(entry?.scope, 'tactical');
     assert.equal(entry?.battleId, 'b1');
     assert.equal(entry?.beatNumber, 2);
+  });
+});
+
+test('a new match clears the table, and opening creates it again', () => {
+  withSeatedTempGameDb('aw-propaganda-reset-', {}, () => {
+    upsertCommanderPropaganda(gameDbOps, row(FIRST_AI, 2, 'last match'));
+    resetGameForNewMatch();
+    assert.equal(gameDbOps.getOne<{ n: number }>('SELECT COUNT(*) AS n FROM commander_propaganda')?.n, 0);
+    gameDbOps.run('DROP TABLE commander_propaganda');
+    ensureCommanderPropagandaTable((sql) => gameDbOps.run(sql));
+    upsertCommanderPropaganda(gameDbOps, row(FIRST_AI, 1, 'after reopen'));
+    assert.deepEqual(listRecentCommanderPropaganda(gameDbOps, { seatId: FIRST_AI, limit: 3 }).map((entry) => entry.body), ['after reopen']);
   });
 });
