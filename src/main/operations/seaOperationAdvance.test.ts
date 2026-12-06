@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PORT, CITY, BEACH, operation, facts, placed, spares } from '../testSupport/seaOperationTestFixtures';
-import { advanceSeaOperation, cancelSeaOperation, turnSeaOperationBack } from './seaOperationAdvance';
+import { advanceSeaOperation, cancelSeaOperation, seaOperationReleasedIds, turnSeaOperationBack } from './seaOperationAdvance';
 
 test('a ship at the landing unloads and the operation assaults', () => {
   const { unitHexById, unitTypeById } = placed(['inf-a'], BEACH, ['ship-1']);
@@ -311,6 +311,172 @@ test('units already ashore leave a turned-back transit and defend where they sta
     }),
   );
   assert.equal(second.releasedIds.includes('inf-b'), false);
+});
+
+/**
+ * A transit with one infantry unit aboard one ship, both standing at the port.
+ *
+ * Purpose: The stall cases vary only the stored watch, the turn, and the facts' choosers.
+ * When to use: The transit and return stall cases.
+ * Expected outcome: Facts for turn `turnNumber` with the cargo aboard the ship and both at `hex`.
+ * Exceptions: None.
+ */
+function aboardAt(hex: string, turnNumber: number, patch: Partial<Parameters<typeof facts>[0]> = {}): ReturnType<typeof facts> {
+  const { unitHexById, unitTypeById } = placed(['inf-a'], hex, ['ship-1']);
+  return facts({ turnNumber, unitHexById, unitTypeById, carrierByCargoId: new Map([['inf-a', 'ship-1']]), ...patch });
+}
+
+test('a sailing transit stores where its ships stand', () => {
+  const step = advanceSeaOperation(
+    operation({ phase: 'transit', unitIds: ['inf-a'], carrierIds: ['ship-1'], landingH3: BEACH, phaseTurn: 1 }),
+    aboardAt(PORT, 2),
+  );
+  assert.equal(step.next?.phase, 'transit');
+  assert.deepEqual(step.next?.sailWatch, { shipHexKey: 'ship-1@port', sinceTurn: 2 });
+  assert.equal(step.reason, 'transit-sail');
+});
+
+test('a stalled transit tries one other landing', () => {
+  const step = advanceSeaOperation(
+    operation({
+      phase: 'transit',
+      unitIds: ['inf-a'],
+      carrierIds: ['ship-1'],
+      landingH3: BEACH,
+      phaseTurn: 1,
+      sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+    }),
+    aboardAt(PORT, 5, { chooseLanding: (_from, exclude) => (exclude === BEACH ? 'beach-2' : BEACH) }),
+  );
+  assert.equal(step.reason, 'transit-relanding');
+  assert.equal(step.next?.landingH3, 'beach-2');
+  assert.equal(step.next?.landingRepicked, true);
+  assert.equal(step.next?.sailWatch, undefined);
+  assert.deepEqual(step.actions, [{ kind: 'march', unitId: 'ship-1', toH3: 'beach-2' }]);
+});
+
+test('a transit that stalls again turns back', () => {
+  const step = advanceSeaOperation(
+    operation({
+      phase: 'transit',
+      unitIds: ['inf-a'],
+      carrierIds: ['ship-1'],
+      landingH3: 'beach-2',
+      phaseTurn: 1,
+      landingRepicked: true,
+      sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+    }),
+    aboardAt(PORT, 5),
+  );
+  assert.equal(step.reason, 'transit-stalled');
+  assert.equal(step.next?.phase, 'return');
+  assert.equal(step.next?.sailWatch, undefined);
+  assert.equal(step.next?.landingRepicked, undefined);
+});
+
+test('a stalled transit with no other landing turns back', () => {
+  const step = advanceSeaOperation(
+    operation({
+      phase: 'transit',
+      unitIds: ['inf-a'],
+      carrierIds: ['ship-1'],
+      landingH3: BEACH,
+      phaseTurn: 1,
+      sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+    }),
+    aboardAt(PORT, 5, { chooseLanding: () => null }),
+  );
+  assert.equal(step.reason, 'transit-stalled');
+  assert.equal(step.next?.phase, 'return');
+});
+
+test('a stalled return unloads where it may and ends as abandoned', () => {
+  const stalledReturn = operation({
+    phase: 'return',
+    unitIds: ['inf-a'],
+    carrierIds: ['ship-1'],
+    musterH3: 'home',
+    phaseTurn: 1,
+    sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+  });
+  const step = advanceSeaOperation(stalledReturn, aboardAt(PORT, 5, { unloadLegalAt: () => true }));
+  assert.equal(step.next, null);
+  assert.equal(step.outcome, 'abandoned');
+  assert.equal(step.reason, 'return-stalled');
+  assert.deepEqual(step.actions, [
+    { kind: 'unload', unitId: 'inf-a' },
+    { kind: 'defend', unitId: 'inf-a', atH3: PORT },
+    { kind: 'defend', unitId: 'ship-1', atH3: PORT },
+  ]);
+});
+
+test('a stalled return where unloading is not legal keeps the cargo aboard', () => {
+  const step = advanceSeaOperation(
+    operation({
+      phase: 'return',
+      unitIds: ['inf-a'],
+      carrierIds: ['ship-1'],
+      musterH3: 'home',
+      phaseTurn: 1,
+      sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+    }),
+    aboardAt(PORT, 5, { unloadLegalAt: () => false }),
+  );
+  assert.equal(step.reason, 'return-stalled');
+  assert.deepEqual(step.actions, [{ kind: 'defend', unitId: 'ship-1', atH3: PORT }]);
+});
+
+test('a moving return keeps sailing', () => {
+  const step = advanceSeaOperation(
+    operation({
+      phase: 'return',
+      unitIds: ['inf-a'],
+      carrierIds: ['ship-1'],
+      musterH3: 'home',
+      phaseTurn: 1,
+      sailWatch: { shipHexKey: 'ship-1@port', sinceTurn: 2 },
+    }),
+    aboardAt('sea-2', 5),
+  );
+  assert.equal(step.reason, 'return-sail');
+  assert.deepEqual(step.next?.sailWatch, { shipHexKey: 'ship-1@sea-2', sinceTurn: 5 });
+});
+
+test('on the launch tick the advance keeps a re-ordered unit but the reply release takes it', () => {
+  const { unitHexById, unitTypeById } = placed(['inf-a', 'inf-b'], 'inland', ['ship-1']);
+  const launched = operation({
+    phase: 'muster',
+    unitIds: ['inf-a', 'inf-b'],
+    carrierIds: ['ship-1'],
+    launchedTurn: 3,
+    phaseTurn: 3,
+  });
+  const launchFacts = facts({
+    turnNumber: 3,
+    unitHexById,
+    unitTypeById,
+    storedOrderById: new Map([
+      ['inf-a', { type: 'march', h3Index: 'elsewhere' }],
+      ['inf-b', { type: 'march', h3Index: PORT }],
+      ['ship-1', { type: 'march', h3Index: PORT }],
+    ]),
+  });
+  assert.deepEqual(advanceSeaOperation(launched, launchFacts).releasedIds, []);
+  assert.deepEqual(seaOperationReleasedIds(launched, launchFacts), ['inf-a']);
+});
+
+test('releasing a loaded ship releases its cargo', () => {
+  const { unitHexById, unitTypeById } = placed(['inf-a'], PORT, ['ship-1']);
+  const released = seaOperationReleasedIds(
+    operation({ phase: 'transit', unitIds: ['inf-a'], carrierIds: ['ship-1'], landingH3: BEACH }),
+    facts({
+      unitHexById,
+      unitTypeById,
+      carrierByCargoId: new Map([['inf-a', 'ship-1']]),
+      storedOrderById: new Map([['ship-1', { type: 'defend', h3Index: PORT }]]),
+    }),
+  );
+  assert.deepEqual([...released].sort(), ['inf-a', 'ship-1']);
 });
 
 test('cancelling a muster frees every unit and ship', () => {

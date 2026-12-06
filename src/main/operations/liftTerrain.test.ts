@@ -131,6 +131,43 @@ test('sailTurns counts a four-edge water route and not a same-hex query', () => 
   assert.equal(terrain.routeChecks(), 2);
 });
 
+test('arrivalSailTurns avoids other sides on the way into a land seaport', () => {
+  const { origin, neighbors } = ring();
+  const sea = neighbors[0]!;
+  const near = new Set(gridDisk(origin, 1));
+  const start = gridDisk(sea, 1).find((h3) => !near.has(h3))!;
+  const hexes = [
+    { h3Index: origin, terrain: 'land', terrainKind: 'plains' },
+    { h3Index: sea, terrain: 'water', terrainKind: 'water' },
+    { h3Index: start, terrain: 'water', terrainKind: 'water' },
+  ];
+  const build = (units: GameStateSnapshot['units']) =>
+    buildLiftTerrain({
+      state: snapshot({
+        hexes,
+        units,
+        strategicInfrastructure: [{ h3Index: origin, urbanHexCount: 1, airportCount: 0, seaportCount: 1 }],
+        strategicControl: [{ h3Index: origin, controllerPlayerId: 'human' }],
+      }),
+      seatId: 'opponent',
+      landMass: new Map(),
+    });
+  const enemyAt = (h3Index: string): GameStateSnapshot['units'] => [{ id: 'enemy-1', player: 'human', unitType: 'naval', h3Index }];
+  const open = build([]);
+  const openSail = open.sailTurns(start, origin);
+  assert.equal(typeof openSail, 'number');
+  assert.equal(open.arrivalSailTurns(start, origin), openSail);
+  const blockedWay = build(enemyAt(sea));
+  assert.equal(typeof blockedWay.sailTurns(start, origin), 'number');
+  assert.equal(blockedWay.arrivalSailTurns(start, origin), null);
+  const onSeaport = build(enemyAt(origin));
+  assert.equal(onSeaport.arrivalSailTurns(start, origin), onSeaport.sailTurns(start, origin));
+  assert.equal(blockedWay.arrivalSailTurns(start, sea), blockedWay.sailTurns(start, sea));
+  const checksBefore = blockedWay.routeChecks();
+  assert.equal(blockedWay.arrivalSailTurns(origin, origin), 0);
+  assert.equal(blockedWay.routeChecks(), checksBefore);
+});
+
 test('landingHexes keeps a coastal city and a beach that can step onto an inland city', () => {
   const { origin, neighbors } = ring();
   const inlandNeighbor = neighbors[0]!;

@@ -98,6 +98,31 @@ test('a campaign lift with its troop minimum reads back equal', () => {
   });
 });
 
+test('a stored sail watch and repick read back', () => {
+  withTempGameDb('aw-operation-memory-', () => {
+    const ops = { getOne: dbGetOne, run: dbRun };
+    const watched: Operation = {
+      ...sampleOperation('a1-op6'),
+      phase: 'transit',
+      sailWatch: { shipHexKey: 'ship-1@port-1', sinceTurn: 4 },
+      landingRepicked: true,
+    };
+    writeOperationsForSeat(ops, 'a1', [watched]);
+    assert.deepEqual(readOperations(ops).get('a1'), [watched]);
+  });
+});
+
+test('a bad sail watch is left out and the operation kept', () => {
+  withTempGameDb('aw-operation-memory-', () => {
+    const ops = { getOne: dbGetOne, run: dbRun };
+    const base = sampleOperation('a1-op7');
+    upsertGameConfigValue(ops, OPERATIONS_CONFIG_KEY, JSON.stringify({
+      a1: [{ ...base, sailWatch: { shipHexKey: '', sinceTurn: 1.5 }, landingRepicked: 'yes' }],
+    }));
+    assert.deepEqual(readOperations(ops).get('a1'), [base]);
+  });
+});
+
 test('an operation stored without a purpose reads back with no purpose key', () => {
   withTempGameDb('aw-operation-memory-', () => {
     const ops = { getOne: dbGetOne, run: dbRun };

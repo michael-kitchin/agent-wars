@@ -104,7 +104,7 @@ export function campaignLiftLandings(args: {
  *
  * Purpose: Ground units that cannot walk to the campaign's target sail there in lifts of their own, sized to what waits at the target and to the posture's lift share.
  * When to use: Once per seat per operation tick, after raids. Pass the snapshot with the full unit list, the seat's running operations, and the units released earlier in the tick.
- * Expected outcome: A campaign lift in its muster phase, or null when there is no stored target, the engine picked the target and `cityHeldByPactPartner` says a pact partner holds it, the commander cancelled a campaign lift for it fewer than `CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS` turns ago, there is no free campaign lift slot, too few units that cannot walk, no landing or route, or too little force for the defenders and the reinforcers that can arrive within `campaignLiftReinforcerTurns` of the lift's arrival.
+ * Expected outcome: A campaign lift in its muster phase, or null when there is no stored target, the engine picked the target and `cityHeldByPactPartner` says a pact partner holds it, the commander cancelled a campaign lift for it fewer than `CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS` turns ago, there is no free campaign lift slot, too few units that cannot walk, no landing or route, or too little force for the defenders and the reinforcers that can arrive within `campaignLiftReinforcerTurns` of the lift's arrival. The landing sail is measured with `arrivalSailTurns`, so a land-seaport landing the ships cannot reach is not counted.
  * Exceptions: None. A thrown error is logged and gives null.
  */
 export function campaignLiftForSeat(args: {
@@ -191,7 +191,7 @@ export function campaignLiftForSeat(args: {
     });
     if (force === null) return skip(seatId, 'no force');
     const sail = landings
-      .map((landing) => terrain.sailTurns(force.port, landing))
+      .map((landing) => terrain.arrivalSailTurns(force.port, landing))
       .filter((turns): turns is number => turns !== null)
       .reduce<number | null>((best, turns) => (best === null || turns < best ? turns : best), null);
     if (sail === null) return skip(seatId, 'no route');

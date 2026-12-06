@@ -14,7 +14,7 @@ import { activeOtherSeatIds } from '../openRouter/campaignPactPartners';
 import { knownCampaignCities } from '../openRouter/campaignTargetSelection';
 import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { isLandUnitType } from '../../shared/landUnitType';
-import { getLandStepDistances, type LandMassByH3 } from '../../shared/landTraversalStrategic';
+import { getLandStepDistances, landUnitCanEnterHex, type LandMassByH3 } from '../../shared/landTraversalStrategic';
 import { isCampaignLift } from '../../shared/operationPurpose';
 import type { Operation, OperationCandidate } from '../../shared/operationTypes';
 import type { PostureSettings } from '../../shared/postureTypes';
@@ -149,7 +149,7 @@ export interface SeaLiftForce {
  *
  * Purpose: Each candidate port is scored the same way.
  * When to use: Once per port that the ground units can reach.
- * Expected outcome: The force, or null when no ship can sail there or the carryable force is under the minimum.
+ * Expected outcome: The force, or null when no ship can sail there or the carryable force is under the minimum. A unit counts only when it can walk into the port (`landUnitCanEnterHex`) or already stands on it.
  * Exceptions: None.
  */
 function forceAtPort(args: {
@@ -167,6 +167,8 @@ function forceAtPort(args: {
     data: args.landMass,
     maxDepth: OPERATION_MUSTER_MAX_LAND_STEPS,
   });
+  // Steps run outward from the port, but units must walk in: a port land units cannot enter takes only units already on it.
+  const portEnterable = landUnitCanEnterHex(args.port, args.landMass);
   const sailByShip = new Map<string, number>();
   for (const ship of args.freeShips) {
     const turns = args.terrain.sailTurns(ship.h3Index, args.port);
@@ -174,7 +176,7 @@ function forceAtPort(args: {
   }
   if (sailByShip.size === 0) return null;
   const ordered = args.available
-    .filter((unit) => steps.has(unit.h3Index))
+    .filter((unit) => steps.has(unit.h3Index) && (portEnterable || unit.h3Index === args.port))
     .sort((left, right) => {
       const stepDelta = (steps.get(left.h3Index) ?? 0) - (steps.get(right.h3Index) ?? 0);
       if (stepDelta !== 0) return stepDelta;
@@ -455,7 +457,7 @@ export function buildSeaLiftForce(args: SeaLiftForceArgs): SeaLiftForce | null {
  *
  * Purpose: One search produces the engine's launch and, later, the commander's menu.
  * When to use: When the seat has a free slot. Pass the terrain built from the full unit list so a hidden defender still blocks a city. Ids in `protectedUnitIds`, ground units and ships, are not chosen.
- * Expected outcome: Clear cities first, then the rest, each in rank order. Empty when there is no free ship, fewer than two available units, or no reachable city. While `reserveForCampaignLift` is true, the force is sized to the raid limit, and the list is empty when that leaves fewer than two units. At most `OPERATION_MENU_SIZE` rows, after testing at most `OPERATION_OBJECTIVE_TEST_LIMIT` cities. `onlyObjectiveH3` tests that one city, clear or not, and skips both caps.
+ * Expected outcome: Clear cities first, then the rest, each in rank order. Empty when there is no free ship, fewer than two available units, or no reachable city. While `reserveForCampaignLift` is true, the force is sized to the raid limit, and the list is empty when that leaves fewer than two units. At most `OPERATION_MENU_SIZE` rows, after testing at most `OPERATION_OBJECTIVE_TEST_LIMIT` cities. `onlyObjectiveH3` tests that one city, clear or not, and skips both caps. Each city's landing is the one with the shortest `arrivalSailTurns` from the muster port.
  * Exceptions: None.
  */
 export function listSeaOperationCandidates(args: {
@@ -524,7 +526,7 @@ export function listSeaOperationCandidates(args: {
     tested += 1;
     let landing: { readonly hex: string; readonly turns: number } | null = null;
     for (const hex of args.terrain.landingHexes(city.h3Index)) {
-      const turns = args.terrain.sailTurns(force.port, hex);
+      const turns = args.terrain.arrivalSailTurns(force.port, hex);
       if (turns === null) continue;
       if (landing === null || turns < landing.turns || (turns === landing.turns && hex < landing.hex)) {
         landing = { hex, turns };

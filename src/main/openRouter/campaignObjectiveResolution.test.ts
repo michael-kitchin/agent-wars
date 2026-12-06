@@ -75,6 +75,7 @@ function resolve(args: {
   readonly groundUnitHexes?: readonly string[];
   readonly seaSteps?: ReadonlyMap<string, number>;
   readonly campaignLiftRunning?: boolean;
+  readonly lastEnemyHomeHexes?: readonly string[] | null;
 }): CampaignObjective | null {
   const landStepsFromForce = args.landSteps ?? new Map<string, number>();
   const campaignLiftRunning = args.campaignLiftRunning ?? false;
@@ -92,6 +93,7 @@ function resolve(args: {
     hopDistance: hop,
     seaStepsByH3: args.seaSteps ?? new Map(),
     campaignLiftRunning,
+    lastEnemyHomeHexes: args.lastEnemyHomeHexes,
     skip: campaignSkipFor({
       stored: args.stored,
       turnNumber: args.turnNumber,
@@ -288,6 +290,41 @@ test('with no city half the force can reach and no sea route, the nearest unit s
   });
   assert.equal(chosen?.targetH3, 'B');
   assert.equal('approach' in (chosen ?? {}), false);
+});
+
+test('with one enemy left a new engine target is the city nearest its home', () => {
+  const cities = [city('15:0', 5), city('9:0', 50)];
+  const landSteps = new Map([['15:0', 10], ['9:0', 2]]);
+  assert.equal(resolve({ stored: null, turnNumber: 12, cities, landSteps })?.targetH3, '9:0');
+  assert.equal(resolve({ stored: null, turnNumber: 12, cities, landSteps, lastEnemyHomeHexes: ['20:0'] })?.targetH3, '15:0');
+});
+
+test('with one enemy left a stored engine target outside the home is kept', () => {
+  const stored: CampaignObjective = { targetH3: '9:0', stagingH3: null, phase: 'assault', source: 'engine', chosenTurn: 3 };
+  const homeCity = { ...city('20:0'), inEnemyHome: true, heldByHomeSide: true };
+  const cities = [city('9:0'), city('15:0'), homeCity];
+  const out = resolve({ stored, turnNumber: 12, cities, landSteps: new Map([['9:0', 2], ['15:0', 10]]), lastEnemyHomeHexes: ['20:0'] });
+  assert.equal(out?.targetH3, '9:0');
+  const inReach = resolve({
+    stored,
+    turnNumber: 12,
+    cities,
+    landSteps: new Map([['9:0', 2], ['15:0', 10], ['20:0', 11]]),
+    lastEnemyHomeHexes: ['20:0'],
+  });
+  assert.equal(inReach?.targetH3, '9:0');
+});
+
+test('with one enemy left the nearest-unit fallback also campaigns toward the home', () => {
+  const chosen = resolve({
+    stored: null,
+    turnNumber: 12,
+    cities: [city('15:0', 5), city('9:0', 50)],
+    landSteps: new Map([['15:0', 10], ['9:0', 2]]),
+    forceSteps: new Map(),
+    lastEnemyHomeHexes: ['20:0'],
+  });
+  assert.equal(chosen?.targetH3, '15:0');
 });
 
 test('a stored engine target follows half the force, and a stored commander target keeps the nearest unit', () => {

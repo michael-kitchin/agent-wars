@@ -8,8 +8,10 @@
  */
 
 import type { Operation } from '../../shared/operationTypes';
-import { logDebug } from '../logger';
+import { logDebug, logTrace } from '../logger';
 import { advanceSeaMuster } from './seaOperationMuster';
+import { advanceReturn } from './seaOperationReturn';
+import { watchSail } from './seaOperationStall';
 import { cancelAll, continueOperation, elapsedTurns, ended } from './seaOperationStepHelpers';
 import {
   OPERATION_ASSAULT_TIMEOUT_TURNS,
@@ -164,14 +166,14 @@ function hasForeignOrder(unitId: string, operation: Operation, facts: OperationF
  *
  * Purpose: Later rules must not unload or march a unit the commander took back.
  * When to use: At the start of every advance, before the phase rule.
- * Expected outcome: Remaining ids, plus released ids. Cargo of a released ship is released and left embarked. The launch tick replaces orders the units already had.
+ * Expected outcome: Remaining ids, plus released ids. Cargo of a released ship is released and left embarked. When `honorLaunchTick` is true, the launch tick replaces orders the units already had, so none is released on it. A reply's release passes false, because a reply's orders come after the launch's orders.
  * Exceptions: None.
  */
-function remainingForce(operation: Operation, facts: OperationFacts): RemainingForce {
+function remainingForce(operation: Operation, facts: OperationFacts, honorLaunchTick: boolean): RemainingForce {
   const presentUnits = operation.unitIds.filter((unitId) => facts.unitHexById.has(unitId));
   const presentShips = operation.carrierIds.filter((shipId) => facts.unitHexById.has(shipId));
   const released = new Set<string>();
-  const claimedThisTurn = operation.launchedTurn === facts.turnNumber;
+  const claimedThisTurn = honorLaunchTick && operation.launchedTurn === facts.turnNumber;
   if (!claimedThisTurn) {
     for (const unitId of presentUnits) {
       if (hasForeignOrder(unitId, operation, facts, 'ground', isCarried(unitId, facts, presentShips))) released.add(unitId);
@@ -194,6 +196,20 @@ function remainingForce(operation: Operation, facts: OperationFacts): RemainingF
       ...presentShips.filter((shipId) => released.has(shipId)),
     ],
   };
+}
+
+/**
+ * The units and ships whose stored order is not one the operation's phase assigns.
+ *
+ * Purpose: A strategic reply's own orders take units out of an operation when the reply is applied, so the operation does not keep listing a unit the commander has re-ordered.
+ * When to use: Once a reply's orders are stored. The advance itself uses `remainingForce` with the launch-tick exception.
+ * Expected outcome: Released ground units first, then ships, including the cargo of a released ship. No launch-tick exception applies.
+ * Exceptions: None.
+ */
+export function seaOperationReleasedIds(operation: Operation, facts: OperationFacts): readonly string[] {
+  const released = remainingForce(operation, facts, false).releasedIds;
+  logTrace('seaOperationAdvance seaOperationReleasedIds', { id: operation.id, releasedCount: released.length });
+  return released;
 }
 
 /**
@@ -286,7 +302,7 @@ function unloadAtLanding(operation: Operation, facts: OperationFacts, unitIds: r
  *
  * Purpose: Ships that arrive unload. A voyage that loses its objective, or that runs out of time, turns back.
  * When to use: `operation.phase` is `transit`.
- * Expected outcome: `assault` when no ship remains and ground units do. `return` when the voyage turns back. An end when no ground unit remains.
+ * Expected outcome: `assault` when no ship remains and ground units do. `return` when the voyage turns back. An end when no ground unit remains. Ships that stand on the same hexes for `SEA_SAIL_STALL_TURNS` try one other landing (`transit-relanding`) and, on a second stall, turn back (`transit-stalled`). A running transit stores where its ships stand in `sailWatch`.
  * Exceptions: None.
  */
 function advanceTransit(operation: Operation, facts: OperationFacts, unitIds: readonly string[], carrierIds: readonly string[], releasedIds: readonly string[]): OperationStep {
@@ -322,13 +338,66 @@ function advanceTransit(operation: Operation, facts: OperationFacts, unitIds: re
       reason: 'transit-assault',
     };
   }
+  const landedThisTick = unloaded.carrierIds.length < carrierIds.length;
+  const sail = landedThisTick ? null : watchSail({ operation, facts, carrierIds: unloaded.carrierIds });
+  if (sail !== null && sail.stalled) {
+    return stalledTransit({ operation, facts, unitIds, carrierIds: unloaded.carrierIds, releasedIds });
+  }
   return {
-    next: continueOperation(operation, { unitIds, carrierIds: unloaded.carrierIds, phase: 'transit', phaseTurn: operation.phaseTurn }),
+    next: continueOperation(operation, {
+      unitIds,
+      carrierIds: unloaded.carrierIds,
+      phase: 'transit',
+      phaseTurn: operation.phaseTurn,
+      sailWatch: sail?.watch ?? null,
+    }),
     actions: unloaded.actions,
     releasedIds,
     outcome: 'running',
     reason: 'transit-sail',
   };
+}
+
+/**
+ * Reacts to a transit whose ships have stood still.
+ *
+ * Purpose: A transit whose ships stood still for `SEA_SAIL_STALL_TURNS` tries one other landing, then turns back. Turning back rather than ending at sea brings the cargo home, and a return that cannot move ends under the return stall rule.
+ * When to use: `advanceTransit`, when `watchSail` reports a stall.
+ * Expected outcome: A running step with another landing, reason `transit-relanding`, when the first stall finds one. Otherwise the turn-back step, reason `transit-stalled`.
+ * Exceptions: None. A throw from the landing chooser propagates.
+ */
+function stalledTransit(args: {
+  readonly operation: Operation;
+  readonly facts: OperationFacts;
+  readonly unitIds: readonly string[];
+  readonly carrierIds: readonly string[];
+  readonly releasedIds: readonly string[];
+}): OperationStep {
+  const { operation, facts, unitIds, carrierIds, releasedIds } = args;
+  const firstShip = carrierIds[0];
+  const fromHex = firstShip === undefined ? operation.musterH3 : (facts.unitHexById.get(firstShip) ?? operation.musterH3);
+  if (operation.landingRepicked !== true && operation.landingH3 !== null) {
+    const landing = facts.chooseLanding(fromHex, operation.landingH3);
+    if (landing !== null) {
+      return {
+        next: continueOperation(operation, {
+          unitIds,
+          carrierIds,
+          phase: 'transit',
+          phaseTurn: operation.phaseTurn,
+          landingH3: landing,
+          sailWatch: null,
+          landingRepicked: true,
+        }),
+        actions: carrierIds.map((shipId): OperationAction => ({ kind: 'march', unitId: shipId, toH3: landing })),
+        releasedIds,
+        outcome: 'running',
+        reason: 'transit-relanding',
+      };
+    }
+  }
+  const turned = turnSeaOperationBack(continueOperation(operation, { unitIds, carrierIds, phase: operation.phase, phaseTurn: operation.phaseTurn }), facts);
+  return { ...turned, releasedIds, reason: 'transit-stalled' };
 }
 
 /**
@@ -359,61 +428,6 @@ function advanceAssault(operation: Operation, facts: OperationFacts, unitIds: re
     releasedIds,
     outcome: 'running',
     reason: 'assault-march',
-  };
-}
-
-/**
- * Unloads ships that have reached the return port and keeps the others sailing home.
- *
- * Purpose: Cargo defends at the port and then leaves the operation with the ship.
- * When to use: Return, when at least one ship remains.
- * Expected outcome: Unload then defend for each cargo unit, then defend for the ship. Other ships with no order march home.
- * Exceptions: None.
- */
-function unloadAtHome(operation: Operation, facts: OperationFacts, unitIds: readonly string[], carrierIds: readonly string[]): { readonly actions: readonly OperationAction[]; readonly unitIds: readonly string[]; readonly carrierIds: readonly string[] } {
-  const actions: OperationAction[] = [];
-  const departed = new Set<string>();
-  const droppedCargo = new Set<string>();
-  for (const shipId of carrierIds) {
-    if (facts.unitHexById.get(shipId) !== operation.musterH3) continue;
-    const cargo = unitIds.filter((unitId) => facts.carrierByCargoId.get(unitId) === shipId);
-    for (const unitId of cargo) {
-      actions.push({ kind: 'unload', unitId });
-      actions.push({ kind: 'defend', unitId, atH3: operation.musterH3 });
-      droppedCargo.add(unitId);
-    }
-    actions.push({ kind: 'defend', unitId: shipId, atH3: operation.musterH3 });
-    departed.add(shipId);
-  }
-  const stillSailing = carrierIds.filter((shipId) => !departed.has(shipId));
-  for (const shipId of stillSailing) {
-    if (!facts.storedOrderById.has(shipId)) actions.push({ kind: 'march', unitId: shipId, toH3: operation.musterH3 });
-  }
-  return {
-    actions,
-    unitIds: unitIds.filter((unitId) => !droppedCargo.has(unitId)),
-    carrierIds: stillSailing,
-  };
-}
-
-/**
- * Advances a return: sail home and unload. There is no timeout.
- *
- * Purpose: A long voyage home continues while any ship remains, including one that still has cargo aboard.
- * When to use: `operation.phase` is `return`.
- * Expected outcome: `abandoned` once every remaining ship has unloaded. `lost` when no ship is left to come home. Otherwise `running`.
- * Exceptions: None.
- */
-function advanceReturn(operation: Operation, facts: OperationFacts, unitIds: readonly string[], carrierIds: readonly string[], releasedIds: readonly string[]): OperationStep {
-  if (carrierIds.length === 0) return ended('lost', 'return-lost', [], releasedIds);
-  const unloaded = unloadAtHome(operation, facts, unitIds, carrierIds);
-  if (unloaded.carrierIds.length === 0) return ended('abandoned', 'return-home', unloaded.actions, releasedIds);
-  return {
-    next: continueOperation(operation, { unitIds: unloaded.unitIds, carrierIds: unloaded.carrierIds, phase: 'return', phaseTurn: operation.phaseTurn }),
-    actions: unloaded.actions,
-    releasedIds,
-    outcome: 'running',
-    reason: 'return-sail',
   };
 }
 
@@ -487,7 +501,7 @@ export function turnSeaOperationBack(operation: Operation, facts: OperationFacts
  * Exceptions: None. A throw from a landing or port chooser propagates.
  */
 export function advanceSeaOperation(operation: Operation, facts: OperationFacts): OperationStep {
-  const force = remainingForce(operation, facts);
+  const force = remainingForce(operation, facts, true);
   const unitIds = dropUncarried(operation, facts, force);
   const step = operation.phase === 'muster'
     ? advanceSeaMuster({ operation, facts, unitIds, carrierIds: force.carrierIds, releasedIds: force.releasedIds })

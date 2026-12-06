@@ -18,6 +18,7 @@ import {
 } from '../navalStrategicPath';
 import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { isWithinGridRangePure } from '../../shared/h3GridRangePure';
+import { isLandSeaportHex } from '../../shared/navalStrategicEdges';
 import { canLandUnitTraverseEdge, type LandMassByH3 } from '../../shared/landTraversalStrategic';
 import { canEmbarkAtHex, canManualDebarkAtHex } from '../../shared/sealiftEmbarkEligibility';
 import type { SeaAccessCheck } from '../../shared/seaAccess';
@@ -68,6 +69,15 @@ export interface LiftTerrain {
    * Exceptions: None. A missing path is null, not a throw.
    */
   readonly sailTurns: (fromH3: string, toH3: string) => number | null;
+  /**
+   * Sailing turns to a hex where a ship must end its move, avoiding other sides' units.
+   *
+   * Contract: Zero when the hexes are equal, and that call is not a route check. When `toH3` is a land seaport, the naval estimate of a route that avoids every hex where a unit of another side stands, except `fromH3` and `toH3`; the order pathfinder blocks those hexes and has no water fallback for a land-seaport destination. For any other hex, the same as `sailTurns`. Null when no route exists. Each unequal call counts once in `routeChecks`.
+   * When to use: Choosing a landing hex or a return port, where the ship must reach exactly that hex.
+   * Expected outcome: A non-negative turn count, or null. Units the seat has not seen still block, so the check can refuse a hex the pathfinder would accept, never the reverse.
+   * Exceptions: None. A missing path is null, not a throw.
+   */
+  readonly arrivalSailTurns: (fromH3: string, toH3: string) => number | null;
   /**
    * Hexes where a ship can put cargo ashore beside a city.
    *
@@ -167,6 +177,26 @@ export function buildLiftTerrain(args: {
     });
     return found?.estimatedTurns ?? null;
   };
+  const otherSideHexes: ReadonlySet<string> = new Set(
+    args.state.units.filter((unit) => unit.player !== args.seatId).map((unit) => unit.h3Index)
+  );
+  const arrivalSailTurns = (fromH3: string, toH3: string): number | null => {
+    if (fromH3 === toH3) return 0;
+    const attrs = lookup(toH3);
+    if (!attrs || !isLandSeaportHex(attrs)) return sailTurns(fromH3, toH3);
+    routeCheckCount += 1;
+    const blocked = new Set(otherSideHexes);
+    blocked.delete(fromH3);
+    blocked.delete(toH3);
+    const found = getNavalStrategicDistanceAndTurns({
+      originH3: fromH3,
+      destinationH3: toH3,
+      lookup,
+      movementBudget: getMovementBudget('naval'),
+      blocked,
+    });
+    return found?.estimatedTurns ?? null;
+  };
   const landingHexes = (cityH3: string): readonly string[] => {
     let ring: string[];
     try {
@@ -197,6 +227,7 @@ export function buildLiftTerrain(args: {
     debarkLegal,
     shipCanEnter,
     sailTurns,
+    arrivalSailTurns,
     landingHexes,
     enemyUnitsWithin,
     routeChecks: () => routeCheckCount,

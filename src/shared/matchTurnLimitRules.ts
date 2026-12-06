@@ -7,7 +7,7 @@
  * Exceptions: None.
  */
 
-import { TURN_LIMIT_OPTIONS } from './victoryRules';
+import { DEFAULT_TURN_LIMIT, TURN_LIMIT_OPTIONS } from './victoryRules';
 
 /**
  * The turn-limit choices open at one turn.
@@ -39,7 +39,7 @@ export interface MatchTurnLimitChoice {
   /**
    * The limit the select should show.
    *
-   * Contract: The chosen limit when it is open, otherwise the first open limit, or null when none is open.
+   * Contract: The chosen limit when it is open. With no limit chosen, `DEFAULT_TURN_LIMIT` when it is open. Otherwise the first open limit, or null when none is open.
    * When to use: Moving a selection off a limit that has passed.
    * Expected outcome: An entry of `openLimits`, or null.
    * Exceptions: None.
@@ -52,11 +52,12 @@ export interface MatchTurnLimitChoice {
  *
  * Purpose: Keeps the rule "a limit may equal the current turn but not precede it" in one tested place.
  * When to use: With the live match's turn and the limit the select shows now (null when it shows none).
- * Expected outcome: The open limits, whether city hexes is available, and the limit to select. Keeps `chosenLimit` when it is open; otherwise moves to the first open limit.
+ * Expected outcome: The open limits, whether city hexes is available, and the limit to select. Keeps `chosenLimit` when it is open. With no `chosenLimit`, selects `DEFAULT_TURN_LIMIT` when it is open. Otherwise moves to the first open limit.
  * Exceptions: None.
  */
 export function matchTurnLimitChoice(currentTurn: number, chosenLimit: number | null): MatchTurnLimitChoice {
   const openLimits: readonly number[] = TURN_LIMIT_OPTIONS.filter((turns) => turns >= currentTurn);
-  const selectedLimit = chosenLimit !== null && openLimits.includes(chosenLimit) ? chosenLimit : (openLimits[0] ?? null);
+  const preferred = chosenLimit ?? DEFAULT_TURN_LIMIT;
+  const selectedLimit = openLimits.includes(preferred) ? preferred : (openLimits[0] ?? null);
   return { openLimits, cityHexesAvailable: openLimits.length > 0, selectedLimit };
 }

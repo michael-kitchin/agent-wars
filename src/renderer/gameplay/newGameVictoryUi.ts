@@ -25,7 +25,7 @@ import {
  *
  * Purpose: Switching back from Deathmatch must not lose 20, 40, or 50.
  * When to use: `renderNewGameVictory` and `resetNewGameVictory`.
- * Expected outcome: Starts at 30. A listed selection replaces it.
+ * Expected outcome: Starts at `DEFAULT_TURN_LIMIT` (50). A listed selection replaces it.
  * Exceptions: None.
  */
 let rememberedTurnLimit = DEFAULT_TURN_LIMIT;
@@ -61,7 +61,7 @@ export function bindNewGameVictory(): void {
  *
  * Purpose: The turn-limit row stays visible on both maps.
  * When to use: After the Rule changes, and after the side rows render.
- * Expected outcome: Deathmatch disables the select and shows Unlimited. City hexes enables 20, 30, 40, and 50.
+ * Expected outcome: Deathmatch disables the select and shows Unlimited. City hexes enables 20, 30, 40, 50, and 100.
  *   A side-row redraw keeps the numeric limit the player picked.
  * Exceptions: None.
  */
@@ -127,7 +127,7 @@ export function readNewGameSightCues(): boolean {
  *
  * Purpose: Deathmatch still sends the remembered number. The main process ignores it.
  * When to use: `readNewGameSeatsStart`.
- * Expected outcome: City hexes returns the selected listed limit, or 30 when the value is not listed.
+ * Expected outcome: City hexes returns the selected listed limit, or `DEFAULT_TURN_LIMIT` (50) when the value is not listed.
  * Exceptions: None.
  */
 export function readNewGameVictory(): { readonly victoryRule: VictoryRule; readonly turnLimit: number } {
@@ -142,7 +142,7 @@ export function readNewGameVictory(): { readonly victoryRule: VictoryRule; reado
 }
 
 /**
- * Puts Deathmatch and a 30-turn memory back.
+ * Puts Deathmatch and a 50-turn memory back.
  *
  * Purpose: Opening the overlay starts from the default rule.
  * When to use: `refreshNewGameSides({ reset: true })` only.

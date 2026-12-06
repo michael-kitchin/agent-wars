@@ -33,6 +33,7 @@ import { resolveCampaignObjective, storedTargetForceSteps } from './campaignObje
 import { campaignSeaRoutesForState } from './campaignSeaFlow';
 import { campaignSkipFor } from './campaignSeaRules';
 import { activeOtherSeatIds, readPactPartnerSeatIdsForState } from './campaignPactPartners';
+import { lastEnemyHomeHexesForState } from './campaignLastEnemyTarget';
 import { campaignLandForce, forceLandStepsByCity, knownCampaignCities, type CampaignCity } from './campaignTargetSelection';
 
 /**
@@ -317,6 +318,7 @@ export function resolveCampaignObjectiveForSeat(state: GameStateSnapshot): Campa
     seaStepsByH3: new Map([...routes].map(([cityH3, route]) => [cityH3, route.seaSteps])),
     campaignLiftRunning,
     skip,
+    lastEnemyHomeHexes: lastEnemyHomeHexesForState(state, seatId),
   });
   writeCampaignObjectiveForSeat(ops, seatId, next);
   logDebug('campaignObjectiveFlow resolveCampaignObjectiveForSeat', {

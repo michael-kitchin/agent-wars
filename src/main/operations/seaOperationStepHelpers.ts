@@ -7,7 +7,7 @@
  * Exceptions: None.
  */
 
-import type { Operation, OperationPhase } from '../../shared/operationTypes';
+import type { Operation, OperationPhase, SailWatch } from '../../shared/operationTypes';
 import type { OperationAction, OperationFacts, OperationOutcome, OperationStep } from './operationStepTypes';
 
 /**
@@ -51,7 +51,7 @@ export function ended(outcome: OperationOutcome, reason: string, actions: readon
  *
  * Purpose: Callers spread one object instead of repeating every stored field.
  * When to use: When a phase continues or changes but the operation is not finished.
- * Expected outcome: A new operation. The input is not changed.
+ * Expected outcome: A new operation. The input is not changed. A change of phase drops `sailWatch` and `landingRepicked` unless the patch supplies them. Otherwise an omitted field keeps the stored value, `sailWatch: null` removes the watch, and an absent value is left off the result so a row with no watch reads back unchanged.
  * Exceptions: None.
  */
 export function continueOperation(operation: Operation, patch: {
@@ -61,14 +61,38 @@ export function continueOperation(operation: Operation, patch: {
   readonly phaseTurn: number;
   readonly landingH3?: string | null;
   readonly musterH3?: string;
+  /**
+   * A watch to store, or null to remove it.
+   *
+   * Contract: Omitted keeps the stored watch unless the phase changes.
+   * When to use: Transit and return, each tick the ships are watched.
+   * Expected outcome: The watch stored on the result, or none for null.
+   * Exceptions: None.
+   */
+  readonly sailWatch?: SailWatch | null;
+  /**
+   * Whether a stalled transit has picked another landing.
+   *
+   * Contract: Omitted keeps the stored value unless the phase changes.
+   * When to use: When a stalled transit picks another landing.
+   * Expected outcome: True on the result, or absent.
+   * Exceptions: None.
+   */
+  readonly landingRepicked?: boolean;
 }): Operation {
+  const phaseChanged = patch.phase !== operation.phase;
+  const { sailWatch: priorWatch, landingRepicked: priorRepicked, ...rest } = operation;
+  const sailWatch = patch.sailWatch === undefined ? (phaseChanged ? undefined : priorWatch) : (patch.sailWatch ?? undefined);
+  const landingRepicked = patch.landingRepicked ?? (phaseChanged ? undefined : priorRepicked);
   return {
-    ...operation,
+    ...rest,
     unitIds: patch.unitIds,
     carrierIds: patch.carrierIds,
     phase: patch.phase,
     phaseTurn: patch.phaseTurn,
     landingH3: patch.landingH3 !== undefined ? patch.landingH3 : operation.landingH3,
     musterH3: patch.musterH3 ?? operation.musterH3,
+    ...(sailWatch === undefined ? {} : { sailWatch }),
+    ...(landingRepicked === true ? { landingRepicked: true } : {}),
   };
 }

@@ -118,11 +118,40 @@ export const OPERATION_SOURCES: readonly OperationSource[] = ['engine', 'command
 export const OPERATION_PURPOSES: readonly OperationPurpose[] = ['raid', 'campaign'];
 
 /**
+ * Where a sea operation's ships stood, and since when.
+ *
+ * Purpose: A transit or a return that does not move is noticed by comparing this record with the ships' hexes.
+ * When to use: `Operation.sailWatch`, written and read by the sea operation advance.
+ * Expected outcome: A key naming every remaining ship and its hex, and the planning turn on which those hexes were first seen.
+ * Exceptions: None.
+ */
+export interface SailWatch {
+  /**
+   * Every remaining ship and its hex.
+   *
+   * Contract: `<id>@<hex>` for each ship, sorted, joined with a comma. A ship with no known hex has an empty hex.
+   * When to use: Compared with the key built from the ships' current hexes.
+   * Expected outcome: A non-empty string.
+   * Exceptions: None.
+   */
+  readonly shipHexKey: string;
+  /**
+   * Planning turn on which the ships were first seen at those hexes.
+   *
+   * Contract: An integer turn number.
+   * When to use: The stall test counts turns from it.
+   * Expected outcome: An integer.
+   * Exceptions: None.
+   */
+  readonly sinceTurn: number;
+}
+
+/**
  * The objective, the force, and the phase kept between turns.
  *
  * Purpose: One seat may have several operations. Each one survives save and load until it ends or the seat is removed.
  * When to use: The game_config value and the turn advance.
- * Expected outcome: Ground units in `unitIds` and ships in `carrierIds`, with a landing hex only after they load.
+ * Expected outcome: Ground units in `unitIds` and ships in `carrierIds`, with a landing hex only after they load. A transit or a return also keeps a `sailWatch`, and a transit that picked another landing keeps `landingRepicked`.
  * Exceptions: None.
  */
 export interface Operation {
@@ -243,6 +272,24 @@ export interface Operation {
    * Exceptions: None.
    */
   readonly minGroundUnits?: number;
+  /**
+   * Where the ships stood and since when, during `transit` or `return`.
+   *
+   * Contract: Absent in other phases and on rows stored by an earlier version. A change of phase drops it.
+   * When to use: The stall rule, each planning turn.
+   * Expected outcome: A record, or absent.
+   * Exceptions: None.
+   */
+  readonly sailWatch?: SailWatch;
+  /**
+   * Whether a stalled transit has already picked another landing.
+   *
+   * Contract: Set only to true. Absent means false. A change of phase drops it.
+   * When to use: A second stall turns the ships back instead of picking again.
+   * Expected outcome: True or absent.
+   * Exceptions: None.
+   */
+  readonly landingRepicked?: boolean;
 }
 
 /**

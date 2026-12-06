@@ -10,7 +10,7 @@
 import type { GameStateSnapshot } from '../gameDb';
 import { briefingOwnSeatId } from '../briefing/briefingPerspective';
 import { getMaxUnitsPerType, parseGameSize } from '../../shared/gameSize';
-import { getLandStepDistances, landUnitCanOccupyHex, STRATEGIC_LAND_MAX_WATER_PCT } from '../../shared/landTraversalStrategic';
+import { getLandStepDistances, landUnitCanEnterHex } from '../../shared/landTraversalStrategic';
 import { isLandUnitType } from '../../shared/landUnitType';
 import { NAVAL_INFANTRY_CAPACITY } from '../../shared/carrierCargoRules';
 import { POSTURE_SETTINGS, type Posture } from '../../shared/postureTypes';
@@ -245,7 +245,7 @@ export function buildPostureFitReport(state: GameStateSnapshot): PostureFitRepor
       const home = state.homeRegionHexesBySeat?.[seat.seatId] ?? [];
       const homeSet = new Set(home);
       const fromHome = getLandStepDistances({
-        originH3s: home.filter((h3) => landUnitCanOccupyHex(h3, landMass) && (landMass.get(h3)?.waterPct ?? 100) < STRATEGIC_LAND_MAX_WATER_PCT),
+        originH3s: home.filter((h3) => landUnitCanEnterHex(h3, landMass)),
         hexSet,
         data: landMass,
         maxDepth: CAMPAIGN_REACH_LIMIT_STEPS,

@@ -16,7 +16,7 @@ import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { findReachableAirportFerryDestinations } from '../../shared/airportFerryRoute';
 import { isNeutralBorderHex } from '../../shared/h3Resolutions';
 import { computeGridDistancePure, isWithinGridRangePure } from '../../shared/h3GridRangePure';
-import { getLandStepDistances, landUnitCanOccupyHex, type LandMassByH3 } from '../../shared/landTraversalStrategic';
+import { getLandStepDistances, landUnitCanEnterHex, landUnitCanOccupyHex, type LandMassByH3 } from '../../shared/landTraversalStrategic';
 import { AIR_STRIKE_RANGE_HEXES } from '../../shared/tacticalRanges';
 import type { Operation, OperationCandidate } from '../../shared/operationTypes';
 import { countObjectiveReinforcers, LIFT_OBJECTIVE_CLEAR_RADIUS, rankLiftCities } from './liftRules';
@@ -91,7 +91,7 @@ function launchAirportForCity(airH3: string, airports: readonly string[], cityH3
  *
  * Purpose: One search produces the engine's launch and the air rows of the commander's menu.
  * When to use: When an air slot is free. Pass `onlyObjectiveH3` to test one named city and no others.
- * Expected outcome: Rows for the first air unit that has both an infantry unit and a city, at most `OPERATION_MENU_AIR_ROWS`. Empty when none do. `clear` is true on every row.
+ * Expected outcome: Rows for the first air unit that has both an infantry unit and a city, at most `OPERATION_MENU_AIR_ROWS`. Empty when none do. `clear` is true on every row. Infantry counts only when it can walk into the airport (`landUnitCanEnterHex`) or already stands on it.
  * Exceptions: None.
  */
 export function listAirOperationCandidates(args: {
@@ -141,6 +141,8 @@ export function listAirOperationCandidates(args: {
       data: args.landMass,
       maxDepth: OPERATION_MUSTER_MAX_LAND_STEPS,
     });
+    // Steps run outward from the airport, but infantry must walk in: an airport land units cannot enter takes only infantry already on it.
+    const musterEnterable = landUnitCanEnterHex(air.h3Index, args.landMass);
     const infantry = own
       .filter(
         (unit) =>
@@ -148,7 +150,8 @@ export function listAirOperationCandidates(args: {
           !unit.embarkedOnCarrierUnitId &&
           !busy.has(unit.id) &&
           !args.protectedUnitIds.has(unit.id) &&
-          steps.has(unit.h3Index)
+          steps.has(unit.h3Index) &&
+          (musterEnterable || unit.h3Index === air.h3Index)
       )
       .sort((left, right) => {
         const stepDelta = (steps.get(left.h3Index) ?? 0) - (steps.get(right.h3Index) ?? 0);

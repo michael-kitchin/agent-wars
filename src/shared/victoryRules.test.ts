@@ -14,6 +14,9 @@ test('an omitted rule is Deathmatch and a city-hex rule keeps a listed limit', (
     rule: 'most_city_hexes_at_turn_limit',
     turnLimit: DEFAULT_TURN_LIMIT,
   });
+  assert.equal(DEFAULT_TURN_LIMIT, 50);
+  assert.equal(victorySettingsForRequest('most_city_hexes_at_turn_limit', 100).turnLimit, 100);
+  assert.equal(victorySettingsForRequest('most_city_hexes_at_turn_limit', undefined).turnLimit, 50);
 });
 
 test('city hexes count only seats that hold urban hexes', () => {

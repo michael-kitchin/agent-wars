@@ -231,6 +231,24 @@ test('a clear coastal city across water is one candidate', () => {
   assert.deepEqual(search(two.state, two.landMass).candidates, []);
 });
 
+test('a muster port units cannot walk into takes only units already on it', () => {
+  const port = latLngToCell(0, 0, 1);
+  const city = gridDisk(port, 2).find((h3) => !gridDisk(port, 1).includes(h3));
+  assert.ok(city);
+  // One unit stands on the port, so the port stays a muster; the four on land beside it could not walk in.
+  const built = coast({
+    radius: 3,
+    infantry: ['inf-a', 'inf-b', 'inf-c', 'inf-d'],
+    cities: [{ h3Index: city, urbanHexCount: 4 }],
+    extraUnits: [{ id: 'inf-p', player: SEAT, unitType: 'infantry', h3Index: port }],
+  });
+  const landMass = new Map(built.landMass).set(built.port, {
+    ...landRecord(built.port),
+    waterPct: STRATEGIC_LAND_MAX_WATER_PCT + 1,
+  });
+  assert.deepEqual(search(built.state, landMass).candidates, []);
+});
+
 test('no free ship or a single ground unit yields no candidate', () => {
   const port = latLngToCell(0, 0, 1);
   const city = gridDisk(port, 2).find((h3) => !gridDisk(port, 1).includes(h3))!;

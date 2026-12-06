@@ -17,6 +17,7 @@ import {
   type OperationPhase,
   type OperationPurpose,
   type OperationSource,
+  type SailWatch,
 } from '../../shared/operationTypes';
 import { EMPTY_OPERATION_OFFER, type OperationOfferState } from '../operations/operationOffer';
 import type { GameConfigKvDbOps } from './gameConfigKv';
@@ -117,11 +118,27 @@ function isIdList(value: unknown): value is string[] {
 }
 
 /**
+ * Parses a stored sail watch.
+ *
+ * Purpose: A bad watch only restarts the stall count, so it must not drop the operation.
+ * When to use: While parsing one stored operation.
+ * Expected outcome: The watch for a plain object with a non-empty `shipHexKey` and an integer `sinceTurn`. Undefined otherwise.
+ * Exceptions: None.
+ */
+function parseSailWatch(value: unknown): SailWatch | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const { shipHexKey, sinceTurn } = value as Record<string, unknown>;
+  if (typeof shipHexKey !== 'string' || shipHexKey.length === 0) return undefined;
+  if (typeof sinceTurn !== 'number' || !Number.isInteger(sinceTurn)) return undefined;
+  return { shipHexKey, sinceTurn };
+}
+
+/**
  * Parses one stored operation.
  *
  * Purpose: A bad operation is dropped without dropping the seat's other operations.
  * When to use: While reading the operations row.
- * Expected outcome: The operation, or null when a field is missing or the wrong type. The optional purpose and troop minimum are copied only when stored, so an older row reads back unchanged. A purpose outside the list, or a minimum that is not a positive integer, drops the operation.
+ * Expected outcome: The operation, or null when a field is missing or the wrong type. The optional purpose and troop minimum are copied only when stored, so an older row reads back unchanged. A purpose outside the list, or a minimum that is not a positive integer, drops the operation. A sail watch that is not valid is left out and the operation is kept. `landingRepicked` is copied only when it is exactly true.
  * Exceptions: None.
  */
 function parseOperation(value: unknown): Operation | null {
@@ -141,6 +158,7 @@ function parseOperation(value: unknown): Operation | null {
   const { purpose, minGroundUnits } = row;
   if (purpose !== undefined && !isListed<OperationPurpose>(purpose, OPERATION_PURPOSES)) return null;
   if (minGroundUnits !== undefined && (typeof minGroundUnits !== 'number' || !Number.isInteger(minGroundUnits) || minGroundUnits <= 0)) return null;
+  const sailWatch = parseSailWatch(row.sailWatch);
   return {
     id,
     method,
@@ -155,6 +173,8 @@ function parseOperation(value: unknown): Operation | null {
     phaseTurn,
     ...(purpose === undefined ? {} : { purpose }),
     ...(minGroundUnits === undefined ? {} : { minGroundUnits }),
+    ...(sailWatch === undefined ? {} : { sailWatch }),
+    ...(row.landingRepicked === true ? { landingRepicked: true } : {}),
   };
 }
 

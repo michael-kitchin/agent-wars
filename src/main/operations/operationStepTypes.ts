@@ -138,12 +138,12 @@ export interface OperationFacts {
   /**
    * Picks the landing a loaded force sails to from a port.
    *
-   * Contract: The muster does not embark when this returns null.
-   * When to use: Once, when a muster is ready, with the muster hex.
-   * Expected outcome: A landing hex, or null when no route exists.
+   * Contract: The muster does not embark when this returns null. A given `excludeH3` is never returned.
+   * When to use: When a muster is ready, with the muster hex, and when a stalled transit picks another landing, with the hex of its first ship and the landing it leaves.
+   * Expected outcome: A landing hex the ships can reach, or null when no route exists.
    * Exceptions: None from this file. A throw from the chooser propagates.
    */
-  readonly chooseLanding: (fromH3: string) => string | null;
+  readonly chooseLanding: (fromH3: string, excludeH3?: string) => string | null;
   /**
    * Picks the home port a ship turns back to.
    *
@@ -153,6 +153,15 @@ export interface OperationFacts {
    * Exceptions: None from this file. A throw from the chooser propagates.
    */
   readonly chooseReturnPort: (fromH3: string) => string | null;
+  /**
+   * Whether cargo may be put ashore on a hex.
+   *
+   * Contract: The same test as `LiftTerrain.debarkLegal`.
+   * When to use: A stalled return, to unload each ship where it stands.
+   * Expected outcome: True when cargo may leave a ship on that hex.
+   * Exceptions: None.
+   */
+  readonly unloadLegalAt: (h3Index: string) => boolean;
 }
 
 /**

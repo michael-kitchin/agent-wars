@@ -137,10 +137,10 @@ export interface CampaignSeaRouteArgs {
    */
   readonly ports: readonly { readonly h3Index: string; readonly landSteps: number }[];
   /**
-   * Sailing turns between two hexes.
+   * Sailing turns from a port to a landing hex.
    *
-   * Contract: Null when a ship cannot sail between them.
-   * When to use: Measuring a route.
+   * Contract: The arrival measure (`LiftTerrain.arrivalSailTurns`): null when a ship cannot sail between them, and for a landing that is a land seaport, null when other sides' units block every way in.
+   * When to use: Measuring a route from a port to a landing.
    * Expected outcome: A turn count or null.
    * Exceptions: None.
    */

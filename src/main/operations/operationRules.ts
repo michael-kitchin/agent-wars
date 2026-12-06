@@ -161,6 +161,16 @@ export const SEA_RAID_TIMEOUT_MIN_SHARE = 0.75;
 export const OPERATION_TRANSIT_TIMEOUT_TURNS = 20;
 
 /**
+ * Turns a transit's or a return's ships may stand on the same hexes before the operation reacts.
+ *
+ * Purpose: A ship that cannot move, because the order pathfinder refuses its route, must not hold its slot until a long timeout.
+ * When to use: `watchSail`, when the ships have not moved since the watch began.
+ * Expected outcome: 3. A transit then picks another landing once and, on a second stall, turns back. A return ends as abandoned.
+ * Exceptions: None.
+ */
+export const SEA_SAIL_STALL_TURNS = 3;
+
+/**
  * Turns in `assault` before the operation ends.
  *
  * Purpose: A landing that cannot take the city stops receiving new orders from the operation.

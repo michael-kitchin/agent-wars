@@ -550,6 +550,7 @@ Units at featured hexes: NA(u), PZ(A), Q6(U), RE(a), SG(B), SK(B)
 - Staging hex: Q6.
 - Phase: assemble. 3 of 3 ground units are within 2 hexes of Q6. The assault starts when 3 are.
 - Home defenders: a1-i1. 2 enemy ground units are within 3 hexes of your units at home, so these units stay home. At most half your ground units stay home.
+- Last enemy: Eastern Africa is the only side left. Only knocking it out wins, by taking its home's cities or every city it holds. A city outside its home helps only as a step toward it. A "campaignTarget" you name may be up to 30 land steps away, or 30 steps by sea.
 
 ## Posture
 

@@ -10,9 +10,33 @@
 import type { GameStateSnapshot } from '../gameDb';
 import { briefingOwnSeatId } from '../briefing/briefingPerspective';
 import { campaignApproachOf } from '../../shared/campaignTypes';
-import { CAMPAIGN_HOME_DEFENSE_RADIUS, CAMPAIGN_MASS_RADIUS, type CampaignPlan } from './campaignRules';
+import {
+  CAMPAIGN_HOME_DEFENSE_RADIUS,
+  CAMPAIGN_MASS_RADIUS,
+  CAMPAIGN_REACH_LIMIT_STEPS,
+  type CampaignPlan,
+} from './campaignRules';
+import { CAMPAIGN_SEA_REACH_LIMIT_STEPS } from './campaignSeaConstants';
 import { SECTION_TITLE_CAMPAIGN_OBJECTIVE, topLevelHeading } from './promptSpec/sectionHeadings';
 import { logTrace } from '../logger';
+
+/**
+ * Seats other than the viewer that are still in the match.
+ *
+ * Purpose: The target holder and the last enemy line read the same set. This file does not import `activeOtherSeatIds`, because that module imports this one.
+ * When to use: `campaignTargetHolderSeatId` and `lastEnemyBullet`.
+ * Expected outcome: The seat id of every roster row except `briefingOwnSeatId(state)` with no out turn. Empty when the snapshot has no roster.
+ * Exceptions: None.
+ */
+function activeEnemySeatIdsOf(state: GameStateSnapshot): ReadonlySet<string> {
+  const seatIds = new Set<string>(
+    (state.seats ?? [])
+      .filter((seat) => seat.seatId !== briefingOwnSeatId(state) && seat.outTurn == null)
+      .map((seat) => seat.seatId)
+  );
+  logTrace('briefingSectionsCampaign activeEnemySeatIdsOf', { count: seatIds.size });
+  return seatIds;
+}
 
 /**
  * Seat that holds the target, when that side is known.
@@ -24,11 +48,7 @@ import { logTrace } from '../logger';
  */
 export function campaignTargetHolderSeatId(state: GameStateSnapshot, targetH3: string): string | null {
   const explored = new Set(state.exploredHexes ?? []);
-  const activeEnemySeatIds = new Set<string>(
-    (state.seats ?? [])
-      .filter((seat) => seat.seatId !== briefingOwnSeatId(state) && seat.outTurn == null)
-      .map((seat) => seat.seatId)
-  );
+  const activeEnemySeatIds = activeEnemySeatIdsOf(state);
   let ownerSeatId: string | null = null;
   if (explored.has(targetH3)) {
     ownerSeatId = (state.strategicControl ?? []).find((row) => row.h3Index === targetH3)?.controllerPlayerId ?? null;
@@ -58,6 +78,23 @@ function targetOwnerName(state: GameStateSnapshot, targetH3: string): string | n
 }
 
 /**
+ * The line that says only the last enemy's home wins.
+ *
+ * Purpose: With one enemy left, only knocking it out wins, so the commander is told that a city outside its home is a step toward it, and how far a target it names may be.
+ * When to use: `buildCampaignObjectiveSection`, after the other bullets.
+ * Expected outcome: The bullet when exactly one other side is active, the match is not Most city hexes at turn limit, and that side has a home region name. Null otherwise.
+ * Exceptions: None.
+ */
+function lastEnemyBullet(state: GameStateSnapshot): string | null {
+  const enemySeatIds = [...activeEnemySeatIdsOf(state)];
+  const name = enemySeatIds.length === 1 ? (state.seats ?? []).find((seat) => seat.seatId === enemySeatIds[0])?.homeRegion : undefined;
+  const applies = state.victory?.rule !== 'most_city_hexes_at_turn_limit' && typeof name === 'string' && name.length > 0;
+  logTrace('briefingSectionsCampaign lastEnemyBullet', { applies });
+  if (!applies) return null;
+  return `- Last enemy: ${name} is the only side left. Only knocking it out wins, by taking its home's cities or every city it holds. A city outside its home helps only as a step toward it. A "campaignTarget" you name may be up to ${CAMPAIGN_REACH_LIMIT_STEPS} land steps away, or ${CAMPAIGN_SEA_REACH_LIMIT_STEPS} steps by sea.`;
+}
+
+/**
  * Known fortification count for the target line.
  *
  * Purpose: An unexplored city must not be described with fortifications the commander has not seen.
@@ -80,7 +117,7 @@ function fortificationPhrase(state: GameStateSnapshot, targetH3: string): string
  *
  * Purpose: The situation message names the city, the staging hex, and why the phase is what it is.
  * When to use: When a campaign plan exists. Omit the section when it does not.
- * Expected outcome: An H1 heading and one bullet per fact. When the target's known holder is in `pactPartnerSeatIds`, an Agreement bullet follows the Target bullet. A sea objective prints one Approach bullet in place of the staging hex and phase bullets. A null staging hex says the assault has already started. The defender bullet names the enemy ground units near home and says when the half-force cap held units back.
+ * Expected outcome: An H1 heading and one bullet per fact. When the target's known holder is in `pactPartnerSeatIds`, an Agreement bullet follows the Target bullet. A sea objective prints one Approach bullet in place of the staging hex and phase bullets. A null staging hex says the assault has already started. The defender bullet names the enemy ground units near home and says when the half-force cap held units back. With exactly one other side active and the match not on a turn limit, a Last enemy bullet follows last: only knocking that side out wins, a city outside its home is a step toward it, and a named target may be up to `CAMPAIGN_REACH_LIMIT_STEPS` land steps or `CAMPAIGN_SEA_REACH_LIMIT_STEPS` sea steps away.
  * Exceptions: None.
  */
 export function buildCampaignObjectiveSection(args: {
@@ -135,6 +172,8 @@ export function buildCampaignObjectiveSection(args: {
       `- Home defenders: ${plan.defenderUnitIds.join(', ')}. ${plan.homeThreatCount} ${threatNoun} within ${CAMPAIGN_HOME_DEFENSE_RADIUS} hexes of your units at home, so these units stay home.${capSentence}`
     );
   }
+  const lastEnemyLine = lastEnemyBullet(state);
+  if (lastEnemyLine !== null) lines.push(lastEnemyLine);
   logTrace('briefingSectionsCampaign buildCampaignObjectiveSection', { target, phase: objective.phase });
   return lines.join('\n');
 }

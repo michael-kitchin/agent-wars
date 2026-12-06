@@ -25,6 +25,7 @@ import {
 test('aiOnlyBeatLimitForRequest keeps null and a listed number, and stores 30 otherwise', () => {
   assert.equal(aiOnlyBeatLimitForRequest(null), null);
   assert.equal(aiOnlyBeatLimitForRequest(40), 40);
+  assert.equal(aiOnlyBeatLimitForRequest(100), 100);
   assert.equal(aiOnlyBeatLimitForRequest(undefined), 30);
   assert.equal(aiOnlyBeatLimitForRequest(7), 30);
 });

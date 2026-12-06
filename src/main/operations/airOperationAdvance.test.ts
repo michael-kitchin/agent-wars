@@ -70,6 +70,7 @@ function facts(patch: Partial<OperationFacts> = {}): OperationFacts {
     objectiveHasEnemyUnit: false,
     chooseLanding: () => null,
     chooseReturnPort: () => null,
+    unloadLegalAt: () => false,
     ...patch,
   };
 }

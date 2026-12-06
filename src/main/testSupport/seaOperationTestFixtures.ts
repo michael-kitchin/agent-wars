@@ -47,6 +47,7 @@ export function facts(patch: Partial<OperationFacts> = {}): OperationFacts {
     objectiveHasEnemyUnit: false,
     chooseLanding: () => BEACH,
     chooseReturnPort: () => PORT,
+    unloadLegalAt: () => false,
     ...patch,
   };
 }

@@ -23,6 +23,8 @@ import { loadCampaignLandMass } from '../openRouter/campaignObjectiveFlow';
 import type { LatLng } from '../tools/h3LatLng';
 import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import { buildLiftTerrain } from './liftTerrain';
+import { applyOperationActions } from './operationActions';
+import { releaseUnitsTheReplyTook } from './operationReplyRelease';
 import { advanceOperationsAfterTurn, advanceOperationsForSeat } from './operationTurnFlow';
 import { withEnvValue } from '../testSupport/withEnvValue';
 
@@ -167,6 +169,35 @@ test('one call stores a muster and the next call does not store another', () => 
     const second = readOperations(ops).get(SEAT) ?? [];
     assert.equal(second.length, 1);
     assert.equal(second[0]?.id, first[0]?.id);
+  });
+});
+
+test('a unit the reply re-orders leaves its sea operation at once', () => {
+  withTempGameDb('aw-operation-turn-', () => {
+    const landMass = loadCampaignLandMass(SEAT);
+    assert.ok(landMass, 'expected the terrain cache');
+    arrange(landMass, false);
+    const coords = coordinates();
+    const ops = { getOne: dbGetOne };
+    setTurn(5);
+    advanceOperationsForSeat(SEAT, coords);
+    setTurn(6);
+    advanceOperationsForSeat(SEAT, coords);
+    const first = readOperations(ops).get(SEAT) ?? [];
+    assert.equal(first.length, 1);
+    const unitId = first[0]!.unitIds[0]!;
+    const otherId = first[0]!.unitIds[1]!;
+    const hex = listUnitsForSnapshot().find((unit) => unit.id === unitId)?.h3Index;
+    assert.ok(hex);
+    assert.notEqual(hex, first[0]!.musterH3);
+    const state = { ...getGameStateForPlayer(SEAT, { maskUnexploredTerrain: false }), units: listUnitsForSnapshot() };
+    applyOperationActions({ seatId: SEAT, actions: [{ kind: 'defend', unitId, atH3: hex }], state, coordinates: coords });
+    assert.equal(releaseUnitsTheReplyTook({ state, seatId: SEAT, coordinates: coords }), 1);
+    const after = readOperations(ops).get(SEAT) ?? [];
+    assert.equal(after[0]?.unitIds.includes(unitId), false);
+    assert.equal(after[0]?.unitIds.includes(otherId), true);
+    assert.deepEqual(after[0]?.carrierIds, ['ship-1']);
+    assert.equal(releaseUnitsTheReplyTook({ state, seatId: SEAT, coordinates: coords }), 0);
   });
 });
 

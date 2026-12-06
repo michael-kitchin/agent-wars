@@ -256,6 +256,31 @@ export function campaignScoreBeats(city: CampaignCity, steps: number, other: Cam
 }
 
 /**
+ * The distance a city counts at when the engine picks a target.
+ *
+ * Purpose: The target choice and the last-enemy staging choice share one reach test.
+ * When to use: `chooseCampaignTarget`, and `chooseLastEnemyCampaignTarget`.
+ * Expected outcome: The city's land steps when they are within `CAMPAIGN_MAX_LAND_STEPS`, otherwise its sea steps when they are within `CAMPAIGN_MAX_SEA_STEPS`, otherwise undefined, which means out of reach.
+ * Exceptions: None.
+ */
+export function campaignReachSteps(args: {
+  readonly city: CampaignCity;
+  readonly landStepsFromForce: ReadonlyMap<string, number>;
+  readonly seaStepsByH3?: ReadonlyMap<string, number>;
+}): number | undefined {
+  const landSteps = args.landStepsFromForce.get(args.city.h3Index);
+  const seaSteps = args.seaStepsByH3?.get(args.city.h3Index);
+  const steps =
+    landSteps !== undefined && landSteps <= CAMPAIGN_MAX_LAND_STEPS
+      ? landSteps
+      : seaSteps !== undefined && seaSteps <= CAMPAIGN_MAX_SEA_STEPS
+        ? seaSteps
+        : undefined;
+  logTrace('campaignTargetSelection campaignReachSteps', { h3Index: args.city.h3Index, steps: steps ?? null });
+  return steps;
+}
+
+/**
  * The enemy city the engine would pick.
  *
  * Purpose: The highest score wins. A city's distance is its land steps when they are within `CAMPAIGN_MAX_LAND_STEPS`, otherwise its sea steps when they are within `CAMPAIGN_MAX_SEA_STEPS`. Ties go to fewer steps, then the lower H3 index.
@@ -270,14 +295,7 @@ export function chooseCampaignTarget(
 ): string | null {
   let best: { readonly h3Index: string; readonly city: CampaignCity; readonly steps: number } | null = null;
   for (const city of cities) {
-    const landSteps = landStepsFromForce.get(city.h3Index);
-    const seaSteps = seaStepsByH3?.get(city.h3Index);
-    const steps =
-      landSteps !== undefined && landSteps <= CAMPAIGN_MAX_LAND_STEPS
-        ? landSteps
-        : seaSteps !== undefined && seaSteps <= CAMPAIGN_MAX_SEA_STEPS
-          ? seaSteps
-          : undefined;
+    const steps = campaignReachSteps({ city, landStepsFromForce, seaStepsByH3 });
     if (steps === undefined) continue;
     const better =
       best === null ||

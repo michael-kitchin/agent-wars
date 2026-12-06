@@ -157,6 +157,24 @@ test('an empty city in range of the air unit uses that airport', () => {
   assert.equal(candidates[0]?.etaTurns, 3);
 });
 
+test('an airport infantry cannot walk into takes only infantry already on it', () => {
+  const airport = latLngToCell(0, 0, 1);
+  const city = gridDisk(airport, 2).find((hex) => hex !== airport && !gridDisk(airport, 1).includes(hex))!;
+  const cities = [{ h3Index: city, urbanHexCount: 4 }];
+  const highWater = (landMass: LandMassByH3, h3Index: string): LandMassByH3 =>
+    new Map(landMass).set(h3Index, { ...landRecord(h3Index), waterPct: STRATEGIC_LAND_MAX_WATER_PCT + 1 });
+  const away = field({ steps: 2, cities });
+  assert.deepEqual(search(away.state, highWater(away.landMass, away.airport)), []);
+  const onIt = field({
+    steps: 2,
+    cities,
+    extraUnits: [{ id: 'inf-b', player: SEAT, unitType: 'infantry', h3Index: airport }],
+  });
+  const candidates = search(onIt.state, highWater(onIt.landMass, onIt.airport));
+  assert.equal(candidates.length, 1);
+  assert.deepEqual(candidates[0]?.unitIds, ['inf-b']);
+});
+
 test('a city in range only of a second airport ferries there first', () => {
   const airport = latLngToCell(0, 0, 1);
   const second = gridDisk(airport, AIR_FERRY_RANGE_HEXES).find((hex) => !gridDisk(airport, AIR_FERRY_RANGE_HEXES - 1).includes(hex))!;

@@ -19,6 +19,7 @@ import { logDebug } from '../logger';
 import type { AiSeatId } from '../../shared/seatIds';
 import { writeOperationRefusal } from '../gameDb/operationMemory';
 import { applyOperationCommands } from '../operations/operationCommands';
+import { releaseUnitsTheReplyTook } from '../operations/operationReplyRelease';
 import { applyReplyPosture } from '../operations/postureChoice';
 import { applySideAgreementDecisions } from '../sideAgreements/sideAgreementDecisionApply';
 import { applyParsedCallbackSubscriptions } from './applyParsedCallbackSubscriptions';
@@ -320,6 +321,10 @@ export function applyParsedRequestOrders(args: ApplyParsedRequestOrdersArgs): Re
           latLngByH3,
         }).length
       : 0;
+  // A unit this reply re-ordered leaves its sea operation now, not at the next advance.
+  if (flags.ordersEnabled && !tacticalBattle) {
+    releaseUnitsTheReplyTook({ state: planState, seatId, coordinates: { latLngByH3, resolveToH3 } });
+  }
 
   const planAfterMove =
     tacticalBattle && validated.length > 0

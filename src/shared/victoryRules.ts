@@ -64,20 +64,20 @@ export type VictoryRule = (typeof VICTORY_RULES)[number];
  *
  * Purpose: The new-game control and the stored city-hex limit share this list.
  * When to use: Validating a requested limit.
- * Expected outcome: 20, 30, 40, and 50.
+ * Expected outcome: 20, 30, 40, 50, and 100.
  * Exceptions: None.
  */
-export const TURN_LIMIT_OPTIONS = [20, 30, 40, 50] as const;
+export const TURN_LIMIT_OPTIONS = [20, 30, 40, 50, 100] as const;
 
 /**
  * Turn limit used when a global match does not name one of the offered values.
  *
- * Purpose: An absent or unknown city-hex request still starts a bounded match.
- * When to use: `victorySettingsForRequest` when the rule is city hexes.
- * Expected outcome: 30.
+ * Purpose: An absent or unknown city-hex request still starts a bounded match, and the new-game control selects this limit until the player picks another.
+ * When to use: `victorySettingsForRequest` when the rule is city hexes, and the new-game turn-limit select.
+ * Expected outcome: 50.
  * Exceptions: None.
  */
-export const DEFAULT_TURN_LIMIT = 30;
+export const DEFAULT_TURN_LIMIT = 50;
 
 /**
  * Win rule stored when a start does not name the city-hex rule.
@@ -179,7 +179,7 @@ function isTurnLimitOption(value: number): value is (typeof TURN_LIMIT_OPTIONS)[
  * Purpose: Deathmatch is the default on either map. City hexes stores a listed turn limit.
  * When to use: When a match is started, before the settings are stored.
  * Expected outcome: Any rule other than city hexes is Deathmatch and ignores the requested limit.
- *   A city-hex limit that is not offered becomes 30.
+ *   A city-hex limit that is not offered becomes `DEFAULT_TURN_LIMIT` (50).
  * Exceptions: None.
  */
 export function victorySettingsForRequest(

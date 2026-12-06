@@ -9,6 +9,7 @@ import {
   canLandUnitTraverseEdge,
   getLandStepDistances,
   landMassRecordsShareId,
+  landUnitCanEnterHex,
   landUnitCanOccupyHex,
   storedStrategicTerrainKind,
   strategicMapFillTerrainKind,
@@ -166,6 +167,26 @@ function testSameIslandHighWaterBlocked(): void {
   assert.strictEqual(canLandUnitTraverseEdge('A', 'B', data), false);
   assert.strictEqual(landUnitCanOccupyHex('A', data), true);
   assert.strictEqual(landUnitCanOccupyHex('B', data), true);
+}
+
+/**
+ * Checks the inward water test.
+ *
+ * Purpose: A hex units must march into passes only below `STRATEGIC_LAND_MAX_WATER_PCT` and with a land-mass id.
+ * When to use: Regression guard for air and sea musters that land units cannot walk into.
+ * Expected outcome: Below the cap with an id is enterable. At the cap, with no id, or missing from the map is not.
+ * Exceptions: None.
+ */
+function testLandUnitCanEnterHex(): void {
+  const data = mapOf(
+    record('LOW', STRATEGIC_LAND_MAX_WATER_PCT - 1, [1]),
+    record('EDGE', STRATEGIC_LAND_MAX_WATER_PCT, [1]),
+    record('NOID', 10)
+  );
+  assert.strictEqual(landUnitCanEnterHex('LOW', data), true);
+  assert.strictEqual(landUnitCanEnterHex('EDGE', data), false);
+  assert.strictEqual(landUnitCanEnterHex('NOID', data), false);
+  assert.strictEqual(landUnitCanEnterHex('MISSING', data), false);
 }
 
 /**
@@ -334,6 +355,7 @@ function run(): void {
   testIslandToContinentWithSharedIslandAllowed();
   testDifferentIslandBlocked();
   testOccupancy();
+  testLandUnitCanEnterHex();
   console.log('landTraversalRes1 tests passed');
 }
 

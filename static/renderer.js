@@ -60,8 +60,8 @@
 
   // src/shared/victoryRules.ts
   var GLOBAL_HOME_CONTROL_WIN_MIN_URBAN_SHARE = 0.8;
-  var TURN_LIMIT_OPTIONS = [20, 30, 40, 50];
-  var DEFAULT_TURN_LIMIT = 30;
+  var TURN_LIMIT_OPTIONS = [20, 30, 40, 50, 100];
+  var DEFAULT_TURN_LIMIT = 50;
   var DEFAULT_VICTORY_RULE = "last_side_standing";
   var VICTORY_RULE_LABELS = {
     last_side_standing: "Deathmatch",
@@ -30483,7 +30483,7 @@ ${bonuses}`;
   // src/shared/aiOnlyBeatLimit.ts
   var AI_ONLY_BEAT_LIMIT_UNLIMITED = "unlimited";
   var AI_ONLY_BEAT_LIMIT_OPTIONS = TURN_LIMIT_OPTIONS;
-  var DEFAULT_AI_ONLY_BEAT_LIMIT = DEFAULT_TURN_LIMIT;
+  var DEFAULT_AI_ONLY_BEAT_LIMIT = 30;
   function isListedBeatLimit(value) {
     return AI_ONLY_BEAT_LIMIT_OPTIONS.includes(value);
   }
@@ -51254,7 +51254,8 @@ ${bonuses}`;
   // src/shared/matchTurnLimitRules.ts
   function matchTurnLimitChoice(currentTurn, chosenLimit) {
     const openLimits = TURN_LIMIT_OPTIONS.filter((turns) => turns >= currentTurn);
-    const selectedLimit = chosenLimit !== null && openLimits.includes(chosenLimit) ? chosenLimit : openLimits[0] ?? null;
+    const preferred = chosenLimit ?? DEFAULT_TURN_LIMIT;
+    const selectedLimit = openLimits.includes(preferred) ? preferred : openLimits[0] ?? null;
     return { openLimits, cityHexesAvailable: openLimits.length > 0, selectedLimit };
   }
 

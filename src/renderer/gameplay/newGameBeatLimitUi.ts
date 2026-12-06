@@ -3,7 +3,7 @@
  *
  * Purpose: The player sets how many beats an AI-only battle can run. None turns the control off.
  * When to use: `bindNewGameVictory`, `renderNewGameVictory`, and `resetNewGameVictory`.
- * Expected outcome: The select shows 20, 30, 40, 50, and Unlimited, unless AI-only battles is None.
+ * Expected outcome: The select shows 20, 30, 40, 50, 100, and Unlimited, unless AI-only battles is None.
  * Exceptions: None. A missing select leaves the stored default for Start.
  */
 
@@ -20,7 +20,7 @@ import { UNLIMITED_TURN_LIMIT_LABEL } from '../../shared/victoryRules';
 /**
  * The limit to restore when AI-only battles leaves None.
  *
- * Purpose: The disabled select shows Unlimited, and reading that would forget 20, 40, 50, or Unlimited.
+ * Purpose: The disabled select shows Unlimited, and reading that would forget 20, 40, 50, 100, or Unlimited.
  * When to use: `renderNewGameBeatLimit` and `resetNewGameBeatLimit`.
  * Expected outcome: Starts at 30. A listed selection, including Unlimited, replaces it.
  * Exceptions: None.

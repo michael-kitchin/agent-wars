@@ -8,7 +8,7 @@
  */
 
 import type { TacticalBattleSnapshot } from './tacticalBattleTypes';
-import { DEFAULT_TURN_LIMIT, TURN_LIMIT_OPTIONS } from './victoryRules';
+import { TURN_LIMIT_OPTIONS } from './victoryRules';
 
 /**
  * `game_config` key for the beat limit.
@@ -35,7 +35,7 @@ export const AI_ONLY_BEAT_LIMIT_UNLIMITED = 'unlimited';
  *
  * Purpose: The list matches the turn-limit list by design, so the two controls stay the same shape.
  * When to use: Validating a requested limit and painting the dropdown.
- * Expected outcome: 20, 30, 40, and 50.
+ * Expected outcome: 20, 30, 40, 50, and 100.
  * Exceptions: None.
  */
 export const AI_ONLY_BEAT_LIMIT_OPTIONS = TURN_LIMIT_OPTIONS;
@@ -43,12 +43,12 @@ export const AI_ONLY_BEAT_LIMIT_OPTIONS = TURN_LIMIT_OPTIONS;
 /**
  * Beat limit stored when a new game does not name one.
  *
- * Purpose: A fresh match caps an AI-only battle at the usual turn length.
+ * Purpose: A fresh match caps an AI-only battle at 30 beats. This default is its own value, so a change to the turn-limit default does not move it.
  * When to use: `aiOnlyBeatLimitForRequest` and the new-game dropdown.
- * Expected outcome: 30.
+ * Expected outcome: 30, one of `AI_ONLY_BEAT_LIMIT_OPTIONS`.
  * Exceptions: None.
  */
-export const DEFAULT_AI_ONLY_BEAT_LIMIT = DEFAULT_TURN_LIMIT;
+export const DEFAULT_AI_ONLY_BEAT_LIMIT = 30;
 
 /**
  * A beat limit: a listed count, or null for Unlimited.

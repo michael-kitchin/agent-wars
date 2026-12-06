@@ -71,7 +71,7 @@ In the first opponent's settings, **Copy from Last Game** fills it from the one 
 | Option | Choices |
 | ------ | ------- |
 | Nickname | Your name in the match. It starts as Human and stays on this computer. |
-| Victory | **Deathmatch** (the default) has no turn limit. **Most city hexes at turn limit** lasts 20, 30, 40, or 50 turns (30 unless you pick another). |
+| Victory | **Deathmatch** (the default) has no turn limit. **Most city hexes at turn limit** lasts 20, 30, 40, 50, or 100 turns (50 unless you pick another). |
 | AI-only battles and Beat limit | How battles between two AI sides play out while you're watching. See [Agent-Only Games](#agent-only-games). |
 | Origin, tech, terrain, and weather bonuses | Off, Default, or High. See [Bonuses and Weather](#bonuses-and-weather). |
 | Agreements | For each kind of [agreement](#agreements), how many other sides an AI commander may hold it with at once. **Off** means none, **Exclusive** one, **Default** all but one, and **Unlimited** all of them. Exclusive and Default also keep only one deal of that kind with each side, and act as Off while only one other side is left. A joint action always needs two other sides. |
@@ -459,7 +459,7 @@ You can also sit back and let the LLMs fight it out among themselves. It's a goo
 
 1. On the new-game screen, check **Observe only: an AI commander plays every side**. Every row becomes an AI side with its own commander.
 2. Give each side a key, a model, and a doctrine. **Add another side** copies the settings of the row above.
-3. In Game Options, set **AI-only battles**. It picks one battle between AI sides to fight out beat by beat on the battle map, while the others resolve on the world map. **Default** picks the one where the sides are closest in numbers, **Unbalanced** the least equal one, and **Random** any one. **None** leaves every battle on the world map. **Beat limit** (20, 30, 40, or 50 beats, 30 by default, or Unlimited) caps how long one of those battles runs.
+3. In Game Options, set **AI-only battles**. It picks one battle between AI sides to fight out beat by beat on the battle map, while the others resolve on the world map. **Default** picks the one where the sides are closest in numbers, **Unbalanced** the least equal one, and **Random** any one. **None** leaves every battle on the world map. **Beat limit** (20, 30, 40, 50, or 100 beats, 30 by default, or Unlimited) caps how long one of those battles runs.
 4. Leave **Sight cues** on to start each turn's playback with lines showing what each commander could see when it planned. They need fog of war, so the box is unavailable while Fog of war is off.
 
 Every side's commander makes its own model calls on its own key, so a four-way match costs four commanders' worth of tokens (and you're paying for all of them). The Command tab shows each one's cost as it goes.

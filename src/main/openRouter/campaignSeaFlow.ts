@@ -148,7 +148,7 @@ export function campaignSeaRoutesForState(args: {
       cities: args.cities,
       forceLandStepsByCity: args.forceLandStepsByCity,
       ports,
-      sailTurns: terrain.sailTurns,
+      sailTurns: terrain.arrivalSailTurns,
       landingHexes: terrain.landingHexes,
       hopDistance: computeGridDistanceWithPathFallbackPure,
       defendersNear: (h3Index) => terrain.enemyUnitsWithin(h3Index, LIFT_OBJECTIVE_CLEAR_RADIUS),

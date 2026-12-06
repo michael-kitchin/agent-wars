@@ -181,6 +181,47 @@ test('the target holder is the explored controller, the single home seat, or nob
   assert.equal(campaignTargetHolderSeatId(cityState(false, true), 't1'), null);
 });
 
+/**
+ * The snapshot of `cityState` with the viewer and one other side.
+ *
+ * Purpose: The viewer is the fallback commander seat, `opponent`, so one active enemy is left.
+ * When to use: The last enemy cases below.
+ * Expected outcome: Roster of `opponent` and `a3`, with `a3` out of the match when `enemyOutTurn` is given.
+ * Exceptions: None.
+ */
+function oneEnemyState(extra: Partial<GameStateSnapshot> = {}, enemyOutTurn: number | null = null): GameStateSnapshot {
+  return {
+    ...cityState(true, false),
+    seats: [
+      { seatId: 'opponent', seatOrder: 1, homeRegion: 'Northern America', nickname: null, kind: 'ai', outTurn: null },
+      { seatId: 'a3', seatOrder: 2, homeRegion: 'Western Europe', nickname: null, kind: 'ai', outTurn: enemyOutTurn },
+    ],
+    ...extra,
+  } as unknown as GameStateSnapshot;
+}
+
+test('with one enemy left the section ends with the last enemy bullet', () => {
+  const text = buildCampaignObjectiveSection({
+    state: oneEnemyState(),
+    plan: planFor({ stagingH3: 's1', phase: 'assemble', source: 'engine', massedCount: 4 }),
+    format,
+  });
+  assert.equal(
+    text.split('\n').at(-1),
+    "- Last enemy: Western Europe is the only side left. Only knocking it out wins, by taking its home's cities or every city it holds. A city outside its home helps only as a step toward it. A \"campaignTarget\" you name may be up to 30 land steps away, or 30 steps by sea."
+  );
+});
+
+test('no last enemy bullet with two enemies, under the city-hex rule, or with no enemy left', () => {
+  const plan = planFor({ stagingH3: 's1', phase: 'assemble', source: 'engine', massedCount: 4 });
+  const bulletIn = (state: GameStateSnapshot): boolean =>
+    buildCampaignObjectiveSection({ state, plan, format }).includes('- Last enemy:');
+  assert.equal(bulletIn(cityState(true, false)), false);
+  const cityHexes = { rule: 'most_city_hexes_at_turn_limit', turnLimit: 50 } as unknown as GameStateSnapshot['victory'];
+  assert.equal(bulletIn(oneEnemyState({ victory: cityHexes })), false);
+  assert.equal(bulletIn(oneEnemyState({}, 40)), false);
+});
+
 test('a target held by a pact partner says that marching on it breaks the pact', () => {
   const args = {
     state: cityState(false, false),

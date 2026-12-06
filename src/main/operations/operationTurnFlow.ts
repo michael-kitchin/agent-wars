@@ -92,13 +92,14 @@ function readStoredOrders(seatId: string, coordinates: KnockoutCoordinates): Rea
  *
  * Purpose: A loaded force needs one beach, and every caller must pick the same one. A raid passes the target's own landings, and a campaign lift also passes the hexes the seat holds near the target.
  * When to use: When a muster is ready to load.
- * Expected outcome: A landing hex, or null when no beach can be sailed to.
+ * Expected outcome: A landing hex other than `excludeH3`, or null when no beach can be sailed to. A landing that is a land seaport counts only when the ships can reach it avoiding every other side's unit (`arrivalSailTurns`).
  * Exceptions: None.
  */
-function chooseLandingAmong(terrain: ReturnType<typeof buildLiftTerrain>, hexes: readonly string[], fromH3: string): string | null {
+function chooseLandingAmong(terrain: ReturnType<typeof buildLiftTerrain>, hexes: readonly string[], fromH3: string, excludeH3?: string): string | null {
   let best: { readonly hex: string; readonly sail: number } | null = null;
   for (const hex of hexes) {
-    const sail = terrain.sailTurns(fromH3, hex);
+    if (hex === excludeH3) continue;
+    const sail = terrain.arrivalSailTurns(fromH3, hex);
     if (sail === null) continue;
     if (best === null || sail < best.sail || (sail === best.sail && hex < best.hex)) best = { hex, sail };
   }
@@ -110,7 +111,7 @@ function chooseLandingAmong(terrain: ReturnType<typeof buildLiftTerrain>, hexes:
  *
  * Purpose: A return uses one port, chosen from the nearest ports the ship can enter.
  * When to use: When a transit turns back, with the first remaining ship's hex.
- * Expected outcome: The nearest controllable port with a route, within the port limit, or null when none has a route.
+ * Expected outcome: The nearest controllable port with a route, within the port limit, or null when none has a route. A port that is a land seaport needs a route that avoids every other side's unit (`arrivalSailTurns`).
  * Exceptions: None.
  */
 function chooseReturnPort(args: {
@@ -130,7 +131,7 @@ function chooseReturnPort(args: {
   ports.sort((left, right) => left.distance - right.distance || compareCodeUnits(left.hex, right.hex));
   let best: { readonly hex: string; readonly sail: number } | null = null;
   for (const port of ports.slice(0, OPERATION_MUSTER_CANDIDATE_LIMIT)) {
-    const sail = args.terrain.sailTurns(args.fromH3, port.hex);
+    const sail = args.terrain.arrivalSailTurns(args.fromH3, port.hex);
     if (sail === null) continue;
     if (best === null || sail < best.sail || (sail === best.sail && port.hex < best.hex)) best = { hex: port.hex, sail };
   }
@@ -195,8 +196,9 @@ export function buildOperationFacts(args: {
     objectiveIsOwn: controlByHex.get(args.operation.objectiveH3) === args.seatId,
     objectiveIsEnemyCity: enemyCities.has(args.operation.objectiveH3),
     objectiveHasEnemyUnit: terrain.enemyUnitsWithin(args.operation.objectiveH3, 0) > 0,
-    chooseLanding: (fromH3) => chooseLandingAmong(terrain, landings, fromH3),
+    chooseLanding: (fromH3, excludeH3) => chooseLandingAmong(terrain, landings, fromH3, excludeH3),
     chooseReturnPort: (fromH3) => chooseReturnPort({ fromH3, seatId: args.seatId, state: args.state, terrain }),
+    unloadLegalAt: (h3Index) => terrain.debarkLegal(h3Index),
   };
 }
 

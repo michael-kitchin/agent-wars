@@ -212,7 +212,7 @@ gameMapId?: string;
     /**
    * Requested length of a city-hex match.
    *
-   * Contract: Used only when `victoryRule` is `most_city_hexes_at_turn_limit`. A value outside 20, 30, 40, and 50 becomes 30.
+   * Contract: Used only when `victoryRule` is `most_city_hexes_at_turn_limit`. A value outside `TURN_LIMIT_OPTIONS` (20, 30, 40, 50, and 100) becomes `DEFAULT_TURN_LIMIT` (50).
    * When to use: The new-game dialog's turn-limit control.
    * Expected outcome: Stored as `turn_limit`. Deathmatch ignores it.
    * Exceptions: None.

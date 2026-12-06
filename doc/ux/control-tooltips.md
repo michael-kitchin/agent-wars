@@ -34,7 +34,7 @@ The top bar's four readouts show a tip the same way, though they are not control
 - Commander button: Change this side's nickname, API key, model, reasoning, and doctrine.
 - Nickname, on a commander popover: The name shown for this side during a match. It starts as the short home name and resets when this side's home changes.
 - Victory rule: Deathmatch ends when one side remains. Most city hexes at turn limit ends the match at the turn limit, and the side holding the most city hexes wins.
-- Turn limit: How long a Most city hexes match lasts. 30 is the usual length. Deathmatch has no turn limit.
+- Turn limit: How long a Most city hexes match lasts. 50 is the usual length. Deathmatch has no turn limit.
 - AI-only battles: Default fights the battle where the two sides are closest in numbers. Unbalanced fights the least equal battle. Random picks one battle. None keeps those battles on the world map. This applies only while you are observing.
 - Beat limit: The most beats an AI-only battle can run. When it reaches them, the battle ends as if Exit Battle had been pressed. This applies only while you are observing. Choosing None under AI-only battles turns this off.
 - Sight cues: Leave this checked to start each turn's playback with lines from each AI commander's units to the units they could see when they planned. This applies only while you are observing.

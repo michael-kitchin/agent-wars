@@ -106,6 +106,20 @@ export function landUnitCanOccupyHex(h3: string, data: LandMassByH3): boolean {
 }
 
 /**
+ * Whether a land unit can step into a hex from a neighbour that shares its land mass.
+ *
+ * Purpose: `canLandUnitTraverseEdge` lets a unit step out of a hex that is at least `STRATEGIC_LAND_MAX_WATER_PCT` water but never into one. This is that inward test, so a search that measures outward from a hex can say whether units could walk back to it.
+ * When to use: A hex units must march into, such as an air or sea muster. Not for a hex units only stand on or leave.
+ * Expected outcome: True when the hex has a land-mass record with a continent or island id and its water share is below `STRATEGIC_LAND_MAX_WATER_PCT`. False for a hex missing from `data`.
+ * Exceptions: None.
+ */
+export function landUnitCanEnterHex(h3: string, data: LandMassByH3): boolean {
+  const record = data.get(h3);
+  if (!record) return false;
+  return record.waterPct < STRATEGIC_LAND_MAX_WATER_PCT && landUnitCanOccupyHex(h3, data);
+}
+
+/**
  * Chooses the terrain kind written into `hexes` when a match is seeded.
  *
  * Purpose: A water-dominant hex that land units can already enter should be stored as coastal so the database, briefing map, and renderer agree.
