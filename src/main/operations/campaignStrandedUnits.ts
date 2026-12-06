@@ -29,8 +29,32 @@ import { OPERATION_MIN_GROUND_UNITS } from './operationRules';
  * Exceptions: None.
  */
 export function campaignLiftObjectiveBlock(args: {
+  /**
+   * The snapshot to read.
+   *
+   * Contract: The full snapshot, so fog does not hide the seat's own units.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly state: GameStateSnapshot;
+  /**
+   * The seat the check is for.
+   *
+   * Contract: An AI seat id.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly seatId: string;
+  /**
+   * The seat's stored campaign objective.
+   *
+   * Contract: As read from `readCampaignObjectives`.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly objective: CampaignObjective;
 }): string | null {
   const { state, seatId, objective } = args;
@@ -56,13 +80,61 @@ export function campaignLiftObjectiveBlock(args: {
  * Exceptions: None.
  */
 export function campaignStrandedUnitIds(args: {
+  /**
+   * The snapshot to read.
+   *
+   * Contract: The full snapshot, so fog does not hide the seat's own units.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly state: GameStateSnapshot;
+  /**
+   * The seat the check is for.
+   *
+   * Contract: An AI seat id.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly seatId: string;
+  /**
+   * Land-mass data for the land-step search.
+   *
+   * Contract: The data the campaign uses for land steps.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly landMass: LandMassByH3;
+  /**
+   * The seat's stored campaign objective.
+   *
+   * Contract: As read from `readCampaignObjectives`.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly objective: CampaignObjective;
+  /**
+   * The seat's stored operations.
+   *
+   * Contract: Every operation still stored for the seat.
+   * When to use: Every call.
+   * Expected outcome: Read only. Their units and ships are busy.
+   * Exceptions: None.
+   */
   readonly active: readonly Operation[];
+  /**
+   * Units that must stay where they are.
+   *
+   * Contract: Home defenders and units in contact, as `liftProtectedUnitIds` gives them.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly protectedUnitIds: ReadonlySet<string>;
-}): Set<string> {
+}): ReadonlySet<string> {
   const { state, seatId, landMass, objective, active, protectedUnitIds } = args;
   const hexSet = new Set(state.hexes.map((hex) => hex.h3Index));
   const fromWaypoint = getLandStepDistances({
@@ -98,10 +170,50 @@ export function campaignStrandedUnitIds(args: {
  * Exceptions: None.
  */
 export function campaignLiftReserveApplies(args: {
+  /**
+   * The snapshot to read.
+   *
+   * Contract: The full snapshot, so fog does not hide the seat's own units.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly state: GameStateSnapshot;
+  /**
+   * The seat the check is for.
+   *
+   * Contract: An AI seat id.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly seatId: string;
+  /**
+   * Land-mass data for the land-step search.
+   *
+   * Contract: The data the campaign uses for land steps.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly landMass: LandMassByH3;
+  /**
+   * The seat's stored operations.
+   *
+   * Contract: Every operation still stored for the seat.
+   * When to use: Every call.
+   * Expected outcome: Read only. Their units and ships are busy.
+   * Exceptions: None.
+   */
   readonly active: readonly Operation[];
+  /**
+   * Units that must stay where they are.
+   *
+   * Contract: Home defenders and units in contact, as `liftProtectedUnitIds` gives them.
+   * When to use: Every call.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
   readonly protectedUnitIds: ReadonlySet<string>;
 }): boolean {
   const objective = readCampaignObjectives({ getOne: dbGetOne }).get(args.seatId);

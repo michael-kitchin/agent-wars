@@ -39,8 +39,8 @@ test('the sea rules say half the force decides the land target and a short windo
 });
 
 test('the lift paragraph says raids keep room for campaign lifts only when operations are on', () => {
-  assert.ok(buildCampaignRuleBlock(true, false).includes('a new sea operation may use only half of that share'));
-  assert.equal(buildCampaignRuleBlock(false, false).includes('a new sea operation may use only half of that share'), false);
+  assert.ok(buildCampaignRuleBlock(true, false).includes("a new sea operation may use only half of your posture's lift share"));
+  assert.equal(buildCampaignRuleBlock(false, false).includes("a new sea operation may use only half of your posture's lift share"), false);
   assert.equal(
     LIFT_RAID_SHARE_WHILE_STRANDED,
     0.5,

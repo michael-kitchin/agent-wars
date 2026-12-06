@@ -3,7 +3,7 @@
  *
  * Purpose: Operation Options can offer a new campaign target without storing an operation.
  * When to use: When the commander's menu includes land rows. A named land launch stores the target directly and does not call this search.
- * Expected outcome: Up to `OPERATION_MENU_LAND_ROWS` cities inside `CAMPAIGN_MAX_LAND_STEPS` of half the ground units (`campaignLandForce`), excluding the current target. When no city is that near, the rows use the nearest unit, so the menu still offers a march. Empty when the match has no campaign or no ground unit.
+ * Expected outcome: Up to `OPERATION_MENU_LAND_ROWS` cities inside `CAMPAIGN_MAX_LAND_STEPS` of half the ground units (`campaignLandForce`), excluding the current target. When no city is that near and the stored target is not a sea target, the rows use the nearest unit, so the menu still offers a march. A stored sea target means a sea route exists, and then the engine does not fall back either, so the rows stay with half the force. Empty when the match has no campaign or no ground unit.
  * Exceptions: None. A missing campaign row reads as no current target.
  */
 
@@ -18,6 +18,7 @@ import {
   campaignScoreBeats,
   chooseStagingHex,
 } from '../openRouter/campaignTargetSelection';
+import { campaignApproachOf } from '../../shared/campaignTypes';
 import type { OperationCandidate } from '../../shared/operationTypes';
 import { countObjectiveReinforcers, LIFT_OBJECTIVE_CLEAR_RADIUS } from './liftRules';
 import type { LiftTerrain } from './liftTerrain';
@@ -56,9 +57,12 @@ export function listLandOperationCandidates(args: {
     inputs.cities.map((city) => city.h3Index),
     steps
   );
-  // With no city half the force can walk to, the rows fall back to the nearest unit, as the engine does.
-  const reach = inputs.cities.some((city) => (forceSteps.get(city.h3Index) ?? Infinity) <= CAMPAIGN_MAX_LAND_STEPS) ? forceSteps : steps;
-  const current = readCampaignObjectives({ getOne: dbGetOne }).get(args.seatId)?.targetH3 ?? null;
+  const stored = readCampaignObjectives({ getOne: dbGetOne }).get(args.seatId) ?? null;
+  const current = stored?.targetH3 ?? null;
+  // The engine falls back to the nearest unit only when no city is in half the force's reach and no sea route exists.
+  // It resolved the target earlier in this consult, and with a sea route it picks a sea target, so a stored sea target means no fallback.
+  const forceReachesSomeCity = inputs.cities.some((city) => (forceSteps.get(city.h3Index) ?? Infinity) <= CAMPAIGN_MAX_LAND_STEPS);
+  const reach = forceReachesSomeCity || (stored !== null && campaignApproachOf(stored) === 'sea') ? forceSteps : steps;
   const named = args.onlyObjectiveH3;
   const cities = inputs.cities.filter((city) => {
     if (named !== undefined && city.h3Index !== named) return false;

@@ -112,6 +112,14 @@ export interface LiftCity {
  * Exceptions: None.
  */
 export function liftShareFor(args: {
+  /**
+   * Whether the seat has a campaign plan.
+   *
+   * Contract: True when a campaign plan exists this consult.
+   * When to use: Every call.
+   * Expected outcome: Picks the share: the campaign share with a plan, the no-campaign share without.
+   * Exceptions: None.
+   */
   readonly hasCampaignPlan: boolean;
   /**
    * Share to use while a campaign plan exists.
@@ -139,8 +147,32 @@ export function liftShareFor(args: {
  * Exceptions: None.
  */
 export function liftGroundCap(args: {
+  /**
+   * Every infantry and armor unit of the seat.
+   *
+   * Contract: Aboard or not.
+   * When to use: Every call.
+   * Expected outcome: A non-negative integer.
+   * Exceptions: None.
+   */
   readonly groundUnitCount: number;
+  /**
+   * Ground units the caller has already committed.
+   *
+   * Contract: A count of distinct units.
+   * When to use: Every call.
+   * Expected outcome: A non-negative integer.
+   * Exceptions: None.
+   */
   readonly committedCount: number;
+  /**
+   * Whether the seat has a campaign plan.
+   *
+   * Contract: True when a campaign plan exists this consult.
+   * When to use: Every call.
+   * Expected outcome: Picks the share: the campaign share with a plan, the no-campaign share without.
+   * Exceptions: None.
+   */
   readonly hasCampaignPlan: boolean;
   /**
    * Share to use while a campaign plan exists.
@@ -172,8 +204,32 @@ export function liftGroundCap(args: {
  * Exceptions: None.
  */
 export function liftRaidRoom(args: {
+  /**
+   * Every infantry and armor unit of the seat.
+   *
+   * Contract: Aboard or not.
+   * When to use: Every call.
+   * Expected outcome: A non-negative integer.
+   * Exceptions: None.
+   */
   readonly groundUnitCount: number;
+  /**
+   * Ground units named in stored operations that are not campaign lifts.
+   *
+   * Contract: A count of distinct units.
+   * When to use: Every call.
+   * Expected outcome: A non-negative integer.
+   * Exceptions: None.
+   */
   readonly raidCommittedCount: number;
+  /**
+   * Whether the seat has a campaign plan.
+   *
+   * Contract: True when a campaign plan exists this consult.
+   * When to use: Every call.
+   * Expected outcome: Picks the share: the campaign share with a plan, the no-campaign share without.
+   * Exceptions: None.
+   */
   readonly hasCampaignPlan: boolean;
   /**
    * Share to use while a campaign plan exists.

@@ -34,7 +34,7 @@ Release **2.16.0** shortens commander prompts, lists the odds of each fight the 
 
 Release **2.17.0** lets an air unit carry one infantry unit, drop it within strike range, or ferry it through your airports, and shows Kill, Hurt, and Loss for a ranged shot.
 
-Release **3.10.1** lets an AI campaign march on a city only when half its ground units can walk there, so a side whose army is across the sea campaigns by sea, and counts only enemy units within 3 turns of the target when deciding whether a campaign lift can sail.
+Release **3.10.1** lets an AI campaign march on a city only when half its ground units can walk there, so a side whose army is across the sea campaigns by sea, and counts only enemy units within 3 turns of the target when deciding whether a campaign lift can sail. AI sea invasions that stall now pick another landing or come home, a campaign against the last enemy advances on its home, and Most city hexes matches can last up to 100 turns, 50 by default.
 
 Release **3.10.0** makes the map faster to pan and zoom by reading each map pack once, unpacking tiles on a background thread, and unpacking the world map at launch, and lets the player always message the AI commanders, renaming the option to AI-to-AI messages, which now turns off only messages between AI commanders and agreements.
 

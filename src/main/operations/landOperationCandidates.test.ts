@@ -171,6 +171,27 @@ test('with no city half the force can reach, the rows fall back to the nearest u
   });
 });
 
+test('with a sea target stored, the rows do not fall back to the nearest unit', () => {
+  ensureTerrainClassificationCacheLoaded();
+  withTempGameDb('aw-land-candidates-sea-', () => {
+    const seat = AI_SEAT_IDS[0];
+    const state = getGameStateForPlayer(seat, { maskUnexploredTerrain: false });
+    const landMass = loadCampaignLandMass(seat);
+    assert.ok(landMass);
+    // The engine picks a sea target over the fallback when a sea route exists, so the menu must not offer cities one unit can reach.
+    const placed = forceNearThreeCities(state, landMass, seat);
+    writeCampaignObjectiveForSeat({ getOne: dbGetOne, run: dbRun }, seat, {
+      targetH3: placed.far.h3Index,
+      stagingH3: null,
+      phase: 'assault',
+      source: 'engine',
+      chosenTurn: placed.state.turnNumber,
+      approach: 'sea',
+    });
+    assert.deepEqual(listLandOperationCandidates({ state: placed.state, seatId: seat, landMass, terrain: emptyTerrain }), []);
+  });
+});
+
 test('a city only one unit can walk to is not listed when half the force can reach other cities', () => {
   ensureTerrainClassificationCacheLoaded();
   withTempGameDb('aw-land-candidates-force-', () => {

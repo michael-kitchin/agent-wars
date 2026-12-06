@@ -50,7 +50,7 @@ export function buildCampaignRuleBlock(
     ? ` The engine never picks a city held by a side you have an active ${pactKinds.join(' or ')} agreement with, and it drops a target it picked itself once you record one with that city's holder. To attack such a side, name its city in "campaignTarget".`
     : '';
   const raidShareSentence = operationsEnabled
-    ? ` While at least ${OPERATION_MIN_GROUND_UNITS} of your ground units that could sail cannot walk to the campaign, a new sea operation may use only half of that share, counting your ground units already in other operations, so the rest stays free for campaign lifts.`
+    ? ` While at least ${OPERATION_MIN_GROUND_UNITS} of your ground units that could sail cannot walk to the campaign, a new sea operation may use only half of your posture's lift share, counting your ground units already in other operations, so the rest stays free for campaign lifts.`
     : '';
   const paragraphs = [
     'The engine picks one enemy city for your ground units to take: the campaign target. The Campaign Objective section of the briefing names it, a staging hex near it, and the phase.',

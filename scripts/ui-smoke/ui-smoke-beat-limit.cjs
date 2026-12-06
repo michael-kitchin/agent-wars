@@ -14,7 +14,7 @@ const { readGameState } = require('./ui-smoke-map.cjs');
 /** Rings around the battle hex cleared of units that fire on the world map: air reaches 3, naval 2, armor 1. */
 const FIRE_CLEAR_RINGS = 3;
 
-const OPTION_TEXTS = ['20 beats', '30 beats', '40 beats', '50 beats', 'Unlimited'];
+const OPTION_TEXTS = ['20 beats', '30 beats', '40 beats', '50 beats', '100 beats', 'Unlimited'];
 
 /**
  * Reads the Beat limit select from the page.
