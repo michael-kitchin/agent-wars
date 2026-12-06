@@ -19,8 +19,8 @@ import { logDebug, logError, logTrace } from '../logger';
 import { buildLiftTerrain } from '../operations/liftTerrain';
 import { readActivePactPartnerSeatIds } from './campaignPactPartners';
 import { loadCampaignLandMass } from './campaignObjectiveFlow';
-import { CAMPAIGN_ASSAULT_MIN_UNITS, CAMPAIGN_REACH_LIMIT_STEPS } from './campaignRules';
-import { CAMPAIGN_MAX_LAND_STEPS } from './campaignTargetSelection';
+import { CAMPAIGN_REACH_LIMIT_STEPS } from './campaignRules';
+import { CAMPAIGN_MAX_LAND_STEPS, campaignLandForce, forceLandSteps } from './campaignTargetSelection';
 import { OPERATION_MIN_GROUND_UNITS } from '../operations/operationRules';
 import { campaignLiftRequiredUnits } from './campaignSeaRules';
 
@@ -56,38 +56,6 @@ function groundUnitCount(count: number): string {
  */
 function landingRequiredUnits(garrison: number): number {
   return campaignLiftRequiredUnits({ defenders: garrison, reinforcers: 0, friendlyNearby: 0 });
-}
-
-/**
- * The land steps to the nearest force of units.
- *
- * Purpose: A lone straggler does not make a home reachable. The distance that counts is the one a whole force is within.
- * When to use: `buildPostureFitReport`, once per enemy.
- * Expected outcome: The `force`-th smallest distance, counting from one. Null when `force` is 0 or less, or when fewer than `force` distances are given. The input is not changed.
- * Exceptions: None.
- */
-export function forceLandSteps(args: {
-  /**
-   * The land steps of each unit that was reached.
-   *
-   * Contract: Non-negative integers, in any order.
-   * When to use: Pass the distances of the seat's ground units.
-   * Expected outcome: Sorted on a copy.
-   * Exceptions: None.
-   */
-  readonly distances: readonly number[];
-  /**
-   * The size of the force.
-   *
-   * Contract: An integer. 0 or less gives null.
-   * When to use: Pass `landForce`.
-   * Expected outcome: Picks the position in the sorted distances.
-   * Exceptions: None.
-   */
-  readonly force: number;
-}): number | null {
-  if (args.force <= 0 || args.distances.length < args.force) return null;
-  return [...args.distances].sort((a, b) => a - b)[args.force - 1] ?? null;
 }
 
 /**
@@ -239,7 +207,7 @@ export function postureFitLinesFrom(report: PostureFitReport | null): readonly s
 /**
  * Builds the posture advice for one seat.
  *
- * Purpose: The commander sees its naval cap, what a maritime lift could carry, and how each enemy can be reached, using only what its own view shows. Reach is measured from the enemy's home outward, so each own ground unit gets its steps from one search. A unit on a hex at or above the water cap is not counted, though a march could cross one, so a home can only look farther than it is.
+ * Purpose: The commander sees its naval cap, what a maritime lift could carry, and how each enemy can be reached, using only what its own view shows. Reach is measured from the enemy's home outward, so each own ground unit gets its steps from one search. The force that must be near is half the ground units not aboard (`campaignLandForce`), the same force a campaign needs to march on a city. A unit on a hex at or above the water cap is not counted, though a march could cross one, so a home can only look farther than it is.
  * When to use: When the briefing builds the Posture section. Pass the seat's own snapshot.
  * Expected outcome: A report with the Ships line and one row per active enemy in seat order. Null when the scenario is not region versus region, the land mass is missing, or a thrown error was logged.
  * Exceptions: None. A thrown error is logged and gives null.
@@ -255,7 +223,7 @@ export function buildPostureFitReport(state: GameStateSnapshot): PostureFitRepor
     const own = state.units.filter((unit) => unit.player === seatId);
     const ground = own.filter((unit) => isLandUnitType(unit.unitType));
     const marching = ground.filter((unit) => !unit.embarkedOnCarrierUnitId);
-    const landForce = Math.min(CAMPAIGN_ASSAULT_MIN_UNITS, marching.length);
+    const landForce = campaignLandForce(marching.length);
     const navalCap = getMaxUnitsPerType(parseGameSize(state.gameSize)).naval;
     const maritimeCapacity = Math.min(NAVAL_INFANTRY_CAPACITY * navalCap, Math.floor(ground.length * POSTURE_SETTINGS.maritime.liftGroundShare));
     const naval = own.filter((unit) => unit.unitType === 'naval').length;

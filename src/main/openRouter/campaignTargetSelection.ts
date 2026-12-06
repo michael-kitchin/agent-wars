@@ -32,6 +32,16 @@ export const CAMPAIGN_MAX_LAND_STEPS = 12;
 export const CAMPAIGN_STAGING_MIN_STEPS = 2;
 
 /**
+ * The share of the ground units that must be able to walk to a city for the engine to march on it.
+ *
+ * Purpose: A lone unit abroad does not make a city a land target. The engine marches on a city only when half the seat's ground units can reach it, and a city fewer can reach is a sea target.
+ * When to use: `campaignLandForce`.
+ * Expected outcome: 0.5.
+ * Exceptions: None.
+ */
+export const CAMPAIGN_LAND_FORCE_SHARE = 0.5;
+
+/**
  * Score multiplier for a city held by the enemy whose home contains it.
  *
  * Purpose: Knocking a side out means taking its home cities. A home city another side already holds does not get the bonus.
@@ -284,6 +294,115 @@ export function chooseCampaignTarget(
   return best?.h3Index ?? null;
 }
 
+/**
+ * The ground units that must be able to walk to a city for it to be a land target.
+ *
+ * Purpose: One force size serves the engine's land target, the land operation rows, and the posture advice, so they never disagree on what reaches an enemy.
+ * When to use: With the count of the seat's ground units that can join a campaign, when measuring a city's land steps.
+ * Expected outcome: `CAMPAIGN_LAND_FORCE_SHARE` of the count, rounded up. 0 for 0 units, 1 for 1, and 38 for 75.
+ * Exceptions: None.
+ */
+export function campaignLandForce(groundUnitCount: number): number {
+  const force = Math.ceil(groundUnitCount * CAMPAIGN_LAND_FORCE_SHARE);
+  logTrace('campaignTargetSelection campaignLandForce', { groundUnitCount, force });
+  return force;
+}
+
+/**
+ * The land steps to the nearest force of units.
+ *
+ * Purpose: A lone straggler does not make a home reachable. The distance that counts is the one a whole force is within.
+ * When to use: `buildPostureFitReport`, once per enemy.
+ * Expected outcome: The `force`-th smallest distance, counting from one. Null when `force` is 0 or less, or when fewer than `force` distances are given. The input is not changed.
+ * Exceptions: None.
+ */
+export function forceLandSteps(args: {
+  /**
+   * The land steps of each unit that was reached.
+   *
+   * Contract: Non-negative integers, in any order.
+   * When to use: Pass the distances of the seat's ground units.
+   * Expected outcome: Sorted on a copy.
+   * Exceptions: None.
+   */
+  readonly distances: readonly number[];
+  /**
+   * The size of the force.
+   *
+   * Contract: An integer. 0 or less gives null.
+   * When to use: Pass `landForce`.
+   * Expected outcome: Picks the position in the sorted distances.
+   * Exceptions: None.
+   */
+  readonly force: number;
+}): number | null {
+  if (args.force <= 0 || args.distances.length < args.force) return null;
+  return [...args.distances].sort((a, b) => a - b)[args.force - 1] ?? null;
+}
+
+/**
+ * The land steps of each city, measured to the nearest force of units.
+ *
+ * Purpose: A city one unit can walk to is not a land target. A city's distance is the one the `force`-th nearest ground unit is within, measured outward from the city, so a city fewer than `force` units can reach has no entry.
+ * When to use: `campaignForceLandStepsByCity`, once per consult, with the cities that are within reach of at least one unit.
+ * Expected outcome: A map from city hex to its `forceLandSteps`. Each unit counts once, so stacked units repeat their hex. Empty when `force` is 0 or less.
+ * Exceptions: None.
+ */
+export function forceLandStepsByCity(args: {
+  /**
+   * The cities to measure.
+   *
+   * Contract: H3 indexes of candidate cities.
+   * When to use: Pass the cities the caller could still choose.
+   * Expected outcome: Read only. A city that fewer than `force` units reach is left out of the result.
+   * Exceptions: None.
+   */
+  readonly cityH3s: readonly string[];
+  /**
+   * The hex of each ground unit in the force.
+   *
+   * Contract: One entry per unit. Stacked units repeat their hex.
+   * When to use: Pass the hexes of the seat's ground units that can join a campaign.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly unitHexes: readonly string[];
+  /**
+   * The land steps outward from one city.
+   *
+   * Contract: A hex with no entry cannot be walked from the city. The map reaches at least `CAMPAIGN_REACH_LIMIT_STEPS`.
+   * When to use: Called once per city.
+   * Expected outcome: A map from hex to steps.
+   * Exceptions: None.
+   */
+  readonly landStepsFromCity: (cityH3: string) => ReadonlyMap<string, number>;
+  /**
+   * The size of the force.
+   *
+   * Contract: From `campaignLandForce`. 0 or less measures nothing.
+   * When to use: Pass the force the caller needs at a city.
+   * Expected outcome: Picks the unit whose distance counts.
+   * Exceptions: None.
+   */
+  readonly force: number;
+}): ReadonlyMap<string, number> {
+  const steps = new Map<string, number>();
+  for (const cityH3 of args.cityH3s) {
+    const fromCity = args.landStepsFromCity(cityH3);
+    const distances = args.unitHexes.flatMap((hex) => {
+      const unitSteps = fromCity.get(hex);
+      return unitSteps === undefined ? [] : [unitSteps];
+    });
+    const reached = forceLandSteps({ distances, force: args.force });
+    if (reached !== null) steps.set(cityH3, reached);
+  }
+  logTrace('campaignTargetSelection forceLandStepsByCity', {
+    cityCount: args.cityH3s.length,
+    force: args.force,
+    reached: steps.size,
+  });
+  return steps;
+}
 /**
  * The controlled hex where the force gathers.
  *

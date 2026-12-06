@@ -50,12 +50,12 @@ export const CAMPAIGN_SEA_PORT_LIMIT = 3;
 /**
  * Sea-only cities whose routes are measured.
  *
- * Purpose: Bounds the routing work to the cities with the best optimistic score.
+ * Purpose: Bounds the routing work to the cities with the best optimistic score. The limit is sized so that a seat whose best-scored cities are too strongly held for a lift still reaches one it can take.
  * When to use: `chooseCampaignSeaRoutes`.
- * Expected outcome: 8.
+ * Expected outcome: 16.
  * Exceptions: None.
  */
-export const CAMPAIGN_SEA_CITY_TEST_LIMIT = 8;
+export const CAMPAIGN_SEA_CITY_TEST_LIMIT = 16;
 
 /**
  * Landing hexes tested per port and city.
@@ -76,6 +76,16 @@ export const CAMPAIGN_SEA_LANDING_TEST_LIMIT = 3;
  * Exceptions: None.
  */
 export const CAMPAIGN_LIFT_FORCE_RATIO = 1.5;
+
+/**
+ * Turns of enemy reinforcement a campaign lift counts at its target.
+ *
+ * Purpose: Keeps a lift from waiting for the enemy's whole army. Only enemy ground units that can reach the target within this many turns, or before the lift lands when that is sooner, raise the force the lift needs.
+ * When to use: `campaignLiftReinforcerTurns`. Raids do not use it.
+ * Expected outcome: 3.
+ * Exceptions: None.
+ */
+export const CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS = 3;
 
 /**
  * Turns a sea target may wait with no campaign lift before it is dropped.

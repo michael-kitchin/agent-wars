@@ -69,15 +69,21 @@ const SIX_AT_HOME = [
 /**
  * Resolves an objective for a land-only campaign.
  *
- * Purpose: These cases cover the land rules, so they pass no sea routes, no running lift, and no skip.
+ * Purpose: These cases cover the land rules, so they pass no sea routes, no running lift, and no skip. The land steps of the force serve as the steps of half the force too, so each case keeps its meaning.
  * When to use: The resolve case below.
  * Expected outcome: The result of `resolveCampaignObjective` with the sea inputs left empty.
  * Exceptions: None.
  */
 function resolveCampaignObjective(
-  args: Omit<Parameters<typeof resolveObjectiveWithSea>[0], 'seaStepsByH3' | 'campaignLiftRunning' | 'skip'>
+  args: Omit<Parameters<typeof resolveObjectiveWithSea>[0], 'seaStepsByH3' | 'campaignLiftRunning' | 'skip' | 'forceLandStepsByCity'>
 ): ReturnType<typeof resolveObjectiveWithSea> {
-  return resolveObjectiveWithSea({ ...args, seaStepsByH3: new Map(), campaignLiftRunning: false, skip: null });
+  return resolveObjectiveWithSea({
+    ...args,
+    forceLandStepsByCity: args.landStepsFromForce,
+    seaStepsByH3: new Map(),
+    campaignLiftRunning: false,
+    skip: null,
+  });
 }
 
 /**

@@ -168,7 +168,7 @@ test('a sea objective prints the approach line and no staging or phase line', ()
   });
   assert.ok(
     text.includes(
-      '- Approach: by sea. No ground unit of yours can reach T1 by land, so the engine sails the campaign there in campaign lifts. Active Operations shows the lift.'
+      '- Approach: by sea. Fewer than half your ground units can reach T1 by land, so the engine sails the campaign there in campaign lifts. Active Operations shows the lift.'
     )
   );
   assert.equal(text.includes('Staging hex'), false);

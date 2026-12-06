@@ -17,7 +17,12 @@ import { dbGetOne, dbRun, getGameState, getGameStateForPlayer, listUnitsForSnaps
 import { writePosture } from '../gameDb/postureMemory';
 import { buildLiftTerrain } from '../operations/liftTerrain';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
-import { campaignInputsFromState, campaignLandSteps, loadCampaignLandMass } from './campaignObjectiveFlow';
+import {
+  campaignForceLandStepsByCity,
+  campaignInputsFromState,
+  campaignLandSteps,
+  loadCampaignLandMass,
+} from './campaignObjectiveFlow';
 import { CAMPAIGN_SEA_STEP_PENALTY } from './campaignSeaConstants';
 import { campaignSeaRoutesForState } from './campaignSeaFlow';
 import { CAMPAIGN_MAX_LAND_STEPS } from './campaignTargetSelection';
@@ -109,12 +114,19 @@ function arrange(landMass: LandMassByH3, withShips: boolean): string {
 function routes(landMass: LandMassByH3, city: string): ReturnType<typeof campaignSeaRoutesForState> {
   const state = getGameStateForPlayer(SEAT, { maskUnexploredTerrain: false });
   const inputs = campaignInputsFromState(state, landMass);
+  const landStepsFromForce = campaignLandSteps(inputs, landMass, inputs.groundUnits.map((unit) => unit.h3Index));
   return campaignSeaRoutesForState({
     state,
     seatId: SEAT,
     landMass,
     cities: inputs.cities,
-    landStepsFromForce: campaignLandSteps(inputs, landMass, inputs.groundUnits.map((unit) => unit.h3Index)),
+    landStepsFromForce,
+    forceLandStepsByCity: campaignForceLandStepsByCity(
+      inputs,
+      landMass,
+      inputs.cities.map((candidate) => candidate.h3Index),
+      landStepsFromForce
+    ),
     mustTestH3: city,
     skipH3: null,
   });

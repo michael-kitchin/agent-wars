@@ -47,6 +47,16 @@ export const LIFT_MAX_GROUND_SHARE = 0.25;
 export const LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN = 0.5;
 
 /**
+ * The part of the lift share a new sea raid may use while the campaign has ground units that cannot walk to it.
+ *
+ * Purpose: Raids launch before campaign lifts each tick, so without a limit they can hold the whole share and leave a campaign lift nothing.
+ * When to use: `liftRaidRoom`, through `buildSeaLiftForce`, while `campaignLiftReserveApplies` is true.
+ * Expected outcome: 0.5. The rest of the share stays free for campaign lifts.
+ * Exceptions: None. Campaign lifts and the campaign route search do not use it.
+ */
+export const LIFT_RAID_SHARE_WHILE_STRANDED = 0.5;
+
+/**
  * A city a lift may rank.
  *
  * Purpose: Callers pass the facts they already know. Ranking uses only the size and the hex id.
@@ -94,6 +104,33 @@ export interface LiftCity {
 }
 
 /**
+ * The share of a seat's ground units a lift may commit.
+ *
+ * Purpose: One place decides the share, so `liftGroundCap` and `liftRaidRoom` cannot disagree.
+ * When to use: Computing a cap or a raid room.
+ * Expected outcome: With a campaign plan, `campaignShare` or `LIFT_MAX_GROUND_SHARE`. Without one, the larger of `LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN` and `campaignShare`.
+ * Exceptions: None.
+ */
+export function liftShareFor(args: {
+  readonly hasCampaignPlan: boolean;
+  /**
+   * Share to use while a campaign plan exists.
+   *
+   * Contract: Absent means `LIFT_MAX_GROUND_SHARE`. Without a campaign, the share is at least `LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN`.
+   * When to use: A posture passes `liftGroundShare`. Other callers omit it.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly campaignShare?: number;
+}): number {
+  const withCampaign = args.campaignShare ?? LIFT_MAX_GROUND_SHARE;
+  const withoutCampaign = Math.max(LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN, args.campaignShare ?? LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN);
+  const share = args.hasCampaignPlan ? withCampaign : withoutCampaign;
+  logTrace('liftRules liftShareFor', { hasCampaignPlan: args.hasCampaignPlan, share });
+  return share;
+}
+
+/**
  * How many more ground units may be committed.
  *
  * Purpose: The share is of the whole ground force. Units already committed are subtracted by the caller.
@@ -115,13 +152,45 @@ export function liftGroundCap(args: {
    */
   readonly campaignShare?: number;
 }): number {
-  const withCampaign = args.campaignShare ?? LIFT_MAX_GROUND_SHARE;
-  const withoutCampaign = Math.max(LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN, args.campaignShare ?? LIFT_MAX_GROUND_SHARE_NO_CAMPAIGN);
-  const share = args.hasCampaignPlan ? withCampaign : withoutCampaign;
+  const share = liftShareFor({ hasCampaignPlan: args.hasCampaignPlan, campaignShare: args.campaignShare });
   const remaining = Math.max(0, Math.floor(args.groundUnitCount * share) - args.committedCount);
   logTrace('liftRules liftGroundCap', {
     groundUnitCount: args.groundUnitCount,
     committedCount: args.committedCount,
+    hasCampaignPlan: args.hasCampaignPlan,
+    remaining,
+  });
+  return remaining;
+}
+
+/**
+ * How many more ground units a new sea raid may commit while the campaign needs room for its lifts.
+ *
+ * Purpose: Keeps part of the lift share free for campaign lifts while the campaign has ground units that cannot walk to it.
+ * When to use: `buildSeaLiftForce`, for a raid search, while `campaignLiftReserveApplies` is true. Pass every infantry and armor unit of the seat as `groundUnitCount`, and the ground units named in stored operations that are not campaign lifts as `raidCommittedCount`.
+ * Expected outcome: `floor(floor(groundUnitCount * share) * LIFT_RAID_SHARE_WHILE_STRANDED) - raidCommittedCount`, and never below zero. The share is the one `liftGroundCap` uses. The usual cap still applies on top, so the caller takes the smaller of the two.
+ * Exceptions: None.
+ */
+export function liftRaidRoom(args: {
+  readonly groundUnitCount: number;
+  readonly raidCommittedCount: number;
+  readonly hasCampaignPlan: boolean;
+  /**
+   * Share to use while a campaign plan exists.
+   *
+   * Contract: The same value `liftGroundCap` takes. Absent means `LIFT_MAX_GROUND_SHARE`.
+   * When to use: A posture passes `liftGroundShare`. Other callers omit it.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly campaignShare?: number;
+}): number {
+  const share = liftShareFor({ hasCampaignPlan: args.hasCampaignPlan, campaignShare: args.campaignShare });
+  const wholeShare = Math.floor(args.groundUnitCount * share);
+  const remaining = Math.max(0, Math.floor(wholeShare * LIFT_RAID_SHARE_WHILE_STRANDED) - args.raidCommittedCount);
+  logTrace('liftRules liftRaidRoom', {
+    groundUnitCount: args.groundUnitCount,
+    raidCommittedCount: args.raidCommittedCount,
     hasCampaignPlan: args.hasCampaignPlan,
     remaining,
   });

@@ -17,6 +17,7 @@ import type { Operation, OperationCandidate, OperationChoiceMethod, OperationMet
 import type { PostureMenuMethod, PostureSettings } from '../../shared/postureTypes';
 import { postureSettingsForSeat } from '../gameDb/postureMemory';
 import { listAirOperationCandidates } from './airOperationCandidates';
+import { campaignLiftReserveApplies } from './campaignStrandedUnits';
 import { listLandOperationCandidates } from './landOperationCandidates';
 import { liftProtectedUnitIds } from './liftRules';
 import { buildLiftTerrain } from './liftTerrain';
@@ -136,7 +137,7 @@ export function campaignLiftHasRoom(state: GameStateSnapshot, active: readonly O
  *
  * Purpose: One list feeds the engine's window and the commander's table.
  * When to use: Pass the operations still running and the units released earlier in this tick. Omit `withheldIds` when none were released. Pass `only` to test one named city. Pass `includeLand` for the commander's menu.
- * Expected outcome: The menu rows, or the named method's rows. A named land city is that one campaign row. Empty when the requested method's slots are full and land was not asked for, the land mass is missing, or the search throws.
+ * Expected outcome: The menu rows, or the named method's rows. While the campaign has stranded ground units (`campaignLiftReserveApplies`), the sea rows are sized to the raid limit, so a raid cannot take the lift share campaign lifts need. A named land city is that one campaign row. Empty when the requested method's slots are full and land was not asked for, the land mass is missing, or the search throws.
  * Exceptions: None. A thrown error is logged and returns an empty list.
  */
 export function operationCandidatesForSeat(args: {
@@ -190,6 +191,8 @@ export function operationCandidatesForSeat(args: {
       withheldIds: args.withheldIds ?? new Set<string>(),
     });
     const onlyObjectiveH3 = args.only?.objectiveH3;
+    const reserveForCampaignLift =
+      searchSea && campaignLiftReserveApplies({ state: seen, seatId: args.seatId, landMass, active: args.active, protectedUnitIds });
     const land = includeLand || onlyLand
       ? listLandOperationCandidates({
           state: args.state,
@@ -211,6 +214,7 @@ export function operationCandidatesForSeat(args: {
           hasCampaignPlan: plan !== null,
           onlyObjectiveH3: args.only?.method === 'sea' ? onlyObjectiveH3 : undefined,
           settings,
+          reserveForCampaignLift,
         })
       : [];
     const air = searchAir

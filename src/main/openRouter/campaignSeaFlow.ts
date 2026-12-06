@@ -24,7 +24,7 @@ import { chooseCampaignSeaRoutes, type CampaignSeaRoute } from './campaignSeaRul
 import type { CampaignCity } from './campaignTargetSelection';
 
 /**
- * Computes the feasible sea route of each city the seat's ground units cannot walk to.
+ * Computes the feasible sea route of each city fewer than half the seat's ground units can walk to.
  *
  * Purpose: Target choice, a kept target, and a commander's target all read the same routes, so they agree on which cities a campaign lift can serve.
  * When to use: From campaign objective resolution and the commander target override, with the cities and land steps those callers already hold.
@@ -72,11 +72,20 @@ export function campaignSeaRoutesForState(args: {
    * Land steps from the seat's ground units.
    *
    * Contract: Built to `CAMPAIGN_REACH_LIMIT_STEPS` depth. A hex with no entry cannot be walked to.
-   * When to use: Choosing ports within `OPERATION_MUSTER_MAX_LAND_STEPS` and leaving out cities in land reach.
+   * When to use: Choosing ports within `OPERATION_MUSTER_MAX_LAND_STEPS`.
    * Expected outcome: Read only.
    * Exceptions: None.
    */
   readonly landStepsFromForce: ReadonlyMap<string, number>;
+  /**
+   * Land steps of each city, measured to the nearest half of the force.
+   *
+   * Contract: A city with no entry cannot be walked to by half the force, so it may get a sea route. A commander's target passes the nearest-unit steps here, so its routes are those of the nearest-unit rule.
+   * When to use: Leaving out the cities in land reach.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly forceLandStepsByCity: ReadonlyMap<string, number>;
   /**
    * A city to test for a route even when the city cap would leave it out.
    *
@@ -137,7 +146,7 @@ export function campaignSeaRoutesForState(args: {
     });
     return chooseCampaignSeaRoutes({
       cities: args.cities,
-      landStepsFromForce,
+      forceLandStepsByCity: args.forceLandStepsByCity,
       ports,
       sailTurns: terrain.sailTurns,
       landingHexes: terrain.landingHexes,

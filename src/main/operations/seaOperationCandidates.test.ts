@@ -13,6 +13,7 @@ import { gridDisk, latLngToCell } from 'h3-js';
 import type { GameStateSnapshot } from '../gameDb';
 import { STRATEGIC_LAND_MAX_WATER_PCT, type LandMassByH3, type StrategicLandMassRecord } from '../../shared/landTraversalStrategic';
 import type { Operation } from '../../shared/operationTypes';
+import { POSTURE_SETTINGS, type PostureSettings } from '../../shared/postureTypes';
 import { buildLiftTerrain } from './liftTerrain';
 import { buildSeaLiftForce, listSeaOperationCandidates } from './seaOperationCandidates';
 
@@ -166,6 +167,8 @@ function search(
     readonly protectedUnitIds?: ReadonlySet<string>;
     readonly hasCampaignPlan?: boolean;
     readonly onlyObjectiveH3?: string;
+    readonly settings?: PostureSettings;
+    readonly reserveForCampaignLift?: boolean;
   }
 ): { readonly candidates: ReturnType<typeof listSeaOperationCandidates>; readonly routeChecks: number } {
   const terrain = buildLiftTerrain({ state, seatId: SEAT, landMass });
@@ -178,6 +181,8 @@ function search(
     protectedUnitIds: extra?.protectedUnitIds ?? new Set(),
     hasCampaignPlan: extra?.hasCampaignPlan ?? false,
     onlyObjectiveH3: extra?.onlyObjectiveH3,
+    settings: extra?.settings,
+    reserveForCampaignLift: extra?.reserveForCampaignLift,
   });
   return { candidates, routeChecks: terrain.routeChecks() };
 }
@@ -362,6 +367,43 @@ test('a campaign that has already committed the lift cap yields nothing', () => 
   });
   assert.equal(open.candidates.length, 1);
   assert.deepEqual(closed.candidates, []);
+});
+
+test('while a campaign needs room, a raid takes only half the lift share', () => {
+  const port = latLngToCell(0, 0, 1);
+  const city = gridDisk(port, 2).find((h3) => !gridDisk(port, 1).includes(h3))!;
+  const built = coast({
+    radius: 3,
+    infantry: ['inf-a', 'inf-b', 'inf-c', 'inf-d', 'inf-e', 'inf-f', 'inf-g', 'inf-h'],
+    cities: [{ h3Index: city, urbanHexCount: 4 }],
+  });
+  const base = { hasCampaignPlan: true, settings: POSTURE_SETTINGS.maritime };
+  const whole = search(built.state, built.landMass, base);
+  const held = search(built.state, built.landMass, { ...base, reserveForCampaignLift: true });
+  assert.equal(whole.candidates[0]?.unitIds.length, 4);
+  assert.equal(held.candidates[0]?.unitIds.length, 2);
+  assert.ok(held.candidates[0]!.unitIds.every((id) => whole.candidates[0]!.unitIds.includes(id)));
+});
+
+test('raid units count against the raid half and campaign lift units do not', () => {
+  const port = latLngToCell(0, 0, 1);
+  const city = gridDisk(port, 2).find((h3) => !gridDisk(port, 1).includes(h3))!;
+  const built = coast({
+    radius: 3,
+    infantry: ['inf-a', 'inf-b', 'inf-c', 'inf-d', 'inf-e', 'inf-f', 'inf-g', 'inf-h', 'inf-i', 'inf-j'],
+    cities: [{ h3Index: city, urbanHexCount: 4 }],
+  });
+  const base = { hasCampaignPlan: true, settings: POSTURE_SETTINGS.maritime, reserveForCampaignLift: true };
+  // Ten units at the maritime share of 0.5 give a cap of 5 and a raid half of 2.
+  // A raid holding 2 leaves the raid half at 0. A campaign lift holding 2 leaves the cap at 3 and the raid half at 2.
+  const raidHeld = search(built.state, built.landMass, { ...base, active: [claimed(['inf-a', 'inf-b'])] });
+  assert.deepEqual(raidHeld.candidates, []);
+  const liftHeld = search(built.state, built.landMass, {
+    ...base,
+    active: [{ ...claimed(['inf-a', 'inf-b']), purpose: 'campaign', minGroundUnits: 2 }],
+  });
+  assert.equal(liftHeld.candidates[0]?.unitIds.length, 2);
+  assert.equal(liftHeld.candidates[0]!.unitIds.some((id) => id === 'inf-a' || id === 'inf-b'), false);
 });
 
 test('the muster port is the one the ground units can reach', () => {

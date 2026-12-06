@@ -29,11 +29,11 @@ import {
   type CampaignPlan,
   type CampaignUnitInput,
 } from './campaignRules';
-import { resolveCampaignObjective } from './campaignObjectiveResolution';
+import { resolveCampaignObjective, storedTargetForceSteps } from './campaignObjectiveResolution';
 import { campaignSeaRoutesForState } from './campaignSeaFlow';
 import { campaignSkipFor } from './campaignSeaRules';
 import { activeOtherSeatIds, readPactPartnerSeatIdsForState } from './campaignPactPartners';
-import { knownCampaignCities, type CampaignCity } from './campaignTargetSelection';
+import { campaignLandForce, forceLandStepsByCity, knownCampaignCities, type CampaignCity } from './campaignTargetSelection';
 
 /**
  * The snapshot facts the pure campaign rules need.
@@ -225,11 +225,42 @@ export function campaignLandSteps(
 }
 
 /**
+ * Land steps of each city, measured to the nearest half of the force.
+ *
+ * Purpose: The engine marches on a city only when half the seat's ground units can walk to it, so a unit or two abroad does not decide the land target. Only cities the nearest unit reaches within `CAMPAIGN_REACH_LIMIT_STEPS` are measured, because no other city can be within reach of half the force.
+ * When to use: Once per consult, after the steps from the force, with the cities the caller may choose.
+ * Expected outcome: A map from city hex to the steps of the `campaignLandForce`-th nearest ground unit, measured outward from the city. A city fewer units reach has no entry. Empty when there are no ground units.
+ * Exceptions: None.
+ */
+export function campaignForceLandStepsByCity(
+  inputs: CampaignStateInputs,
+  landMass: LandMassByH3,
+  cityH3s: readonly string[],
+  landStepsFromForce: ReadonlyMap<string, number>
+): ReadonlyMap<string, number> {
+  const force = campaignLandForce(inputs.groundUnits.length);
+  const measured = cityH3s.filter((cityH3) => (landStepsFromForce.get(cityH3) ?? Infinity) <= CAMPAIGN_REACH_LIMIT_STEPS);
+  const steps = forceLandStepsByCity({
+    cityH3s: measured,
+    unitHexes: inputs.groundUnits.map((unit) => unit.h3Index),
+    landStepsFromCity: (cityH3) => campaignLandSteps(inputs, landMass, [cityH3]),
+    force,
+  });
+  logDebug('campaignObjectiveFlow campaignForceLandStepsByCity', {
+    cityCount: cityH3s.length,
+    measured: measured.length,
+    reached: steps.size,
+    force,
+  });
+  return steps;
+}
+
+/**
  * Resolves and stores this seat's objective.
  *
  * Purpose: The briefing that follows this call reads the row this function just wrote.
  * When to use: Once per strategic consult, only when standing orders are on. The caller checks that flag.
- * Expected outcome: Outside `region_vs_region`, or when the terrain cache is missing, null and nothing written. Otherwise the resolved objective, also written for the seat; null clears the seat's entry. The choice may be a city across the water when a campaign lift could carry the force there, and a sea target that waited too long for a lift is dropped and skipped for a while.
+ * Expected outcome: Outside `region_vs_region`, or when the terrain cache is missing, null and nothing written. Otherwise the resolved objective, also written for the seat; null clears the seat's entry. The engine's land target must be within reach of half the ground units (`campaignForceLandStepsByCity`), and a commander's target keeps the nearest-unit reach. The choice may be a city across the water when a campaign lift could carry the force there, and a sea target that waited too long for a lift is dropped and skipped for a while.
  * Exceptions: Propagates a database error.
  */
 export function resolveCampaignObjectiveForSeat(state: GameStateSnapshot): CampaignObjective | null {
@@ -249,7 +280,13 @@ export function resolveCampaignObjectiveForSeat(state: GameStateSnapshot): Campa
   const campaignLiftRunning = (readOperations({ getOne: dbGetOne }).get(seatId) ?? []).some(
     (operation) => isCampaignLift(operation) && operation.objectiveH3 === stored?.targetH3
   );
-  const storedSteps = stored === null ? undefined : landStepsFromForce.get(stored.targetH3);
+  const forceLandStepsByCity = campaignForceLandStepsByCity(
+    inputs,
+    landMass,
+    inputs.cities.map((city) => city.h3Index),
+    landStepsFromForce
+  );
+  const storedSteps = storedTargetForceSteps({ stored, landStepsFromForce, forceLandStepsByCity });
   const skip = campaignSkipFor({
     stored,
     turnNumber: state.turnNumber,
@@ -262,6 +299,7 @@ export function resolveCampaignObjectiveForSeat(state: GameStateSnapshot): Campa
     landMass,
     cities: inputs.cities,
     landStepsFromForce,
+    forceLandStepsByCity,
     mustTestH3: stored?.targetH3 ?? null,
     skipH3: skip?.targetH3 ?? null,
   });
@@ -270,6 +308,7 @@ export function resolveCampaignObjectiveForSeat(state: GameStateSnapshot): Campa
     turnNumber: state.turnNumber,
     cities: inputs.cities,
     landStepsFromForce,
+    forceLandStepsByCity,
     ownControlledLandHexes: inputs.ownControlledLandHexes,
     landStepsFromTarget: (targetH3) => campaignLandSteps(inputs, landMass, [targetH3]),
     groundUnitHexes,

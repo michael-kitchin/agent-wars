@@ -8,12 +8,14 @@ import { test } from 'node:test';
 import type { CampaignObjective } from '../../shared/campaignTypes';
 import {
   campaignApproachFor,
+  campaignLiftReinforcerTurns,
   campaignLiftRequiredUnits,
   campaignSeaTargetExpired,
   campaignSkipFor,
   chooseCampaignSeaRoutes,
   type CampaignSeaRouteArgs,
 } from './campaignSeaRules';
+import { CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS, CAMPAIGN_SEA_CITY_TEST_LIMIT } from './campaignSeaConstants';
 import type { CampaignCity } from './campaignTargetSelection';
 
 /**
@@ -51,7 +53,7 @@ function objective(extra: Partial<CampaignObjective> = {}): CampaignObjective {
 function routeArgs(cities: readonly CampaignCity[], extra: Partial<CampaignSeaRouteArgs> = {}): CampaignSeaRouteArgs {
   return {
     cities,
-    landStepsFromForce: new Map(),
+    forceLandStepsByCity: new Map(),
     ports: [{ h3Index: 'P', landSteps: 2 }],
     sailTurns: () => 6,
     landingHexes: (cityH3) => [`${cityH3}-L`],
@@ -107,7 +109,7 @@ test('a sea-only city gets a route of port steps plus sailing plus the penalty',
 });
 
 test('a city the force can walk to gets no sea route', () => {
-  const routes = chooseCampaignSeaRoutes(routeArgs([city('near')], { landStepsFromForce: new Map([['near', 5]]) }));
+  const routes = chooseCampaignSeaRoutes(routeArgs([city('near')], { forceLandStepsByCity: new Map([['near', 5]]) }));
   assert.equal(routes.size, 0);
 });
 
@@ -123,10 +125,24 @@ test('the skipped city gets no route', () => {
 });
 
 test('the city that must be tested is measured even when better cities fill the limit', () => {
-  const strong = Array.from({ length: 9 }, (_, index) => city(`s${index}`, 50));
+  const strong = Array.from({ length: CAMPAIGN_SEA_CITY_TEST_LIMIT + 1 }, (_, index) => city(`s${index}`, 50));
   const cities = [...strong, city('weak', 1)];
   assert.equal(chooseCampaignSeaRoutes(routeArgs(cities)).has('weak'), false);
   assert.equal(chooseCampaignSeaRoutes(routeArgs(cities, { mustTestH3: 'weak' })).has('weak'), true);
+});
+
+test('the window caps the arrival turns', () => {
+  assert.equal(campaignLiftReinforcerTurns(10), CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS);
+  assert.equal(campaignLiftReinforcerTurns(2), 2);
+  const asked: number[] = [];
+  const reinforcersFor = (_cityH3: string, etaTurns: number): number => {
+    asked.push(etaTurns);
+    return etaTurns > CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS ? 99 : 1;
+  };
+  // The route arrives in 13 turns, so the uncapped count of 99 would drop it.
+  const routes = chooseCampaignSeaRoutes(routeArgs([city('far')], { sailTurns: () => 10, reinforcersFor }));
+  assert.equal(routes.has('far'), true);
+  assert.ok(asked.length > 0 && asked.every((turns) => turns <= CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS));
 });
 
 test('no port, or a capacity below the minimum, gives no routes', () => {

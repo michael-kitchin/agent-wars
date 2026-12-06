@@ -108,7 +108,7 @@ export function buildCampaignObjectiveSection(args: {
   }
   if (campaignApproachOf(objective) === 'sea') {
     lines.push(
-      `- Approach: by sea. No ground unit of yours can reach ${target} by land, so the engine sails the campaign there in campaign lifts. Active Operations shows the lift.`
+      `- Approach: by sea. Fewer than half your ground units can reach ${target} by land, so the engine sails the campaign there in campaign lifts. Active Operations shows the lift.`
     );
   } else if (objective.stagingH3 === null) {
     lines.push(`- Staging hex: none. No hex you control is far enough from ${target}, so campaign units march on it directly.`);

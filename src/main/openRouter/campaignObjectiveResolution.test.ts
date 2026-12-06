@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CampaignObjective } from '../../shared/campaignTypes';
-import { resolveCampaignObjective } from './campaignObjectiveResolution';
+import { resolveCampaignObjective, storedTargetForceSteps } from './campaignObjectiveResolution';
 import { campaignSkipFor } from './campaignSeaRules';
 import type { CampaignCity } from './campaignTargetSelection';
 
@@ -61,7 +61,7 @@ function seaObjective(extra: Partial<CampaignObjective> = {}): CampaignObjective
 /**
  * Resolves with the sea inputs given and the rest fixed.
  *
- * Purpose: The cases pass the cities, the steps, the turn, and the sea state.
+ * Purpose: The cases pass the cities, the steps, the turn, and the sea state. The steps of half the force default to the steps of the nearest unit, so a case that names only one map keeps its meaning.
  * When to use: Every case below.
  * Expected outcome: The result of `resolveCampaignObjective`.
  * Exceptions: None.
@@ -71,20 +71,24 @@ function resolve(args: {
   readonly turnNumber: number;
   readonly cities: readonly CampaignCity[];
   readonly landSteps?: ReadonlyMap<string, number>;
+  readonly forceSteps?: ReadonlyMap<string, number>;
+  readonly groundUnitHexes?: readonly string[];
   readonly seaSteps?: ReadonlyMap<string, number>;
   readonly campaignLiftRunning?: boolean;
 }): CampaignObjective | null {
   const landStepsFromForce = args.landSteps ?? new Map<string, number>();
   const campaignLiftRunning = args.campaignLiftRunning ?? false;
-  const storedSteps = args.stored === null ? undefined : landStepsFromForce.get(args.stored.targetH3);
+  const forceLandStepsByCity = args.forceSteps ?? landStepsFromForce;
+  const storedSteps = storedTargetForceSteps({ stored: args.stored, landStepsFromForce, forceLandStepsByCity });
   return resolveCampaignObjective({
     stored: args.stored,
     turnNumber: args.turnNumber,
     cities: args.cities,
     landStepsFromForce,
+    forceLandStepsByCity,
     ownControlledLandHexes: [],
     landStepsFromTarget: () => new Map(),
-    groundUnitHexes: GROUND_UNIT_HEXES,
+    groundUnitHexes: args.groundUnitHexes ?? GROUND_UNIT_HEXES,
     hopDistance: hop,
     seaStepsByH3: args.seaSteps ?? new Map(),
     campaignLiftRunning,
@@ -248,4 +252,74 @@ test('a commander target held by a pact partner is kept', () => {
 
 test('no target is chosen when the only reachable city is a pact partner city', () => {
   assert.equal(resolve({ stored: null, turnNumber: 4, cities: [pactCity('P')], landSteps: BOTH_BY_LAND }), null);
+});
+
+test('a city one unit can walk to is not chosen over a city half the force can reach', () => {
+  const chosen = resolve({
+    stored: null,
+    turnNumber: 12,
+    cities: [city('A', 10), city('B', 40)],
+    landSteps: new Map([['A', 5], ['B', 3]]),
+    forceSteps: new Map([['A', 5]]),
+  });
+  assert.equal(chosen?.targetH3, 'A');
+});
+
+test('a city only one unit can walk to is a sea target when a lift can reach it', () => {
+  const chosen = resolve({
+    stored: null,
+    turnNumber: 12,
+    cities: [city('B', 40)],
+    landSteps: new Map([['B', 3]]),
+    forceSteps: new Map(),
+    seaSteps: new Map([['B', 12]]),
+  });
+  assert.equal(chosen?.targetH3, 'B');
+  assert.equal(chosen?.approach, 'sea');
+});
+
+test('with no city half the force can reach and no sea route, the nearest unit still gives a campaign', () => {
+  const chosen = resolve({
+    stored: null,
+    turnNumber: 12,
+    cities: [city('B', 40)],
+    landSteps: new Map([['B', 3]]),
+    forceSteps: new Map(),
+  });
+  assert.equal(chosen?.targetH3, 'B');
+  assert.equal('approach' in (chosen ?? {}), false);
+});
+
+test('a stored engine target follows half the force, and a stored commander target keeps the nearest unit', () => {
+  const landSteps = new Map([['L', 5], ['M', 5]]);
+  const forceSteps = new Map([['M', 5]]);
+  const engine = resolve({
+    stored: seaObjective({ targetH3: 'L', approach: undefined }),
+    turnNumber: 8,
+    cities: [city('L'), city('M')],
+    landSteps,
+    forceSteps,
+  });
+  assert.equal(engine?.targetH3, 'M');
+  const commander = resolve({
+    stored: seaObjective({ targetH3: 'L', approach: undefined, source: 'commander' }),
+    turnNumber: 8,
+    cities: [city('L'), city('M')],
+    landSteps,
+    forceSteps,
+  });
+  assert.equal(commander?.targetH3, 'L');
+  assert.equal(commander?.source, 'commander');
+});
+
+test('an engine sea target only one unit can walk to still expires, and the skip is not kept on it', () => {
+  const next = resolve({
+    stored: seaObjective(),
+    turnNumber: 14,
+    cities: [city('S'), city('N')],
+    landSteps: new Map([['S', 5], ['N', 3]]),
+    forceSteps: new Map(),
+  });
+  assert.equal(next?.targetH3, 'N');
+  assert.equal(next?.skippedTargetH3, 'S');
 });

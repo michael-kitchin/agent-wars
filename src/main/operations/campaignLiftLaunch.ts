@@ -18,10 +18,9 @@ import { isLandUnitType } from '../../shared/landUnitType';
 import type { Operation } from '../../shared/operationTypes';
 import { logDebug, logError, logTrace } from '../logger';
 import { campaignPlanForState } from '../openRouter/campaignObjectiveFlow';
-import { cityHeldByPactPartner } from '../openRouter/campaignPactPartners';
-import { campaignWaypoint, CAMPAIGN_REACH_LIMIT_STEPS } from '../openRouter/campaignRules';
-import { CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS, CAMPAIGN_LIFT_LANDING_MAX_STEPS } from '../openRouter/campaignSeaConstants';
-import { campaignLiftRequiredUnits } from '../openRouter/campaignSeaRules';
+import { CAMPAIGN_LIFT_LANDING_MAX_STEPS } from '../openRouter/campaignSeaConstants';
+import { campaignLiftReinforcerTurns, campaignLiftRequiredUnits } from '../openRouter/campaignSeaRules';
+import { campaignLiftObjectiveBlock, campaignStrandedUnitIds } from './campaignStrandedUnits';
 import { countObjectiveReinforcers, LIFT_OBJECTIVE_CLEAR_RADIUS, liftProtectedUnitIds } from './liftRules';
 import { buildLiftTerrain, type LiftTerrain } from './liftTerrain';
 import { campaignLiftHasRoom } from './operationCandidates';
@@ -105,7 +104,7 @@ export function campaignLiftLandings(args: {
  *
  * Purpose: Ground units that cannot walk to the campaign's target sail there in lifts of their own, sized to what waits at the target and to the posture's lift share.
  * When to use: Once per seat per operation tick, after raids. Pass the snapshot with the full unit list, the seat's running operations, and the units released earlier in the tick.
- * Expected outcome: A campaign lift in its muster phase, or null when there is no stored target, the engine picked the target and `cityHeldByPactPartner` says a pact partner holds it, the commander cancelled a campaign lift for it fewer than `CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS` turns ago, there is no free campaign lift slot, too few units that cannot walk, no landing or route, or too little force for the defenders and reinforcers.
+ * Expected outcome: A campaign lift in its muster phase, or null when there is no stored target, the engine picked the target and `cityHeldByPactPartner` says a pact partner holds it, the commander cancelled a campaign lift for it fewer than `CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS` turns ago, there is no free campaign lift slot, too few units that cannot walk, no landing or route, or too little force for the defenders and the reinforcers that can arrive within `campaignLiftReinforcerTurns` of the lift's arrival.
  * Exceptions: None. A thrown error is logged and gives null.
  */
 export function campaignLiftForSeat(args: {
@@ -160,27 +159,14 @@ export function campaignLiftForSeat(args: {
   try {
     const objective = readCampaignObjectives({ getOne: dbGetOne }).get(seatId);
     if (objective === undefined) return skip(seatId, 'no objective');
-    if (objective.source === 'engine' && cityHeldByPactPartner(state, seatId, objective.targetH3)) {
-      return skip(seatId, 'engine target held by a pact partner');
-    }
-    if (
-      objective.liftCancelledTurn !== undefined &&
-      state.turnNumber - objective.liftCancelledTurn < CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS
-    ) {
-      return skip(seatId, 'cancelled lift cooldown');
-    }
+    const blocked = campaignLiftObjectiveBlock({ state, seatId, objective });
+    if (blocked !== null) return skip(seatId, blocked);
     if (!campaignLiftHasRoom(state, active)) return skip(seatId, 'no slot');
     if (!listKnownEnemyCities(state, seatId).some((city) => city.h3Index === objective.targetH3)) {
       return skip(seatId, 'target is not a known enemy city');
     }
     const terrain = buildLiftTerrain({ state, seatId, landMass });
     const hexSet = new Set(state.hexes.map((hex) => hex.h3Index));
-    const fromWaypoint = getLandStepDistances({
-      originH3s: [campaignWaypoint(objective)],
-      hexSet,
-      data: landMass,
-      maxDepth: CAMPAIGN_REACH_LIMIT_STEPS,
-    });
     const protectedIds = liftProtectedUnitIds({
       state,
       seatId,
@@ -188,19 +174,8 @@ export function campaignLiftForSeat(args: {
       defenderUnitIds: campaignPlanForState(state)?.defenderUnitIds ?? [],
       withheldIds,
     });
-    const busy = new Set(active.flatMap((operation) => [...operation.unitIds, ...operation.carrierIds]));
     const own = state.units.filter((unit) => unit.player === seatId && isLandUnitType(unit.unitType));
-    const eligible = new Set(
-      own
-        .filter(
-          (unit) =>
-            !unit.embarkedOnCarrierUnitId &&
-            !busy.has(unit.id) &&
-            !protectedIds.has(unit.id) &&
-            !fromWaypoint.has(unit.h3Index),
-        )
-        .map((unit) => unit.id),
-    );
+    const eligible = campaignStrandedUnitIds({ state, seatId, landMass, objective, active, protectedUnitIds: protectedIds });
     if (eligible.size < OPERATION_MIN_GROUND_UNITS) return skip(seatId, 'too few units that cannot walk');
     const landings = campaignLiftLandings({ state, seatId, landMass, terrain, targetH3: objective.targetH3 });
     if (landings.length === 0) return skip(seatId, 'no landing');
@@ -230,7 +205,7 @@ export function campaignLiftForSeat(args: {
     const friendlyNearby = own.filter((unit) => !unit.embarkedOnCarrierUnitId && nearTargetSteps.has(unit.h3Index)).length;
     const required = campaignLiftRequiredUnits({
       defenders: terrain.enemyUnitsWithin(objective.targetH3, LIFT_OBJECTIVE_CLEAR_RADIUS),
-      reinforcers: countObjectiveReinforcers({ state, seatId, cityH3: objective.targetH3, etaTurns }),
+      reinforcers: countObjectiveReinforcers({ state, seatId, cityH3: objective.targetH3, etaTurns: campaignLiftReinforcerTurns(etaTurns) }),
       friendlyNearby,
     });
     if (force.units.length < required) {

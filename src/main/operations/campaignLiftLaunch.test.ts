@@ -30,7 +30,11 @@ import { readPosture, writePosture } from '../gameDb/postureMemory';
 import { POSTURE_MIN_HOLD_TURNS } from '../../shared/postureTypes';
 import { loadCampaignLandMass, resolveCampaignObjectiveForSeat } from '../openRouter/campaignObjectiveFlow';
 import { CAMPAIGN_REACH_LIMIT_STEPS } from '../openRouter/campaignRules';
-import { CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS, CAMPAIGN_LIFT_LANDING_MAX_STEPS } from '../openRouter/campaignSeaConstants';
+import {
+  CAMPAIGN_LIFT_CANCEL_COOLDOWN_TURNS,
+  CAMPAIGN_LIFT_LANDING_MAX_STEPS,
+  CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS,
+} from '../openRouter/campaignSeaConstants';
 import { AGREEMENTS_OPEN_TEMP_DB_OPTIONS, withTempGameDb } from '../testSupport/withTempGameDb';
 import type { LatLng } from '../tools/h3LatLng';
 import { campaignLiftLandings } from './campaignLiftLaunch';
@@ -230,6 +234,24 @@ function placeDefenders(h3Index: string, ids: readonly string[]): void {
 }
 
 /**
+ * A map hex exactly a number of hops from a city.
+ *
+ * Purpose: The reinforcer cases place enemy units at a known distance from the target.
+ * When to use: After `arrange`, with the target city.
+ * Expected outcome: A hex of the seeded map on that grid ring, the first in id order.
+ * Exceptions: Fails an assertion when the map has no hex on that ring.
+ */
+function ringHex(city: string, ring: number): string {
+  const known = new Set(getGameState().hexes.map((hex) => hex.h3Index));
+  const inside = new Set(gridDisk(city, ring - 1));
+  const hex = gridDisk(city, ring)
+    .filter((candidate) => known.has(candidate) && !inside.has(candidate))
+    .sort()[0];
+  assert.ok(hex, `expected a map hex ${ring} hops from the city`);
+  return hex;
+}
+
+/**
  * The stored campaign lifts for the seat.
  *
  * Purpose: Cases compare the count and fields of the stored lifts.
@@ -289,6 +311,32 @@ test('one defender at the target still allows a lift', () => {
     setTurn(TURN);
     advanceOperationsForSeat(SEAT, coordinates());
     assert.equal(storedLifts().length, 1);
+  });
+});
+
+test('enemy units beyond the reinforcer window do not block a lift', () => {
+  withTempGameDb('aw-campaign-lift-far-', () => {
+    const landMass = loadCampaignLandMass(SEAT);
+    assert.ok(landMass, 'expected the terrain cache');
+    const { city } = arrange(landMass);
+    placeDefenders(ringHex(city, CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS + 1), ['far-1', 'far-2', 'far-3', 'far-4']);
+    storeObjective(city);
+    setTurn(TURN);
+    advanceOperationsForSeat(SEAT, coordinates());
+    assert.equal(storedLifts().length, 1);
+  });
+});
+
+test('enemy units inside the reinforcer window still block a lift', () => {
+  withTempGameDb('aw-campaign-lift-near-', () => {
+    const landMass = loadCampaignLandMass(SEAT);
+    assert.ok(landMass, 'expected the terrain cache');
+    const { city } = arrange(landMass);
+    placeDefenders(ringHex(city, CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS), ['near-1', 'near-2', 'near-3', 'near-4']);
+    storeObjective(city);
+    setTurn(TURN);
+    advanceOperationsForSeat(SEAT, coordinates());
+    assert.equal(storedLifts().length, 0);
   });
 });
 

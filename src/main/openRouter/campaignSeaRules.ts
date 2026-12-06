@@ -14,6 +14,7 @@ import { logDebug, logTrace } from '../logger';
 import { CAMPAIGN_REACH_LIMIT_STEPS } from './campaignRules';
 import {
   CAMPAIGN_LIFT_FORCE_RATIO,
+  CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS,
   CAMPAIGN_SEA_CITY_TEST_LIMIT,
   CAMPAIGN_SEA_LANDING_TEST_LIMIT,
   CAMPAIGN_SEA_LAUNCH_WAIT_TURNS,
@@ -118,14 +119,14 @@ export interface CampaignSeaRouteArgs {
    */
   readonly cities: readonly CampaignCity[];
   /**
-   * Land steps from the force to each hex it can walk to.
+   * Land steps of each city a campaign could march on, measured to the nearest half of the force.
    *
-   * Contract: A city absent from the map is out of land reach.
+   * Contract: A city absent from the map is out of land reach, so fewer than half the ground units can walk to it. A commander's target passes the nearest-unit steps here instead.
    * When to use: Finding the cities that need a sea route.
    * Expected outcome: A map that may be empty.
    * Exceptions: None.
    */
-  readonly landStepsFromForce: ReadonlyMap<string, number>;
+  readonly forceLandStepsByCity: ReadonlyMap<string, number>;
   /**
    * Own ports to sail from.
    *
@@ -174,7 +175,7 @@ export interface CampaignSeaRouteArgs {
   /**
    * Enemy units that can reach a city within a number of turns.
    *
-   * Contract: Counts every unit in range, including units the seat has not seen.
+   * Contract: Counts every unit in range, including units the seat has not seen. The caller passes at most `CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS` turns.
    * When to use: The required force.
    * Expected outcome: A non-negative integer.
    * Exceptions: None.
@@ -252,6 +253,20 @@ export function campaignLiftRequiredUnits(args: {
   );
   logTrace('campaignSeaRules campaignLiftRequiredUnits', { ...args, required });
   return required;
+}
+
+/**
+ * The turns of enemy reinforcement a campaign lift counts.
+ *
+ * Purpose: Keeps a lift from waiting for the enemy's whole army. Both the campaign sea-target choice and the lift launch use it, so they agree on the force a landing needs.
+ * When to use: Passing the lift's arrival turns to `countObjectiveReinforcers` or `CampaignSeaRouteArgs.reinforcersFor`. Raids do not use it.
+ * Expected outcome: The arrival turns, capped at `CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS`.
+ * Exceptions: None.
+ */
+export function campaignLiftReinforcerTurns(etaTurns: number): number {
+  const turns = Math.min(etaTurns, CAMPAIGN_LIFT_REINFORCER_WINDOW_TURNS);
+  logTrace('campaignSeaRules campaignLiftReinforcerTurns', { etaTurns, turns });
+  return turns;
 }
 
 /**
@@ -469,11 +484,11 @@ function bestRouteForCity(args: CampaignSeaRouteArgs, cityH3: string): CampaignS
 }
 
 /**
- * The feasible sea route of each city the force cannot walk to.
+ * The feasible sea route of each city fewer than half the force can walk to.
  *
  * Purpose: Lets the campaign choose a target across the sea. A city is routed only when a lift could carry the force it needs.
  * When to use: Once per campaign resolution, from the sea route flow.
- * Expected outcome: A map from city hex to its best route. A city marked `heldByPactPartner` takes none of the `CAMPAIGN_SEA_CITY_TEST_LIMIT` test slots, so it is routed only when it is `mustTestH3`. Empty when there is no port or the lift capacity is below `OPERATION_MIN_GROUND_UNITS`. A city beyond `CAMPAIGN_SEA_REACH_LIMIT_STEPS`, or needing more than the lift capacity, has no entry.
+ * Expected outcome: A map from city hex to its best route. The reinforcers behind each city's required force are those that can arrive within `campaignLiftReinforcerTurns` of the route's arrival. A city marked `heldByPactPartner` takes none of the `CAMPAIGN_SEA_CITY_TEST_LIMIT` test slots, so it is routed only when it is `mustTestH3`. Empty when there is no port or the lift capacity is below `OPERATION_MIN_GROUND_UNITS`. A city beyond `CAMPAIGN_SEA_REACH_LIMIT_STEPS`, or needing more than the lift capacity, has no entry.
  * Exceptions: None.
  */
 export function chooseCampaignSeaRoutes(args: CampaignSeaRouteArgs): ReadonlyMap<string, CampaignSeaRoute> {
@@ -486,7 +501,7 @@ export function chooseCampaignSeaRoutes(args: CampaignSeaRouteArgs): ReadonlyMap
   const baseSteps = firstPort.landSteps + CAMPAIGN_SEA_STEP_PENALTY;
   const candidates = args.cities
     .filter((city) => {
-      const landSteps = args.landStepsFromForce.get(city.h3Index);
+      const landSteps = args.forceLandStepsByCity.get(city.h3Index);
       return (
         city.h3Index !== args.skipH3
         && (landSteps === undefined || landSteps > CAMPAIGN_MAX_LAND_STEPS)
@@ -506,7 +521,7 @@ export function chooseCampaignSeaRoutes(args: CampaignSeaRouteArgs): ReadonlyMap
     if (route === null || route.seaSteps > CAMPAIGN_SEA_REACH_LIMIT_STEPS) continue;
     const required = campaignLiftRequiredUnits({
       defenders: args.defendersNear(city.h3Index),
-      reinforcers: args.reinforcersFor(city.h3Index, route.seaSteps - CAMPAIGN_SEA_STEP_PENALTY + 1),
+      reinforcers: args.reinforcersFor(city.h3Index, campaignLiftReinforcerTurns(route.seaSteps - CAMPAIGN_SEA_STEP_PENALTY + 1)),
       friendlyNearby: 0,
     });
     if (args.liftCapacity >= required) routes.set(city.h3Index, route);

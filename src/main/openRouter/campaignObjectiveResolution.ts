@@ -8,7 +8,7 @@
  */
 
 import type { CampaignApproach, CampaignObjective } from '../../shared/campaignTypes';
-import { logDebug } from '../logger';
+import { logDebug, logTrace } from '../logger';
 import {
   CAMPAIGN_REACH_LIMIT_STEPS,
   campaignAssaultThreshold,
@@ -37,11 +37,57 @@ function seaFields(approach: CampaignApproach, skip: CampaignSkip | null): Parti
 }
 
 /**
+ * The land steps of the stored target that decide whether it has expired or should be skipped.
+ *
+ * Purpose: The skip, computed before the sea routes, and the expiry check inside `resolveCampaignObjective` must judge the stored target the same way, or a target could be kept while also being skipped. An engine target is measured from half the force and a commander target from the nearest unit, with no fallback, because the fallback depends on the sea routes the skip feeds.
+ * When to use: For `campaignSkipFor` in the flow and for `campaignSeaTargetExpired` in the resolution.
+ * Expected outcome: The steps from `landStepsFromForce` for a commander target, otherwise from `forceLandStepsByCity`. Undefined with no stored target or no entry.
+ * Exceptions: None.
+ */
+export function storedTargetForceSteps(args: {
+  /**
+   * The stored objective.
+   *
+   * Contract: The seat's stored objective, or null.
+   * When to use: Pass the objective read at the start of the consult.
+   * Expected outcome: Read only. Its source picks the map.
+   * Exceptions: None.
+   */
+  readonly stored: CampaignObjective | null;
+  /**
+   * Land steps from the nearest ground unit.
+   *
+   * Contract: Built to `CAMPAIGN_REACH_LIMIT_STEPS` depth.
+   * When to use: Read for a commander target.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly landStepsFromForce: ReadonlyMap<string, number>;
+  /**
+   * Land steps of each city from half the ground units.
+   *
+   * Contract: From `campaignForceLandStepsByCity`.
+   * When to use: Read for an engine target.
+   * Expected outcome: Read only.
+   * Exceptions: None.
+   */
+  readonly forceLandStepsByCity: ReadonlyMap<string, number>;
+}): number | undefined {
+  const { stored } = args;
+  const steps =
+    stored === null
+      ? undefined
+      : (stored.source === 'commander' ? args.landStepsFromForce : args.forceLandStepsByCity).get(stored.targetH3);
+  logTrace('campaignObjectiveResolution storedTargetForceSteps', { target: stored?.targetH3 ?? null, source: stored?.source ?? null, steps: steps ?? null });
+  return steps;
+}
+
+/**
  * The objective to store for this consult.
  *
  * Purpose: Keeps a valid target, refreshes a lost staging hex, and retargets when the city is gone, out of reach, or a sea target that waited too long for a campaign lift.
  * When to use: Once per strategic consult, before the briefing.
- * Expected outcome: Null with no ground units or no candidate. Otherwise the kept objective, with its staging hex refreshed only when it was lost, and the phase from `nextCampaignPhase`. A stored target is out of reach when its land steps are missing or greater than `CAMPAIGN_REACH_LIMIT_STEPS` and it has no sea route within `CAMPAIGN_SEA_REACH_LIMIT_STEPS`, unless it is a sea target with a campaign lift stored for it, which stays reachable and keeps the sea approach. When the stored target is not a candidate, is out of reach, or has expired, a new engine objective in assemble, or in assault without a staging hex, chosen without the skipped city and without any city marked `heldByPactPartner`. A stored engine target whose city becomes `heldByPactPartner` is replaced the same way. A stored commander target is kept even then. Null when no other city can be chosen. Every objective gets `approach` from `campaignApproachFor` (stored only for sea), keeps `liftLaunchedTurn` and `liftCancelledTurn` while the target is kept (a new target starts without them), and carries the skip.
+ * Expected outcome: Null with no ground units or no candidate. The engine measures land reach with `forceLandStepsByCity` (half the ground units), so a city one unit can walk to is a sea target. When no city qualifies that way and no sea route exists, it falls back to `landStepsFromForce` (the nearest unit), so a side keeps a campaign. A stored commander target is always measured with `landStepsFromForce`. Whether a stored sea target has expired is judged by `storedTargetForceSteps`, with no fallback, so it agrees with the skip the flow computed. Otherwise the kept objective, with its staging hex refreshed only when it was lost, and the phase from `nextCampaignPhase`. A stored target is out of reach when its land steps are missing or greater than `CAMPAIGN_REACH_LIMIT_STEPS` and it has no sea route within `CAMPAIGN_SEA_REACH_LIMIT_STEPS`, unless it is a sea target with a campaign lift stored for it, which stays reachable and keeps the sea approach. When the stored target is not a candidate, is out of reach, or has expired, a new engine objective in assemble, or in assault without a staging hex, chosen without the skipped city and without any city marked `heldByPactPartner`. A stored engine target whose city becomes `heldByPactPartner` is replaced the same way. A stored commander target is kept even then. Null when no other city can be chosen. Every objective gets `approach` from `campaignApproachFor` (stored only for sea), keeps `liftLaunchedTurn` and `liftCancelledTurn` while the target is kept (a new target starts without them), and carries the skip.
  * Exceptions: None.
  */
 export function resolveCampaignObjective(args: {
@@ -49,6 +95,15 @@ export function resolveCampaignObjective(args: {
   readonly turnNumber: number;
   readonly cities: readonly CampaignCity[];
   readonly landStepsFromForce: ReadonlyMap<string, number>;
+  /**
+   * Land steps of each city, measured to the nearest half of the ground units.
+   *
+   * Contract: From `campaignForceLandStepsByCity`. A city fewer than `campaignLandForce` units can walk to has no entry.
+   * When to use: The engine's land reach. A commander's target keeps `landStepsFromForce`.
+   * Expected outcome: A map that may be empty.
+   * Exceptions: None.
+   */
+  readonly forceLandStepsByCity: ReadonlyMap<string, number>;
   readonly ownControlledLandHexes: readonly string[];
   readonly landStepsFromTarget: (targetH3: string) => ReadonlyMap<string, number>;
   readonly groundUnitHexes: readonly string[];
@@ -97,11 +152,18 @@ export function resolveCampaignObjective(args: {
    */
   const heldByPactPartner = (h3Index: string): boolean =>
     args.cities.some((city) => city.h3Index === h3Index && city.heldByPactPartner === true);
+  const choices = args.cities.filter((city) => city.h3Index !== args.skip?.targetH3 && city.heldByPactPartner !== true);
+  // No city half the force can walk to, and no sea route, means the engine falls back to the nearest unit.
+  const forceChoice = chooseCampaignTarget(choices, args.forceLandStepsByCity, args.seaStepsByH3);
+  const engineReach = forceChoice === null ? args.landStepsFromForce : args.forceLandStepsByCity;
   const stored = args.stored;
-  const storedSteps = stored === null ? undefined : args.landStepsFromForce.get(stored.targetH3);
+  const storedSteps =
+    stored === null ? undefined : (stored.source === 'engine' ? engineReach : args.landStepsFromForce).get(stored.targetH3);
   const storedSeaSteps = stored === null ? undefined : args.seaStepsByH3.get(stored.targetH3);
   const landReachable = storedSteps !== undefined && storedSteps <= CAMPAIGN_REACH_LIMIT_STEPS;
   const seaReachable = storedSeaSteps !== undefined && storedSeaSteps <= CAMPAIGN_SEA_REACH_LIMIT_STEPS;
+  const expirySteps = storedTargetForceSteps(args);
+  const expiryLandReachable = expirySteps !== undefined && expirySteps <= CAMPAIGN_REACH_LIMIT_STEPS;
   // A lift for this target already holds the troops and ships, so the route search sees too little free capacity once it launches. A stored sea target counts as reachable while its lift is stored.
   const liftHoldsSeaTarget = stored !== null && stored.approach === 'sea' && !landReachable && args.campaignLiftRunning;
   let objective: CampaignObjective;
@@ -113,12 +175,12 @@ export function resolveCampaignObjective(args: {
     campaignSeaTargetExpired({
       objective: stored,
       turnNumber: args.turnNumber,
-      landReachable,
+      landReachable: expiryLandReachable,
       campaignLiftRunning: args.campaignLiftRunning,
     })
   ) {
-    const choices = args.cities.filter((city) => city.h3Index !== args.skip?.targetH3 && city.heldByPactPartner !== true);
-    const targetH3 = chooseCampaignTarget(choices, args.landStepsFromForce, args.seaStepsByH3);
+    const targetH3 =
+      engineReach === args.forceLandStepsByCity ? forceChoice : chooseCampaignTarget(choices, engineReach, args.seaStepsByH3);
     if (targetH3 === null) {
       logDebug('campaignObjectiveResolution resolveCampaignObjective', { storedTarget: stored?.targetH3 ?? null, target: null, steps: null, phase: null });
       return null;
@@ -135,7 +197,7 @@ export function resolveCampaignObjective(args: {
       source: 'engine',
       chosenTurn: args.turnNumber,
       ...seaFields(
-        campaignApproachFor({ landSteps: args.landStepsFromForce.get(targetH3), seaSteps: args.seaStepsByH3.get(targetH3) }),
+        campaignApproachFor({ landSteps: engineReach.get(targetH3), seaSteps: args.seaStepsByH3.get(targetH3) }),
         args.skip
       ),
     };
@@ -173,10 +235,11 @@ export function resolveCampaignObjective(args: {
   logDebug('campaignObjectiveResolution resolveCampaignObjective', {
     storedTarget: stored?.targetH3 ?? null,
     target: objective.targetH3,
-    steps: args.landStepsFromForce.get(objective.targetH3) ?? null,
+    steps: (objective.source === 'commander' ? args.landStepsFromForce : engineReach).get(objective.targetH3) ?? null,
     phase: objective.phase,
     approach: objective.approach ?? 'land',
     skip: args.skip?.targetH3 ?? null,
+    fallback: forceChoice === null,
   });
   return objective;
 }

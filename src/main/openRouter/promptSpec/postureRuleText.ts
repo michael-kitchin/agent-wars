@@ -21,7 +21,7 @@ import { SECTION_TITLE_POSTURE_RULES, subHeading } from './sectionHeadings';
  * Exceptions: None.
  */
 const POSTURE_FIT_PARAGRAPH =
-  `Which posture fits depends on how you can reach the enemy you mean to beat. Overland fits an enemy whose home a real force of your ground units can reach by land within ${CAMPAIGN_MAX_LAND_STEPS} land steps, or one you can reach only by a longer march. Blitz fits one of those whose home is lightly held. Maritime fits an enemy you can reach only by sea: its full naval cap and larger lift share are what a campaign lift needs. Strangle fits an enemy you cannot reach, or one whose home holds more ground units than you could land. The Posture section lists each enemy and the postures that fit it. When your posture does not fit the side that holds your campaign target, Attention Flags says so.`;
+  `Which posture fits depends on how you can reach the enemy you mean to beat. Overland fits an enemy whose home half your ground units can reach by land within ${CAMPAIGN_MAX_LAND_STEPS} land steps, or one you can reach only by a longer march. Blitz fits one of those whose home is lightly held. Maritime fits an enemy you can reach only by sea: its full naval cap and larger lift share are what a campaign lift needs. Strangle fits an enemy you cannot reach, or one whose home holds more ground units than you could land. The Posture section lists each enemy and the postures that fit it. When your posture does not fit the side that holds your campaign target, Attention Flags says so.`;
 
 /**
  * The Postures block of the system prompt.

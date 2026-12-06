@@ -7,7 +7,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   campaignCityWeight,
+  campaignLandForce,
   chooseCampaignTarget,
+  forceLandSteps,
+  forceLandStepsByCity,
   knownCampaignCities,
   type CampaignCity,
 } from './campaignTargetSelection';
@@ -120,4 +123,37 @@ test('a city held by a pact partner is marked, and another city is not', () => {
   const [partner, other] = candidates({ a: 'a2', b: 'a3' }, {}, ['a2']);
   assert.equal(partner?.heldByPactPartner, true);
   assert.equal(other?.heldByPactPartner, false);
+});
+
+test('forceLandSteps takes the distance of the force-th nearest unit', () => {
+  const distances = [5, 1, 9, 3];
+  assert.equal(forceLandSteps({ distances, force: 2 }), 3);
+  assert.equal(forceLandSteps({ distances, force: 4 }), 9);
+  assert.equal(forceLandSteps({ distances, force: 5 }), null);
+  assert.equal(forceLandSteps({ distances, force: 0 }), null);
+  assert.equal(forceLandSteps({ distances: [], force: 1 }), null);
+  assert.deepEqual(distances, [5, 1, 9, 3]);
+});
+
+test('the force is half the ground units, rounded up', () => {
+  assert.equal(campaignLandForce(0), 0);
+  assert.equal(campaignLandForce(1), 1);
+  assert.equal(campaignLandForce(75), 38);
+});
+
+test('a city gets the steps of its force-th nearest unit, and a city fewer units reach gets none', () => {
+  const fromCity = new Map<string, ReadonlyMap<string, number>>([
+    ['c1', new Map([['u1', 2], ['u2', 5], ['u3', 9]])],
+    ['c2', new Map([['u1', 1]])],
+    ['c3', new Map([['u1', 4], ['u2', 4], ['u3', 4]])],
+  ]);
+  const steps = forceLandStepsByCity({
+    cityH3s: ['c1', 'c2', 'c3', 'c4'],
+    // u1 holds two stacked units, so four units are reached from c1 and c3.
+    unitHexes: ['u1', 'u1', 'u2', 'u3'],
+    landStepsFromCity: (cityH3) => fromCity.get(cityH3) ?? new Map(),
+    force: 3,
+  });
+  assert.deepEqual([...steps], [['c1', 5], ['c3', 4]]);
+  assert.equal(forceLandStepsByCity({ cityH3s: ['c1'], unitHexes: ['u1'], landStepsFromCity: () => new Map([['u1', 1]]), force: 0 }).size, 0);
 });

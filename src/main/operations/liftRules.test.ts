@@ -12,7 +12,18 @@ import { test } from 'node:test';
 import { gridDisk, latLngToCell } from 'h3-js';
 import { carrierAcceptsLandUnit } from '../../shared/carrierCargoRules';
 import type { GameStateSnapshot } from '../gameDb';
-import { countObjectiveReinforcers, fillShip, liftGroundCap, liftProtectedUnitIds, rankLiftCities, shipsNeeded, type LiftCity } from './liftRules';
+import {
+  countObjectiveReinforcers,
+  fillShip,
+  LIFT_RAID_SHARE_WHILE_STRANDED,
+  liftGroundCap,
+  liftProtectedUnitIds,
+  liftRaidRoom,
+  liftShareFor,
+  rankLiftCities,
+  shipsNeeded,
+  type LiftCity,
+} from './liftRules';
 
 /**
  * Checks that boarding the returned ids one at a time is legal for a ship.
@@ -39,6 +50,22 @@ test('liftGroundCap follows the campaign share and never goes negative', () => {
   assert.equal(liftGroundCap({ groundUnitCount: 4, committedCount: 10, hasCampaignPlan: false }), 0);
   assert.equal(liftGroundCap({ groundUnitCount: 8, committedCount: 0, hasCampaignPlan: true, campaignShare: 0.5 }), 4);
   assert.equal(liftGroundCap({ groundUnitCount: 8, committedCount: 0, hasCampaignPlan: false, campaignShare: 0.25 }), 4);
+});
+
+test('the lift share keeps today\'s values', () => {
+  assert.equal(liftShareFor({ hasCampaignPlan: true }), 0.25);
+  assert.equal(liftShareFor({ hasCampaignPlan: false }), 0.5);
+  assert.equal(liftShareFor({ hasCampaignPlan: true, campaignShare: 0.5 }), 0.5);
+  assert.equal(liftShareFor({ hasCampaignPlan: false, campaignShare: 0.25 }), 0.5);
+});
+
+test('a raid gets half the lift share while the campaign has stranded units', () => {
+  assert.equal(LIFT_RAID_SHARE_WHILE_STRANDED, 0.5);
+  assert.equal(liftRaidRoom({ groundUnitCount: 90, raidCommittedCount: 0, hasCampaignPlan: true }), 11);
+  assert.equal(liftRaidRoom({ groundUnitCount: 90, raidCommittedCount: 11, hasCampaignPlan: true }), 0);
+  assert.equal(liftRaidRoom({ groundUnitCount: 90, raidCommittedCount: 26, hasCampaignPlan: true }), 0);
+  assert.equal(liftRaidRoom({ groundUnitCount: 8, raidCommittedCount: 0, hasCampaignPlan: true, campaignShare: 0.5 }), 2);
+  assert.equal(liftRaidRoom({ groundUnitCount: 8, raidCommittedCount: 0, hasCampaignPlan: true }), 1);
 });
 
 test('rankLiftCities orders by size then hex id and does not change the input', () => {

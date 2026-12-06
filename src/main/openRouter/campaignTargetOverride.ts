@@ -104,6 +104,8 @@ export function applyCampaignTargetH3(args: {
       landMass,
       cities: inputs.cities,
       landStepsFromForce,
+      // The commander's target keeps the nearest-unit rule, so its routes are the same as before.
+      forceLandStepsByCity: landStepsFromForce,
       mustTestH3: args.targetH3,
       skipH3: null,
     }).get(args.targetH3);

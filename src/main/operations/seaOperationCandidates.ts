@@ -15,9 +15,18 @@ import { knownCampaignCities } from '../openRouter/campaignTargetSelection';
 import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { isLandUnitType } from '../../shared/landUnitType';
 import { getLandStepDistances, type LandMassByH3 } from '../../shared/landTraversalStrategic';
+import { isCampaignLift } from '../../shared/operationPurpose';
 import type { Operation, OperationCandidate } from '../../shared/operationTypes';
 import type { PostureSettings } from '../../shared/postureTypes';
-import { countObjectiveReinforcers, LIFT_OBJECTIVE_CLEAR_RADIUS, liftGroundCap, rankLiftCities, shipsNeeded, type LiftCity } from './liftRules';
+import {
+  countObjectiveReinforcers,
+  LIFT_OBJECTIVE_CLEAR_RADIUS,
+  liftGroundCap,
+  liftRaidRoom,
+  rankLiftCities,
+  shipsNeeded,
+  type LiftCity,
+} from './liftRules';
 import type { LiftTerrain } from './liftTerrain';
 import {
   OPERATION_MENU_SIZE,
@@ -197,19 +206,19 @@ function forceAtPort(args: {
  * Logs why no sea force could be built and returns null.
  *
  * Purpose: Each early exit of `buildSeaLiftForce` leaves one debug line with its reason.
- * When to use: Only at those exits.
- * Expected outcome: Always null.
+ * When to use: Only at those exits. Pass `details` at the exits that depend on the lift cap, so the log shows the counts behind the reason.
+ * Expected outcome: Always null. The debug line carries `details` after `seatId` and `reason`.
  * Exceptions: None.
  */
-function noForce(seatId: string, reason: string): null {
-  logDebug('seaOperationCandidates buildSeaLiftForce: no force', { seatId, reason });
+function noForce(seatId: string, reason: string, details?: Readonly<Record<string, number | null>>): null {
+  logDebug('seaOperationCandidates buildSeaLiftForce: no force', { seatId, reason, ...details });
   return null;
 }
 
 /**
  * The share of the seat's ground units a sea force may use.
  *
- * Purpose: Raids and campaign lifts draw on the same cap, which `liftGroundCap` computes from these two values.
+ * Purpose: Raids and campaign lifts draw on the same cap, which `liftGroundCap` computes from the first two values. `reserveForCampaignLift` also holds a raid to `liftRaidRoom`.
  * When to use: As `groundShare` of `buildSeaLiftForce`.
  * Expected outcome: Plain values only.
  * Exceptions: None.
@@ -233,6 +242,15 @@ export interface SeaLiftGroundShare {
    * Exceptions: None.
    */
   readonly campaignShare?: number;
+  /**
+   * Whether a new raid must leave part of the share for campaign lifts.
+   *
+   * Contract: True while `campaignLiftReserveApplies` holds for the seat, so the force is held to `liftRaidRoom`. Absent or false keeps the whole cap. Campaign lifts and the campaign route search omit it.
+   * When to use: `listSeaOperationCandidates` passes it for a raid search.
+   * Expected outcome: True or false, or absent.
+   * Exceptions: None.
+   */
+  readonly reserveForCampaignLift?: boolean;
 }
 
 /**
@@ -323,7 +341,7 @@ export interface SeaLiftForceArgs {
  *
  * Purpose: Raids and campaign lifts choose their ports, units, and ships with one search.
  * When to use: When the seat has a free slot and needs to know what it could sail. Pass the terrain built from the full unit list so a hidden defender still blocks a ship. Pass `eligibleUnitIds` to limit which ground units may board.
- * Expected outcome: The force at the port that carries the most units, ties by fewer steps, then lower port id. Null, after a debug log of the reason, when there is no free ship, fewer than two eligible units, no room under the cap, or no port that can muster a force.
+ * Expected outcome: The force at the port that carries the most units, ties by fewer steps, then lower port id. Null, after a debug log of the reason, when there is no free ship, fewer than two eligible units, no room under the cap, no room under the raid limit (reason `raid share`, only when `groundShare.reserveForCampaignLift` is true), or no port that can muster a force.
  * Exceptions: None.
  */
 export function buildSeaLiftForce(args: SeaLiftForceArgs): SeaLiftForce | null {
@@ -355,13 +373,28 @@ export function buildSeaLiftForce(args: SeaLiftForceArgs): SeaLiftForce | null {
   if (available.length < OPERATION_MIN_GROUND_UNITS) return noForce(args.seatId, 'too few ground units');
   const groundUnits = own.filter(isGroundUnit);
   const committedCount = groundUnits.filter((unit) => unit.embarkedOnCarrierUnitId != null || busy.has(unit.id)).length;
-  const cap = liftGroundCap({
+  const wholeCap = liftGroundCap({
     groundUnitCount: groundUnits.length,
     committedCount,
     hasCampaignPlan: args.groundShare.hasCampaignPlan,
     campaignShare: args.groundShare.campaignShare,
   });
-  if (cap < OPERATION_MIN_GROUND_UNITS) return noForce(args.seatId, 'lift cap');
+  const raidUnitIds = new Set(args.active.filter((operation) => !isCampaignLift(operation)).flatMap((operation) => operation.unitIds));
+  const raidCommittedCount =
+    args.groundShare.reserveForCampaignLift === true ? groundUnits.filter((unit) => raidUnitIds.has(unit.id)).length : null;
+  const raidRoom =
+    raidCommittedCount === null
+      ? null
+      : liftRaidRoom({
+          groundUnitCount: groundUnits.length,
+          raidCommittedCount,
+          hasCampaignPlan: args.groundShare.hasCampaignPlan,
+          campaignShare: args.groundShare.campaignShare,
+        });
+  const counts = { groundUnitCount: groundUnits.length, committedCount, raidCommittedCount, wholeCap, raidRoom };
+  if (wholeCap < OPERATION_MIN_GROUND_UNITS) return noForce(args.seatId, 'lift cap', counts);
+  const cap = raidRoom === null ? wholeCap : Math.min(wholeCap, raidRoom);
+  if (cap < OPERATION_MIN_GROUND_UNITS) return noForce(args.seatId, 'raid share', counts);
   const hexSet = new Set(args.state.hexes.map((hex) => hex.h3Index));
   const controlByHex = new Map((args.state.strategicControl ?? []).map((row) => [row.h3Index, row.controllerPlayerId]));
   const seaportByHex = new Map((args.state.strategicInfrastructure ?? []).map((row) => [row.h3Index, row.seaportCount]));
@@ -422,7 +455,7 @@ export function buildSeaLiftForce(args: SeaLiftForceArgs): SeaLiftForce | null {
  *
  * Purpose: One search produces the engine's launch and, later, the commander's menu.
  * When to use: When the seat has a free slot. Pass the terrain built from the full unit list so a hidden defender still blocks a city. Ids in `protectedUnitIds`, ground units and ships, are not chosen.
- * Expected outcome: Clear cities first, then the rest, each in rank order. Empty when there is no free ship, fewer than two available units, or no reachable city. At most `OPERATION_MENU_SIZE` rows, after testing at most `OPERATION_OBJECTIVE_TEST_LIMIT` cities. `onlyObjectiveH3` tests that one city, clear or not, and skips both caps.
+ * Expected outcome: Clear cities first, then the rest, each in rank order. Empty when there is no free ship, fewer than two available units, or no reachable city. While `reserveForCampaignLift` is true, the force is sized to the raid limit, and the list is empty when that leaves fewer than two units. At most `OPERATION_MENU_SIZE` rows, after testing at most `OPERATION_OBJECTIVE_TEST_LIMIT` cities. `onlyObjectiveH3` tests that one city, clear or not, and skips both caps.
  * Exceptions: None.
  */
 export function listSeaOperationCandidates(args: {
@@ -443,6 +476,15 @@ export function listSeaOperationCandidates(args: {
    * Exceptions: None.
    */
   readonly settings?: PostureSettings;
+  /**
+   * Whether a new raid must leave part of the lift share for campaign lifts.
+   *
+   * Contract: True while `campaignLiftReserveApplies` holds for the seat. Absent or false keeps the whole cap.
+   * When to use: `operationCandidatesForSeat` computes it once per search. Tests omit it.
+   * Expected outcome: Passed to `buildSeaLiftForce` as `groundShare.reserveForCampaignLift`.
+   * Exceptions: None.
+   */
+  readonly reserveForCampaignLift?: boolean;
 }): OperationCandidate[] {
   const finish = (candidates: readonly OperationCandidate[]): OperationCandidate[] => {
     logDebug('seaOperationCandidates listSeaOperationCandidates', {
@@ -459,7 +501,11 @@ export function listSeaOperationCandidates(args: {
     terrain: args.terrain,
     active: args.active,
     protectedUnitIds: args.protectedUnitIds,
-    groundShare: { hasCampaignPlan: args.hasCampaignPlan, campaignShare: args.settings?.liftGroundShare },
+    groundShare: {
+      hasCampaignPlan: args.hasCampaignPlan,
+      campaignShare: args.settings?.liftGroundShare,
+      reserveForCampaignLift: args.reserveForCampaignLift === true,
+    },
   });
   if (force === null) return finish([]);
   const ranked = rankLiftCities(listKnownEnemyCities(args.state, args.seatId));

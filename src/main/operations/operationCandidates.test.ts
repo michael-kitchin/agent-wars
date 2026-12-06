@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gridDisk } from 'h3-js';
+import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { isWithinGridRangePure } from '../../shared/h3GridRangePure';
 import {
   canLandUnitTraverseEdge,
@@ -21,8 +22,10 @@ import {
 import { POSTURE_SETTINGS } from '../../shared/postureTypes';
 import type { GameStateSnapshot } from '../gameDb';
 import { dbGetOne, dbRun, getGameState, getGameStateForPlayer } from '../gameDb';
+import { writeCampaignObjectiveForSeat } from '../gameDb/campaignObjectiveMemory';
 import { writePosture } from '../gameDb/postureMemory';
 import { loadCampaignLandMass } from '../openRouter/campaignObjectiveFlow';
+import { CAMPAIGN_REACH_LIMIT_STEPS } from '../openRouter/campaignRules';
 import { withTempGameDb } from '../testSupport/withTempGameDb';
 import type { Operation, OperationCandidate } from '../../shared/operationTypes';
 import { buildLiftTerrain } from './liftTerrain';
@@ -144,10 +147,10 @@ test('air and sea slots are counted separately', () => {
  *
  * Purpose: The order test needs one row of each method from the real map.
  * When to use: Inside a temporary match, after the terrain cache is loaded.
- * Expected outcome: Infantry and a ship can reach a distant coastal city, and the air unit can drop on a city beside the port.
+ * Expected outcome: Infantry and a ship can reach a distant coastal city, and the air unit can drop on a city beside the port. Returns the hex the four infantry stand on.
  * Exceptions: Throws when the seeded map has no such port or city.
  */
-function placeMixedForce(landMass: LandMassByH3): void {
+function placeMixedForce(landMass: LandMassByH3): { readonly infantryHex: string } {
   const seat = 'opponent';
   dbRun('DELETE FROM standing_orders');
   dbRun('DELETE FROM unit_transport_assignments');
@@ -218,6 +221,7 @@ function placeMixedForce(landMass: LandMassByH3): void {
     [farCity],
   );
   dbRun('INSERT OR REPLACE INTO res_s_control (h3_index, controller_player_id) VALUES (?, ?)', [farCity, 'human']);
+  return { infantryHex };
 }
 
 /**
@@ -266,6 +270,39 @@ test('a stored posture orders the briefing list', () => {
       active: [fillingAir, { ...fillingAir, id: 'opponent-op8' }],
     });
     assert.equal(blocked.some((candidate) => candidate.method === 'air'), false);
+  });
+});
+
+test('a stored campaign target the troops cannot walk to keeps sea raids out of the briefing list', () => {
+  withTempGameDb('aw-raid-reserve-', () => {
+    const landMass = loadCampaignLandMass('opponent');
+    assert.ok(landMass, 'expected the terrain cache');
+    const { infantryHex } = placeMixedForce(landMass);
+    assert.ok(briefingMethods('maritime').includes('sea'), 'expected a sea row before the campaign has a target');
+    const state = getGameState();
+    const hexIds = state.hexes.map((hex) => hex.h3Index).sort(compareCodeUnits);
+    const reach = getLandStepDistances({
+      originH3s: [infantryHex],
+      hexSet: new Set(hexIds),
+      data: landMass,
+      maxDepth: CAMPAIGN_REACH_LIMIT_STEPS,
+    });
+    const target = hexIds.find((hex) => {
+      const record = landMass.get(hex);
+      return record !== undefined && record.waterPct < STRATEGIC_LAND_MAX_WATER_PCT && !reach.has(hex);
+    });
+    assert.ok(target, 'expected a land hex the infantry cannot walk to');
+    writeCampaignObjectiveForSeat({ getOne: dbGetOne, run: dbRun }, 'opponent', {
+      targetH3: target,
+      stagingH3: null,
+      phase: 'assault',
+      source: 'commander',
+      chosenTurn: state.turnNumber,
+    });
+    // Four infantry are stranded. The maritime share of four is 2, and half of that is 1, fewer than the 2 a raid needs.
+    const methods = briefingMethods('maritime');
+    assert.equal(methods.includes('sea'), false, `maritime rows: ${methods.join(',')}`);
+    assert.ok(methods.includes('air'), `maritime rows: ${methods.join(',')}`);
   });
 });
 

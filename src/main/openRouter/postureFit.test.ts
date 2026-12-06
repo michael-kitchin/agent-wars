@@ -5,8 +5,16 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { getLandStepDistances, landUnitCanOccupyHex, STRATEGIC_LAND_MAX_WATER_PCT } from '../../shared/landTraversalStrategic';
+import { AI_SEAT_IDS } from '../../shared/seatIds';
+import { dbRun, getGameStateForPlayer } from '../gameDb';
+import { ensureTerrainClassificationCacheLoaded } from '../terrainClassificationCache';
+import { withTempGameDb } from '../testSupport/withTempGameDb';
+import { CAMPAIGN_REACH_LIMIT_STEPS } from './campaignRules';
+import { loadCampaignLandMass } from './campaignObjectiveFlow';
 import {
-  forceLandSteps,
+  buildPostureFitReport,
+  nearByLand,
   postureAttentionBullet,
   postureFitLine,
   postureFitsFor,
@@ -29,16 +37,6 @@ function row(facts: PostureFitFacts, extra: { readonly name?: string; readonly p
 }
 
 const SIX: Pick<PostureFitFacts, 'landForce'> = { landForce: 6 };
-
-test('forceLandSteps takes the distance of the force-th nearest unit', () => {
-  const distances = [5, 1, 9, 3];
-  assert.equal(forceLandSteps({ distances, force: 2 }), 3);
-  assert.equal(forceLandSteps({ distances, force: 4 }), 9);
-  assert.equal(forceLandSteps({ distances, force: 5 }), null);
-  assert.equal(forceLandSteps({ distances, force: 0 }), null);
-  assert.equal(forceLandSteps({ distances: [], force: 1 }), null);
-  assert.deepEqual(distances, [5, 1, 9, 3]);
-});
 
 test('a home near by land fits overland, and blitz only while lightly held', () => {
   const base = { ...SIX, seaReachable: false, maritimeCapacity: 0 };
@@ -174,4 +172,38 @@ test('the attention bullet says how to change a default posture, or when a held 
     postureAttentionBullet({ report: REPORT, targetHolderSeatId: 'a3', current: 'overland', declared: true, holdUntilTurn: 16 }),
     'Posture: your campaign target is held by Northern America, and strangle, then maritime fits it. You are on overland until turn 16.',
   );
+});
+
+test('six units near an enemy home are not enough when half the ground units are far away', () => {
+  ensureTerrainClassificationCacheLoaded();
+  withTempGameDb('aw-posture-fit-force-', () => {
+    const seat = AI_SEAT_IDS[0];
+    const state = getGameStateForPlayer(seat, { maskUnexploredTerrain: false });
+    const landMass = loadCampaignLandMass(seat);
+    assert.ok(landMass);
+    const enemy = (state.seats ?? []).find((row) => row.seatId !== seat && row.outTurn == null);
+    assert.ok(enemy, 'expected an active enemy seat');
+    const hexSet = new Set(state.hexes.map((hex) => hex.h3Index));
+    const fromHome = getLandStepDistances({
+      originH3s: (state.homeRegionHexesBySeat?.[enemy.seatId] ?? []).filter(
+        (h3) => landUnitCanOccupyHex(h3, landMass) && (landMass.get(h3)?.waterPct ?? 100) < STRATEGIC_LAND_MAX_WATER_PCT,
+      ),
+      hexSet,
+      data: landMass,
+      maxDepth: CAMPAIGN_REACH_LIMIT_STEPS,
+    });
+    const occupiable = [...hexSet].filter((hex) => landUnitCanOccupyHex(hex, landMass) && (landMass.get(hex)?.waterPct ?? 100) < STRATEGIC_LAND_MAX_WATER_PCT);
+    const nearHex = occupiable.find((hex) => (fromHome.get(hex) ?? Infinity) <= 4);
+    const farHex = occupiable.find((hex) => !fromHome.has(hex));
+    assert.ok(nearHex && farHex, 'expected a hex within 4 steps of the home and a hex beyond the reach limit');
+    dbRun("DELETE FROM units WHERE player = ? AND unit_type IN ('infantry', 'armor')", [seat]);
+    for (let index = 0; index < 20; index += 1) {
+      dbRun('INSERT INTO units (id, player, unit_type, h3_index) VALUES (?, ?, ?, ?)', [`fit-${index}`, seat, 'infantry', index < 6 ? nearHex : farHex]);
+    }
+    const report = buildPostureFitReport(getGameStateForPlayer(seat, { maskUnexploredTerrain: false }));
+    const fitRow = report?.rows.find((row) => row.seatId === enemy.seatId);
+    assert.ok(fitRow, 'expected a row for the enemy');
+    assert.equal(fitRow.facts.landForce, 10);
+    assert.equal(nearByLand(fitRow.facts), false);
+  });
 });
