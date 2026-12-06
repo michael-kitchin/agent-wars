@@ -2,7 +2,7 @@
 
 Authoritative product and mechanics documentation for Agent Wars. **The engine under `src/` is first authority.** If a number, phase order, cap, range, or legality rule here disagrees with a symbol in code, the code is correct and this folder should be updated.
 
-Shipping version as of this writing: **3.10.1** (`package.json`). Phase 0 (hybrid AI) and Phase 1 (global strategic game) are complete. Phase 2 is complete through milestone **2.5** (regional game and rules enhancements), including tactical battles (2.1 to 2.4) and playtester UI fixes (2.45).
+Shipping version as of this writing: **3.10.2** (`package.json`). Phase 0 (hybrid AI) and Phase 1 (global strategic game) are complete. Phase 2 is complete through milestone **2.5** (regional game and rules enhancements), including tactical battles (2.1 to 2.4) and playtester UI fixes (2.45).
 
 Release **2.6.0** redesigns the layout: a top bar, a console docked on the right, a selection panel on the map, and a new-game panel docked at the left.
 
@@ -33,6 +33,8 @@ Release **2.15.0** lets each commander choose an OpenRouter host, gives a model 
 Release **2.16.0** shortens commander prompts, lists the odds of each fight the briefing already shows, stops planning after 20 tool rounds and asks once more for orders, and marks a knocked-out side with the turn in parentheses.
 
 Release **2.17.0** lets an air unit carry one infantry unit, drop it within strike range, or ferry it through your airports, and shows Kill, Hurt, and Loss for a ranged shot.
+
+Release **3.10.2** refuses an AI defend order whose unit has no route to its post, such as a post on another land mass, as a march with no route is refused (`assignOrder`, `defendPostRouteProblem`). A post that can no longer be reached moves to the unit's own hex, so a stuck defender holds and fires where it stands instead of retrying the route every turn (`refreshDefendPostProgress`).
 
 Release **3.10.1** lets an AI campaign march on a city only when half its ground units can walk there, so a side whose army is across the sea campaigns by sea, and counts only enemy units within 3 turns of the target when deciding whether a campaign lift can sail. AI sea invasions that stall now pick another landing or come home, a campaign against the last enemy advances on its home, and Most city hexes matches can last up to 100 turns, 50 by default.
 

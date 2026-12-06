@@ -21,7 +21,7 @@ const STRATEGIC_CONTEXT = { mode: 'strategic' as const };
  * Purpose: Standing orders are strategic-only, so every case here needs the strategic registry plus real
  * units and hexes to route a model payload all the way into Tool 5.
  * When to use: Each parser-level case in this file.
- * Expected outcome: `body` receives an opponent land unit and a coordinate map over the live hex list.
+ * Expected outcome: `body` receives an opponent land unit, two land-unit hex codes of which the first is that unit's own hex, and a coordinate map over the live hex list.
  * Exceptions: Assertion failure when the seeded scenario lacks the units these tests rely on.
  */
 function withSeededStrategicGame(
@@ -39,10 +39,12 @@ function withSeededStrategicGame(
       (u) => u.player === 'opponent' && (u.unitType === 'infantry' || u.unitType === 'armor')
     );
     assert.ok(landUnit, 'expected a seeded opponent land unit');
+    // The first code is the unit's own hex: a defend post there needs no route, while a post on another side's land may be out of reach.
     const landHexes = [
-      ...new Set(
-        state.units.filter((u) => u.unitType === 'infantry' || u.unitType === 'armor').map((u) => u.h3Index)
-      ),
+      ...new Set([
+        landUnit!.h3Index,
+        ...state.units.filter((u) => u.unitType === 'infantry' || u.unitType === 'armor').map((u) => u.h3Index),
+      ]),
     ];
     assert.ok(landHexes.length >= 2, 'expected land units on at least two distinct hexes');
     const hexList = state.hexes.map((h) => h.h3Index);
