@@ -18,7 +18,6 @@ import {
 } from '../navalStrategicPath';
 import { compareCodeUnits } from '../../shared/codeUnitOrder';
 import { isWithinGridRangePure } from '../../shared/h3GridRangePure';
-import { isLandSeaportHex } from '../../shared/navalStrategicEdges';
 import { canLandUnitTraverseEdge, type LandMassByH3 } from '../../shared/landTraversalStrategic';
 import { canEmbarkAtHex, canManualDebarkAtHex } from '../../shared/sealiftEmbarkEligibility';
 import type { SeaAccessCheck } from '../../shared/seaAccess';
@@ -72,7 +71,7 @@ export interface LiftTerrain {
   /**
    * Sailing turns to a hex where a ship must end its move, avoiding other sides' units.
    *
-   * Contract: Zero when the hexes are equal, and that call is not a route check. When `toH3` is a land seaport, the naval estimate of a route that avoids every hex where a unit of another side stands, except `fromH3` and `toH3`; the order pathfinder blocks those hexes and has no water fallback for a land-seaport destination. For any other hex, the same as `sailTurns`. Null when no route exists. Each unequal call counts once in `routeChecks`.
+   * Contract: Zero when the hexes are equal, and that call is not a route check. Otherwise the naval estimate of a route that avoids every hex where a unit of another side stands, except `fromH3` and `toH3`. The order pathfinder blocks those hexes for every ship move, and its water fallback cannot rescue a land-seaport origin or destination. Null when no route exists. Each unequal call counts once in `routeChecks`.
    * When to use: Choosing a landing hex or a return port, where the ship must reach exactly that hex.
    * Expected outcome: A non-negative turn count, or null. Units the seat has not seen still block, so the check can refuse a hex the pathfinder would accept, never the reverse.
    * Exceptions: None. A missing path is null, not a throw.
@@ -182,8 +181,6 @@ export function buildLiftTerrain(args: {
   );
   const arrivalSailTurns = (fromH3: string, toH3: string): number | null => {
     if (fromH3 === toH3) return 0;
-    const attrs = lookup(toH3);
-    if (!attrs || !isLandSeaportHex(attrs)) return sailTurns(fromH3, toH3);
     routeCheckCount += 1;
     const blocked = new Set(otherSideHexes);
     blocked.delete(fromH3);

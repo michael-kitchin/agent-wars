@@ -87,6 +87,21 @@ test('a sea objective round-trips and an older row reads back without the new fi
   });
 });
 
+test('the nearest-unit flag round-trips only when it is exactly true', () => {
+  withTempGameDb('aw-campaign-memory-nearest-', () => {
+    const ops = { getOne: dbGetOne, run: dbRun };
+    const flagged = { targetH3: 'T1', stagingH3: null, phase: 'assemble' as const, source: 'engine' as const, chosenTurn: 4, nearestUnitReach: true as const };
+    writeCampaignObjectiveForSeat(ops, 'a1', flagged);
+    assert.deepEqual(readCampaignObjectives(ops).get('a1'), flagged);
+    upsertGameConfigValue(
+      ops,
+      CAMPAIGN_OBJECTIVES_CONFIG_KEY,
+      '{"a1":{"targetH3":"T","stagingH3":null,"phase":"assault","source":"engine","chosenTurn":1,"nearestUnitReach":"yes"}}'
+    );
+    assert.deepEqual(readCampaignObjectives(ops).get('a1'), { targetH3: 'T', stagingH3: null, phase: 'assault', source: 'engine', chosenTurn: 1 });
+  });
+});
+
 test('an unknown approach or a half-written skip drops the entry', () => {
   withTempGameDb('aw-campaign-memory-bad-', () => {
     const ops = { getOne: dbGetOne, run: dbRun };

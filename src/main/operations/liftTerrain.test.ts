@@ -168,6 +168,26 @@ test('arrivalSailTurns avoids other sides on the way into a land seaport', () =>
   assert.equal(blockedWay.routeChecks(), checksBefore);
 });
 
+test('arrivalSailTurns avoids other sides on the way into a water landing', () => {
+  const { origin, neighbors } = ring();
+  const sea = neighbors[0]!;
+  const near = new Set(gridDisk(origin, 1));
+  const start = gridDisk(sea, 1).find((h3) => !near.has(h3))!;
+  const hexes = [
+    { h3Index: origin, terrain: 'water', terrainKind: 'water' },
+    { h3Index: sea, terrain: 'water', terrainKind: 'water' },
+    { h3Index: start, terrain: 'water', terrainKind: 'water' },
+  ];
+  const build = (units: GameStateSnapshot['units']) =>
+    buildLiftTerrain({ state: snapshot({ hexes, units }), seatId: 'opponent', landMass: new Map() });
+  const open = build([]);
+  assert.equal(typeof open.sailTurns(start, origin), 'number');
+  assert.equal(open.arrivalSailTurns(start, origin), open.sailTurns(start, origin));
+  const blockedWay = build([{ id: 'enemy-1', player: 'human', unitType: 'naval', h3Index: sea }]);
+  assert.equal(typeof blockedWay.sailTurns(start, origin), 'number');
+  assert.equal(blockedWay.arrivalSailTurns(start, origin), null);
+});
+
 test('landingHexes keeps a coastal city and a beach that can step onto an inland city', () => {
   const { origin, neighbors } = ring();
   const inlandNeighbor = neighbors[0]!;

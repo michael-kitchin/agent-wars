@@ -80,7 +80,8 @@ export function applyCampaignTargetH3(args: {
   const stored = readCampaignObjectives(ops).get(seatId) ?? null;
   if (stored?.targetH3 === args.targetH3) {
     if (stored.source === 'engine' && cityHeldByPactPartner(args.state, seatId, args.targetH3)) {
-      writeCampaignObjectiveForSeat(ops, seatId, { ...stored, source: 'commander' });
+      // The flag marks an engine choice only; a commander target is measured from the nearest unit anyway. JSON drops the undefined field.
+      writeCampaignObjectiveForSeat(ops, seatId, { ...stored, source: 'commander', nearestUnitReach: undefined });
       logDebug('campaignTargetOverride: pact partner target recorded as the commander choice', { seatId, label: args.label });
     } else {
       logDebug('campaignTargetOverride: echo of the current target ignored', { seatId, label: args.label });

@@ -166,6 +166,15 @@ export interface CampaignObjective {
    * Exceptions: None.
    */
   readonly skippedTurn?: number;
+  /**
+   * Whether the engine chose this target from the nearest ground unit.
+   *
+   * Contract: True only on an engine target chosen on a turn with no city in reach of half the force. Absent otherwise, and on every earlier save. A new target starts without it unless it is chosen that way too.
+   * When to use: The keep rule and `storedTargetForceSteps` measure such a target from the nearest unit, as they do a commander target, so it is not dropped on the next turn that half the force can reach some other city.
+   * Expected outcome: True, or absent.
+   * Exceptions: None.
+   */
+  readonly nearestUnitReach?: true;
 }
 
 /**

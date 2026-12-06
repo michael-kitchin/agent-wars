@@ -27,7 +27,7 @@ export const CAMPAIGN_OBJECTIVES_CONFIG_KEY = 'campaign_objectives';
  *
  * Purpose: A bad seat entry is dropped without dropping the other seats.
  * When to use: While reading the campaign row.
- * Expected outcome: The objective, or null when a field is missing or the wrong type. An empty staging string is rejected. The approach, lift launch turn, lift cancel turn, and skip fields are optional, and an invalid one rejects the entry. A row from before those fields existed reads back without them.
+ * Expected outcome: The objective, or null when a field is missing or the wrong type. An empty staging string is rejected. The approach, lift launch turn, lift cancel turn, and skip fields are optional, and an invalid one rejects the entry. `nearestUnitReach` is kept only when it is exactly true; any other value is left out and the entry is kept. A row from before those fields existed reads back without them.
  * Exceptions: None.
  */
 function parseCampaignObjective(value: unknown): CampaignObjective | null {
@@ -39,7 +39,7 @@ function parseCampaignObjective(value: unknown): CampaignObjective | null {
   if (typeof phase !== 'string' || !(CAMPAIGN_PHASES as readonly string[]).includes(phase)) return null;
   if (typeof source !== 'string' || !(CAMPAIGN_SOURCES as readonly string[]).includes(source)) return null;
   if (typeof chosenTurn !== 'number' || !Number.isInteger(chosenTurn)) return null;
-  const { approach, liftLaunchedTurn, liftCancelledTurn, skippedTargetH3, skippedTurn } = row;
+  const { approach, liftLaunchedTurn, liftCancelledTurn, skippedTargetH3, skippedTurn, nearestUnitReach } = row;
   if (approach !== undefined && (typeof approach !== 'string' || !(CAMPAIGN_APPROACHES as readonly string[]).includes(approach))) return null;
   if (liftLaunchedTurn !== undefined && (typeof liftLaunchedTurn !== 'number' || !Number.isInteger(liftLaunchedTurn))) return null;
   if (liftCancelledTurn !== undefined && (typeof liftCancelledTurn !== 'number' || !Number.isInteger(liftCancelledTurn))) return null;
@@ -56,6 +56,7 @@ function parseCampaignObjective(value: unknown): CampaignObjective | null {
     ...(liftLaunchedTurn !== undefined ? { liftLaunchedTurn: liftLaunchedTurn as number } : {}),
     ...(liftCancelledTurn !== undefined ? { liftCancelledTurn: liftCancelledTurn as number } : {}),
     ...(skippedTargetH3 !== undefined ? { skippedTargetH3: skippedTargetH3 as string, skippedTurn: skippedTurn as number } : {}),
+    ...(nearestUnitReach === true ? { nearestUnitReach: true as const } : {}),
   };
 }
 

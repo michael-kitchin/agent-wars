@@ -327,6 +327,21 @@ test('with one enemy left the nearest-unit fallback also campaigns toward the ho
   assert.equal(chosen?.targetH3, '15:0');
 });
 
+test('an engine target chosen from the nearest unit is kept when half the force can reach another city', () => {
+  const cities = [city('9:0'), city('20:0')];
+  const landSteps = new Map([['9:0', 2], ['20:0', 10]]);
+  const first = resolve({ stored: null, turnNumber: 12, cities, landSteps, forceSteps: new Map() });
+  assert.equal(first?.targetH3, '9:0');
+  assert.equal(first?.nearestUnitReach, true);
+  const next = resolve({ stored: first, turnNumber: 13, cities, landSteps, forceSteps: new Map([['20:0', 10]]) });
+  assert.equal(next?.targetH3, '9:0');
+  assert.equal(next?.nearestUnitReach, true);
+  assert.equal(storedTargetForceSteps({ stored: first, landStepsFromForce: landSteps, forceLandStepsByCity: new Map() }), 2);
+  const fromForce = resolve({ stored: null, turnNumber: 12, cities, landSteps, forceSteps: new Map([['20:0', 10]]) });
+  assert.equal(fromForce?.targetH3, '20:0');
+  assert.equal(fromForce?.nearestUnitReach, undefined);
+});
+
 test('a stored engine target follows half the force, and a stored commander target keeps the nearest unit', () => {
   const landSteps = new Map([['L', 5], ['M', 5]]);
   const forceSteps = new Map([['M', 5]]);
