@@ -20,16 +20,17 @@ import {
   type AssignOrderParams,
   type StandingOrderRow,
 } from './standingOrdersShared';
+import { defendPostRouteProblem } from './standingOrdersDefendPost';
 import { expireAndUpdateStatus, generateOrdersForStandingOrders } from './standingOrdersGeneration';
 export { expireAndUpdateStatus, generateOrdersForStandingOrders };
 
 /**
- * Defines the `assignOrder` function shape (function assignOrder( playerId: string, unitId: string, order: AssignOrderParams, state: GameStateSnapshot, latLngByH3: Map<string, LatLng>, r).
-
- * Purpose: Supports maintainability by documenting why `assignOrder` exists.
- * When to use: Use per team conventions when this declaration is the correct extension point for the current task.
- * Expected outcome: Callers and maintainers can rely on the described behavior without reading the full implementation.
- * Exceptions: None.
+ * Stores one standing order for a unit after checking that the unit can carry it out.
+ *
+ * Purpose: Every standing order, from the model, an operation, or a knockout, is checked and written here, so a refused order never leaves a row behind.
+ * When to use: Through `executeStandingOrderActionForPlayer` with the `assign_order` tool.
+ * Expected outcome: An `ok` result with the stored order, and the order it replaced. A march or pursue needs a route. A defend post away from the unit needs a route the unit can walk back along, except for air units and land units aboard a ship. A patrol needs passable waypoints.
+ * Exceptions: None. A refused order returns `status: 'error'` with the reason and stores nothing.
  */
 function assignOrder(
   playerId: string,
@@ -126,9 +127,18 @@ function assignOrder(
   // Null and omitted both mean "defend the unit's own hex", matching `order.defendHex ?? unitLatLng` below.
   if (orderType === 'defend' && order.defendHex != null) {
     const post: unknown = order.defendHex;
-    const postH3 = isLatLngPair(post) ? resolveToH3(post[0], post[1]) : undefined;
+    if (!isLatLngPair(post)) {
+      return { status: 'error', error: 'Defend requires defendHex coordinates that resolve to an on-map cell.' };
+    }
+    const postH3 = resolveToH3(post[0], post[1]);
     if (!postH3 || !hexSet.has(postH3)) {
       return { status: 'error', error: 'Defend requires defendHex coordinates that resolve to an on-map cell.' };
+    }
+    // A post the unit cannot walk to would fail its walk-back every turn, as a march with no route fails here.
+    const routeProblem = defendPostRouteProblem({ unit, post, postH3, session: pathfindingSession });
+    if (routeProblem !== null) {
+      logDebug('standingOrders assignOrder: defend post out of reach', { playerId, unitId, postH3, routeProblem });
+      return { status: 'error', error: `Defend post is out of reach for this unit: ${routeProblem}` };
     }
   }
 

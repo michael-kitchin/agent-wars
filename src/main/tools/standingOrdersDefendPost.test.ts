@@ -3,7 +3,7 @@
  *
  * Purpose: An off-post defender must be briefed as walking back, and a defender already on its post must not look like it is moving.
  * When to use: `node dist/main/tools/standingOrdersDefendPost.test.js` after `npm run build:main`.
- * Expected outcome: Status, Next Move, Turns Remaining, and the stored route match the unit's place relative to its post.
+ * Expected outcome: Status, Next Move, Turns Remaining, and the stored route match the unit's place relative to its post. A post the unit cannot reach moves to the unit's own hex.
  * Exceptions: Assertion failures. A map with no receding enemy cell skips that case.
  */
 
@@ -15,7 +15,9 @@ import { cellToLatLng, gridDisk, gridDistance } from 'h3-js';
 import { strategicCellAt } from '../../shared/h3Resolutions';
 import { h3ToCode } from '../briefing/map/hexCodeTranslator';
 import { closeGameDatabaseForTests, dbGetOne, dbRun, getGameState, openGameDatabaseAtPathForTests, resetGameForNewMatch } from '../gameDb';
-import { getInjectionText, getStandingOrderForUnit } from './standingOrders';
+import { buildLatLngCoordinateMap } from '../mapData';
+import { findLandHexOffUnitLandMass } from '../testSupport/landMassFixtures';
+import { generateOrdersForStandingOrders, getInjectionText, getStandingOrderForUnit } from './standingOrders';
 import { moveDefendPostsToExplicitMoveDestinations } from './standingOrdersDefendPost';
 
 /**
@@ -442,8 +444,55 @@ function testAirDefenderKeepsItsPost(): void {
   }
 }
 
+/**
+ * A post on another land mass moves to the unit instead of staying blocked.
+ *
+ * Purpose: A defender with no route back used to be marked `blocked` and asked for a route every turn. The post now moves to the unit's own hex, so the unit holds and fires where it stands.
+ * When to use: Together with the off-post case.
+ * Expected outcome: Status `holding`, `{"turnsRemaining":0}`, a post that resolves to the unit's hex, and no movement order from standing-order generation.
+ * Exceptions: None. A map with no land hex on another land mass than the unit skips the case.
+ */
+function testUnreachablePostMovesToTheUnit(): void {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-defend-unreachable-'));
+  const dbPath = path.join(tempDir, 't.sqlite');
+  try {
+    openGameDatabaseAtPathForTests(dbPath);
+    resetGameForNewMatch();
+    const state = getGameState();
+    const unit = state.units.find((u) => u.player === 'opponent' && u.unitType === 'infantry');
+    assert.ok(unit, 'expected an opponent infantry unit');
+    const post = findLandHexOffUnitLandMass({ unitH3: unit.h3Index, hexes: state.hexes });
+    if (post === undefined) {
+      console.log('standingOrdersDefendPost: no land hex on another land mass; skipped unreachable-post case');
+      return;
+    }
+    const cells = briefingRowAfterDefendInsert(
+      unit.id,
+      post,
+      JSON.stringify({ type: 'defend', defendHex: cellToLatLng(post) }),
+      'en_route'
+    );
+    assert.strictEqual(cells[4], 'holding', cells.join(' | '));
+    const readRow = (): { status: string; params: string; computed_route: string | null } | undefined =>
+      dbGetOne('SELECT status, params, computed_route FROM standing_orders WHERE player_id = ? AND unit_id = ?', ['opponent', unit.id]);
+    const stored = readRow();
+    assert.ok(stored, 'expected the defend row to remain');
+    assert.strictEqual(stored.status, 'holding');
+    assert.deepStrictEqual(JSON.parse(stored.computed_route ?? '{}'), { turnsRemaining: 0 });
+    const newPost = JSON.parse(stored.params).defendHex as [number, number];
+    assert.strictEqual(strategicCellAt(newPost[0], newPost[1]), unit.h3Index);
+    const { latLngByH3, resolveToH3 } = buildLatLngCoordinateMap(state.hexes.map((hex) => hex.h3Index));
+    const generated = generateOrdersForStandingOrders('opponent', getGameState(), latLngByH3, resolveToH3);
+    assert.strictEqual(generated.movementOrders.some((order) => order.unitId === unit.id), false);
+    assert.strictEqual(readRow()?.status, 'holding');
+  } finally {
+    closeGameDatabaseForTests();
+  }
+}
+
 testOffPostDefendBriefsTheWalkBack();
 testOnPostDefendStoresNoNextStep();
+testUnreachablePostMovesToTheUnit();
 testMissingDefendPostIsLeftAlone();
 testRecedingWalkBackMarksAttention();
 testExplicitMoveOffPostMovesDefendPost();

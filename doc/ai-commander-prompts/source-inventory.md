@@ -258,7 +258,7 @@ The final orders call attaches the schema. It keeps the tool list and sends `too
   - `cancel_order` requires nothing beyond `action`.
   - `ranged_attack` has one row that requires `targetHexCode` and does not list `targetUnitId`, and one row that requires `targetUnitId` and does not list `targetHexCode`.
 
-  `order` on `assign_order` is itself a bare `anyOf`, one closed object per standing-order type. `march` requires `destination`, `defend` requires `defendHex`, `pursue` requires `targetUnitId`, `patrol` requires `waypoints`, and `hold_fire` requires `type` only. Each type branch still lists the other taught place and option keys so they are not stripped.
+  `order` on `assign_order` is itself a bare `anyOf`, one closed object per standing-order type. `march` requires `destination`, `defend` requires `defendHex`, `pursue` requires `targetUnitId`, `patrol` requires `waypoints`, and `hold_fire` requires `type` only. Each type branch still lists the other taught place and option keys so they are not stripped. The schema does not check reach: `assignOrder` refuses a `defend` post away from the unit when the unit has no route to it.
 
   An `airStrikes[]` item is a bare `anyOf` of two closed rows: one requires `targetType` and `targetHexCode`, the other requires `targetType` and `targetUnitId`. A `memoryUpdates[]` item is a bare `anyOf` of two closed rows, with no sibling `type` or `properties`. The write row requires `action`, `key`, `content`, and `tier`. The delete row requires `action` and `key` and does not list `content` or `tier`.
 

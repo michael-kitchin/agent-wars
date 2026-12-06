@@ -3,11 +3,13 @@
  *
  * Purpose: A defender off its post walks back. The briefing has to say so, and an explicit move can move the post.
  * When to use: `expireAndUpdateStatus` before a strategic briefing or standing-order generation, and after a validated model move.
- * Expected outcome: `holding` on the post, `en_route` with a route back, or `blocked` when no route exists. Air defenders are unchanged.
+ * Expected outcome: `holding` on the post, `en_route` with a route back, or `holding` on the unit's own hex when no route back exists, with the post moved there. Air defenders are unchanged.
  * Exceptions: A missing or unresolvable post is left as stored.
  */
 
+import { cellToLatLng } from 'h3-js';
 import { strategicCellAt } from '../../shared/h3Resolutions';
+import { isLandUnitType } from '../../shared/landUnitType';
 import { isLatLngPair } from '../../shared/latLngPair';
 import type { GameStateSnapshot } from '../../shared/ipcTypes';
 import { dbGetOne, dbRun, saveDatabase } from '../gameDb';
@@ -41,6 +43,34 @@ export function resolveDefendPostH3(row: StandingOrderRow): string | undefined {
 }
 
 /**
+ * Says why a unit cannot walk to a defend post, or null when it can.
+ *
+ * Purpose: A defender off its post walks back every turn. A post the unit can never reach would fail that route every turn, so the order is refused when it is given.
+ * When to use: `assignOrder`, for a defend post that is on the map. The route options match the walk-back in `refreshDefendPostProgress`, so a post that passes here can be walked back to.
+ * Expected outcome: Null for an air unit, for a land unit aboard a ship, for a unit already on the post, and whenever the route planner answers `ok`. An `ok` answer with an empty path means the unit is already as close as it can get, such as a ship on the water nearest a land post; the walk-back then moves the post to the unit. Otherwise the route planner's error text.
+ * Exceptions: None. Nothing is stored and nothing is logged beyond a trace line; the caller logs a refusal.
+ */
+export function defendPostRouteProblem(args: {
+  readonly unit: GameStateSnapshot['units'][number];
+  readonly post: readonly [number, number];
+  readonly postH3: string;
+  readonly session: PathfindingSession;
+}): string | null {
+  logTrace('standingOrdersDefendPost defendPostRouteProblem', { unitId: args.unit.id, postH3: args.postH3 });
+  // Air units hold station, and cargo aboard a ship holds until it lands, so neither ever walks back.
+  if (args.unit.unitType === 'air') return null;
+  if (isLandUnitType(args.unit.unitType) && args.unit.embarkedOnCarrierUnitId) return null;
+  if (args.unit.h3Index === args.postH3) return null;
+  const routeResult = executePlanRouteWithSession(
+    args.unit.id,
+    [args.post[0], args.post[1]],
+    { avoidEnemies: false },
+    args.session
+  );
+  return routeResult.status === 'ok' ? null : routeResult.error;
+}
+
+/**
  * Writes a defend order's status and route without saving the database.
  *
  * Purpose: `expireAndUpdateStatus` saves once after every row, so each defend write must not save on its own.
@@ -65,8 +95,8 @@ function writeDefendProgress(
  *
  * Purpose: An off-post defender is walked back every turn. The stored status and next step have to say that before the briefing is built.
  * When to use: `expireAndUpdateStatus` for each defend row. Air units hold station and are not rewritten.
- * Expected outcome: On the post, `holding` and `{"turnsRemaining":0}` with no next step. Off the post with a route, `en_route` and a full route payload. Off the post with no route, `blocked` and `{"turnsRemaining":0}`. A missing post, or one that is not a pair of numbers, is left unchanged.
- * Exceptions: None. A route error is stored as `blocked` and logged.
+ * Expected outcome: On the post, `holding` and `{"turnsRemaining":0}` with no next step. Off the post with a route, `en_route` and a full route payload. Off the post with no route, or with an empty path because the unit is already as close as it can get, the post moves to the center of the unit's own hex, and the row is `holding` with `{"turnsRemaining":0}`, so the unit holds and fires where it stands. A missing post, or one that is not a pair of numbers, is left unchanged.
+ * Exceptions: None. A route error is logged, and the post it came from is replaced.
  */
 export function refreshDefendPostProgress(args: {
   readonly playerId: string;
@@ -103,13 +133,22 @@ export function refreshDefendPostProgress(args: {
     );
     return;
   }
+  // No route back, so the post is moved to the unit. Keeping it would repeat the failed route every turn.
   const error = routeResult.status === 'error' ? routeResult.error : 'empty path';
-  logDebug('standingOrdersDefendPost refreshDefendPostProgress: no route back', {
+  const [lat, lng] = cellToLatLng(args.unit.h3Index);
+  const params = parseOrderParams(args.row);
+  params.defendHex = [lat, lng];
+  dbRun(
+    'UPDATE standing_orders SET params = ?, status = ?, computed_route = ? WHERE player_id = ? AND unit_id = ?',
+    [JSON.stringify(params), 'holding', JSON.stringify({ turnsRemaining: 0 }), args.playerId, args.row.unit_id]
+  );
+  logDebug('standingOrdersDefendPost refreshDefendPostProgress: no route back, post moved to the unit', {
     playerId: args.playerId,
     unitId: args.row.unit_id,
+    oldPost: postH3,
+    newPost: args.unit.h3Index,
     error,
   });
-  writeDefendProgress(args.playerId, args.row.unit_id, 'blocked', { turnsRemaining: 0 });
 }
 
 /**

@@ -25,6 +25,7 @@ import { getSideAgreement, insertSideAgreement } from '../gameDb/sideAgreementSt
 import { writeSeatKnockout } from '../gameDb/seatRosterStore';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { withSeatedTempGameDb } from '../testSupport/withSeatedTempGameDb';
+import { strategicCellAt } from '../../shared/h3Resolutions';
 import { applyKnockout } from './knockoutConsequences';
 import { threeGroupMap } from '../testSupport/scenarioFixtures';
 
@@ -160,14 +161,18 @@ test('a knocked-out seat becomes neutral garrisons and loses its private rows', 
       0
     );
     for (const id of beforeIds) {
-      const owner = dbGetOne<{ player: string }>('SELECT player FROM units WHERE id = ?', [id]);
+      const owner = dbGetOne<{ player: string; h3_index: string }>('SELECT player, h3_index FROM units WHERE id = ?', [id]);
       assert.equal(owner?.player, NEUTRAL_OWNER_ID);
-      const order = dbGetOne<{ player_id: string; order_type: string }>(
-        'SELECT player_id, order_type FROM standing_orders WHERE unit_id = ?',
+      const order = dbGetOne<{ player_id: string; order_type: string; params: string }>(
+        'SELECT player_id, order_type, params FROM standing_orders WHERE unit_id = ?',
         [id]
       );
       assert.equal(order?.player_id, NEUTRAL_OWNER_ID);
       assert.equal(order?.order_type, 'defend');
+      // The garrison defends the hex it stands on, not a post its old side gave it.
+      const post = JSON.parse(order?.params ?? '{}').defendHex as [number, number] | undefined;
+      assert.ok(post, `expected a defend post for ${id}`);
+      assert.equal(strategicCellAt(post[0], post[1]), owner?.h3_index, id);
     }
   });
 });

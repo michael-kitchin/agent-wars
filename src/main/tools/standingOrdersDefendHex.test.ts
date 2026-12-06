@@ -1,9 +1,9 @@
 /**
- * A defend post must be a coordinate pair on the map.
+ * A defend post must be a coordinate pair on the map, and one the unit can walk to.
  *
  * Purpose: A model reply once stored a defend post as text, and the next standing-order pass threw inside the route planner, failing that commander's whole consult.
  * When to use: `npm run build:main`, then `node dist/main/tools/standingOrdersDefendHex.test.js`.
- * Expected outcome: Text, NaN, numbers given as text, or a single number is refused when assigned, while a null or omitted post defends the unit's own hex. A text or numbers-as-text post already stored in a save is skipped without throwing: the unit is given no move, no route back is stored, and the briefing shows no post hex.
+ * Expected outcome: Text, NaN, numbers given as text, or a single number is refused when assigned, while a null or omitted post defends the unit's own hex. A post on another land mass is refused with no row stored, and a neighbouring land hex is accepted. A ship's inland post is accepted, because the route planner sends a ship to the nearest coast, as the walk-back does. So is a land post when the ship already stands on the water nearest it. A text or numbers-as-text post already stored in a save is skipped without throwing: the unit is given no move, no route back is stored, and the briefing shows no post hex.
  * Exceptions: None. Each case closes its temporary match.
  */
 
@@ -12,9 +12,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
-import { cellToLatLng, latLngToCell } from 'h3-js';
+import { cellToLatLng, gridDisk, latLngToCell } from 'h3-js';
 import { closeGameDatabaseForTests, dbGetOne, dbRun, getGameState, openGameDatabaseAtPathForTests, resetGameForNewMatch } from '../gameDb';
 import { buildLatLngCoordinateMap } from '../mapData';
+import { findLandHexOffUnitLandMass } from '../testSupport/landMassFixtures';
+import { createPathfindingSession, executePlanRouteWithSession } from './pathfinding';
 import { executeStandingOrderActionForPlayer, generateOrdersForStandingOrders, getInjectionText } from './standingOrders';
 
 type LatLngPair = [number, number];
@@ -93,6 +95,120 @@ test('a defend post on the unit, null, or omitted, is still accepted', () => {
       assert.notEqual(result.status, 'error', JSON.stringify(result));
       assert.equal(storedOrderType(unitId), 'defend');
     }
+  });
+});
+
+const OUT_OF_REACH_PREFIX = 'Defend post is out of reach for this unit: ';
+
+test('a defend post on another land mass is refused and stores nothing', (t) => {
+  withMatch(({ unitId, unitH3, latLngByH3, resolveToH3 }) => {
+    const state = getGameState();
+    const post = findLandHexOffUnitLandMass({ unitH3, hexes: state.hexes });
+    if (post === undefined) {
+      t.skip('no land hex on another land mass than the unit');
+      return;
+    }
+    const result = executeStandingOrderActionForPlayer(
+      'opponent',
+      'assign_order',
+      { unitId, order: { type: 'defend', defendHex: cellToLatLng(post) } },
+      state,
+      latLngByH3,
+      resolveToH3
+    );
+    assert.equal(result.status, 'error', JSON.stringify(result));
+    assert.ok(String(result.error).startsWith(OUT_OF_REACH_PREFIX), String(result.error));
+    assert.equal(storedOrderType(unitId), undefined);
+  });
+});
+
+test('a defend post the unit can walk to is still accepted', (t) => {
+  withMatch(({ unitId, unitH3, latLngByH3, resolveToH3 }) => {
+    const state = getGameState();
+    const post = gridDisk(unitH3, 1).find(
+      (h3) => h3 !== unitH3 && state.hexes.some((hex) => hex.h3Index === h3 && hex.terrain !== 'water')
+    );
+    if (post === undefined) {
+      t.skip('no land neighbour for the defend post');
+      return;
+    }
+    const result = executeStandingOrderActionForPlayer(
+      'opponent',
+      'assign_order',
+      { unitId, order: { type: 'defend', defendHex: cellToLatLng(post) } },
+      state,
+      latLngByH3,
+      resolveToH3
+    );
+    assert.notEqual(result.status, 'error', JSON.stringify(result));
+    assert.equal(storedOrderType(unitId), 'defend');
+  });
+});
+
+test("a ship's inland defend post is accepted, because the route planner sends it to the nearest coast", (t) => {
+  withMatch(({ latLngByH3, resolveToH3 }) => {
+    const state = getGameState();
+    const ship = state.units.find((unit) => unit.player === 'opponent' && unit.unitType === 'naval');
+    if (!ship) {
+      t.skip('no opponent ship');
+      return;
+    }
+    const dry = new Set(state.hexes.filter((hex) => hex.terrain !== 'water').map((hex) => hex.h3Index));
+    const nearShip = new Set(gridDisk(ship.h3Index, 1));
+    const post = [...dry]
+      .filter((h3) => !nearShip.has(h3) && gridDisk(h3, 1).every((neighbour) => dry.has(neighbour)))
+      .sort()[0];
+    if (post === undefined) {
+      t.skip('no inland hex at least two rings from the ship');
+      return;
+    }
+    const result = executeStandingOrderActionForPlayer(
+      'opponent',
+      'assign_order',
+      { unitId: ship.id, order: { type: 'defend', defendHex: cellToLatLng(post) } },
+      state,
+      latLngByH3,
+      resolveToH3
+    );
+    assert.notEqual(result.status, 'error', JSON.stringify(result));
+    assert.equal(storedOrderType(ship.id), 'defend');
+  });
+});
+
+test("a ship's land post it is already as close to as it can get is accepted", (t) => {
+  withMatch(({ latLngByH3, resolveToH3 }) => {
+    const state = getGameState();
+    const session = createPathfindingSession(state, latLngByH3, resolveToH3);
+    const onMap = new Set(state.hexes.map((hex) => hex.h3Index));
+    // The route planner sends a ship toward land to the nearest water, and reports an empty path when the ship is already there.
+    // Any side's ship will do: assign_order checks every side the same way.
+    const pair = state.units
+      .filter((unit) => unit.unitType === 'naval')
+      .flatMap((ship) => gridDisk(ship.h3Index, 3)
+        .filter((h3) => h3 !== ship.h3Index && onMap.has(h3))
+        .map((post) => ({ ship, post })))
+      .find(({ ship, post }) => {
+        const route = executePlanRouteWithSession(ship.id, latLngByH3.get(post)!, { avoidEnemies: false }, session);
+        return route.status === 'ok' && route.path.length === 0;
+      });
+    if (pair === undefined) {
+      t.skip('no ship already as close as it can get to a hex within three rings');
+      return;
+    }
+    const result = executeStandingOrderActionForPlayer(
+      pair.ship.player,
+      'assign_order',
+      { unitId: pair.ship.id, order: { type: 'defend', defendHex: latLngByH3.get(pair.post) } },
+      state,
+      latLngByH3,
+      resolveToH3
+    );
+    assert.notEqual(result.status, 'error', JSON.stringify(result));
+    const stored = dbGetOne<{ order_type: string }>(
+      'SELECT order_type FROM standing_orders WHERE player_id = ? AND unit_id = ?',
+      [pair.ship.player, pair.ship.id]
+    );
+    assert.equal(stored?.order_type, 'defend');
   });
 });
 
