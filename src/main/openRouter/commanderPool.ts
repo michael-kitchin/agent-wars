@@ -11,7 +11,6 @@ import { AI_CONSULTATION_WAIT_TIMEOUT_MS, AI_CONSULTATION_WALL_CLOCK_MS, AI_TALK
 import type { CommanderAbsenceReason, CommanderDispatch, CommanderPoolSnapshot, CommanderStatus } from '../../shared/commanderStatus';
 import { isAiSeatId, isNeutralOwnerId, type AiSeatId } from '../../shared/seatIds';
 import { AI_SEAT_KIND, type SeatRecord } from '../../shared/seatRoster';
-import type { TacticalOpponentPlanPayload } from '../../shared/ipc/consultationPushTypes';
 import { tacticalDraftAlreadyDecided } from '../../shared/ipc/tacticalOpponentPlanMerge';
 import type { ModelCallCancelReason } from '../../shared/ipc/modelCallCancelTypes';
 import type { TacticalBattleSnapshot } from '../../shared/tacticalBattleTypes';
@@ -44,6 +43,9 @@ import {
   type CommanderConsultRequest,
 } from './commanderPoolSupport';
 import { openCommanderTalkRoundAt } from './commanderPoolRounds';
+import { tacticalDrafts } from './tacticalDraftStore';
+
+export { takeTacticalDraft } from './tacticalDraftStore';
 import type { TalkRound } from './talk/talkRound';
 
 /**
@@ -190,16 +192,6 @@ const entries = new Map<AiSeatId, PoolSeat>();
  * Exceptions: None.
  */
 const dispatches: CommanderDispatch[] = [];
-
-/**
- * Tactical plans keyed by seat id and battle id.
- *
- * Purpose: A battle consult must not write strategic pending orders.
- * When to use: `takeTacticalDraft`.
- * Expected outcome: `takeTacticalDraft` removes the plan.
- * Exceptions: None.
- */
-const tacticalDrafts = new Map<string, TacticalOpponentPlanPayload>();
 
 /**
  * Waiters told when a seat leaves `planning`.
@@ -361,21 +353,6 @@ export function startTacticalPlanning(battle: TacticalBattleSnapshot): void {
     }
     launch(seatId, 'tactical', battle, turnNumber, undefined, talkRound);
   }
-}
-
-/**
- * Removes and returns the tactical plan for one seat and battle.
- *
- * Purpose: Tactical Ready consumes the buffered plan once.
- * When to use: When a battle commit has no draft of its own.
- * Expected outcome: The plan, or null when this seat and battle have none. A second take returns null.
- * Exceptions: None.
- */
-export function takeTacticalDraft(seatId: AiSeatId, battleId: string): TacticalOpponentPlanPayload | null {
-  const plan = tacticalDrafts.get(tacticalDraftKey(seatId, battleId)) ?? null;
-  if (plan) tacticalDrafts.delete(tacticalDraftKey(seatId, battleId));
-  logTrace('commanderPool takeTacticalDraft', { seatId, battleId, found: plan !== null });
-  return plan;
 }
 
 /**

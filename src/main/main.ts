@@ -77,6 +77,8 @@ import {
   TOOL_GROUP_REGISTRY,
 } from './openRouter/openRouter';
 import { logDebug, logError } from './logger';
+import { currentStepKey } from './recorder/recorderStepKey';
+import { runWithResolutionDetail } from './recorder/resolutionDetailRecording';
 import { claimSingleInstanceLock } from './singleInstanceLock';
 import { applyUserDataDirOverride } from './userDataDirOverride';
 import {
@@ -415,14 +417,26 @@ function registerIpcHandlers(): void {
     if (typeof payload?.enclosingStrategicH3Index !== 'string') {
       return { success: false, reason: 'Invalid tactical start payload.' };
     }
-    return startTacticalBattleForEnclosingHex(payload.enclosingStrategicH3Index);
+    const enclosingStrategicH3Index = payload.enclosingStrategicH3Index;
+    return runWithResolutionDetail({
+      kind: 'battleStart',
+      step: currentStepKey(),
+      context: { enclosingStrategicH3Index },
+      succeeded: (result) => result.success,
+      work: () => startTacticalBattleForEnclosingHex(enclosingStrategicH3Index),
+    });
   }));
   ipcMain.handle(IPC_GAME.endTacticalBattle, () => withAutoSaveAfter(() => {
     stopModelWork('battle_exit', sendActivityLog);
     clearDeferredPlaybackConsultPending();
-    const destroyedParents = getActiveTacticalBattleSnapshot()?.leadPartyId != null
-      ? endTacticalBattleSessionForTwoPartyVoluntaryExit()
-      : endTacticalBattleSessionForHumanVoluntaryExitBailout();
+    const twoParty = getActiveTacticalBattleSnapshot()?.leadPartyId != null;
+    const destroyedParents = runWithResolutionDetail({
+      kind: 'battleExit',
+      step: currentStepKey(),
+      succeeded: () => true,
+      work: () =>
+        twoParty ? endTacticalBattleSessionForTwoPartyVoluntaryExit() : endTacticalBattleSessionForHumanVoluntaryExitBailout(),
+    });
     return { success: true as const, destroyedParents };
   }));
   const sharedReadyConsultationDeps = buildSharedHumanReadyConsultationDeps(requestOrdersWithLog);

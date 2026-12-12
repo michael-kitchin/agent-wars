@@ -20,6 +20,7 @@ import { getMatchGeneration } from '../../matchGeneration';
 import { readSideAgreementAvailability } from '../../sideAgreements/sideAgreementAvailability';
 import { persistTalkAgreements } from '../../sideAgreements/sideAgreementTalkPersistence';
 import { recordSideMessageSent, recordSideStanceDeclared } from '../../recorder/matchRecordingEvents';
+import { runWithResolutionDetail } from '../../recorder/resolutionDetailRecording';
 import { AI_SEAT_IDS, isSeatId, type AiSeatId } from '../../../shared/seatIds';
 import { isSeatActive } from '../../../shared/seatRoster';
 import type { StepKey } from '../../../shared/matchRecording';
@@ -113,7 +114,14 @@ export function persistTalkRound(
           }
           if (step.scope === 'strategic' && agreementsStored) {
             const outcome = result.reply.agreements.length > 0
-              ? persistTalkAgreements({ seatId, step, agreements: result.reply.agreements, activeSeatIds: active, limits })
+              ? runWithResolutionDetail({
+                  kind: 'agreementLimits',
+                  step,
+                  seatId,
+                  succeeded: () => true,
+                  work: () =>
+                    persistTalkAgreements({ seatId, step, agreements: result.reply.agreements, activeSeatIds: active, limits }),
+                })
               : null;
             writeSideAgreementLimitNote(gameDbOps, seatId, { turnNumber: step.turnNumber, entries: outcome?.notRecorded ?? [] });
           }

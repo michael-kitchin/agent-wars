@@ -19,6 +19,8 @@ import { readActiveHumanSeatId } from '../gameDb/seatRosterStore';
 import { sendStagedHumanSideMessages } from '../sideMessages/humanSideMessages';
 import { battleHasPartySeat } from '../tacticalBattle/opposingParty';
 import { currentStepKey } from '../recorder/recorderStepKey';
+import { runWithResolutionDetail } from '../recorder/resolutionDetailRecording';
+import { listTacticalDrafts } from '../openRouter/tacticalDraftStore';
 import { parseHumanTacticalCommitPayload } from '../ipcPayloadGuards';
 import { IPC_GAME } from '../../shared/ipc/channels';
 import { withAutoSaveAfter } from './saveLoadIpcHandler';
@@ -77,7 +79,18 @@ export function registerTacticalCommitIpcHandler(ipcMain: Pick<IpcMain, 'handle'
       embarkOrders: v.embarkOrders,
       opponentTacticalDraft: v.opponentTacticalDraft,
     };
-    const result = commitHumanTacticalDraftOrders(orders);
+    const result = runWithResolutionDetail({
+      kind: 'tacticalBeat',
+      step: beatStep,
+      context: {
+        battleId: preBattle?.battleId ?? null,
+        leadPartyId: preBattle?.leadPartyId ?? null,
+        opposingPartyId: preBattle?.opposingPartyId ?? null,
+        storedDrafts: preBattle ? listTacticalDrafts(preBattle.battleId) : [],
+      },
+      succeeded: (outcome) => outcome.success,
+      work: () => commitHumanTacticalDraftOrders(orders),
+    });
     if (result.success && beatStep && result.tacticalResolutionPlayback) {
       recordTacticalBeat({
         step: beatStep,

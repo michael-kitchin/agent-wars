@@ -19,6 +19,8 @@ import { resetCommanderPool } from '../openRouter/commanderPool';
 import { storeNewMatchCommanderKeys } from '../openRouter/commanderKeyMemory';
 import { loadKey, applyAppWideCommanderToLegacySeat } from '../openRouter/openRouter';
 import { logDebug } from '../logger';
+import { runWithResolutionDetail } from '../recorder/resolutionDetailRecording';
+import { strategicStep } from '../../shared/matchRecording';
 import { getHumanNickname, setHumanNickname } from '../humanNickname';
 import { HUMAN_NICKNAME_DEFAULT, normalizeSideNickname } from '../../shared/sideNicknames';
 import { aiOnlyBeatLimitForRequest } from '../../shared/aiOnlyBeatLimit';
@@ -101,24 +103,31 @@ export function registerNewGameIpcHandler(ipcMain: Pick<IpcMain, 'handle'>, deps
       aiMessages: payload?.aiMessages ?? null,
       humanNicknameLength: humanNickname.length,
     });
-    resetGameForNewMatch({
-      fogOfWarEnabled,
-      gameSize,
-      originBonusLevel,
-      terrainBonusLevel,
-      weatherBonusLevel,
-      techBonusLevel,
-      startMonth,
-      gameMapId: payload?.gameMapId,
-      seats: payload?.seats,
-      turnLimit: payload?.turnLimit,
-      victoryRule: payload?.victoryRule,
-      aiOnlyBattles: payload?.aiOnlyBattles,
-      sideAgreementOptions: payload?.sideAgreementOptions,
-      aiOnlyBeatLimit,
-      sightCues: payload?.sightCues,
-      aiMessages: payload?.aiMessages,
-      humanNickname,
+    // The draws are written after the reset, because the reset clears the history.
+    runWithResolutionDetail({
+      kind: 'newGame',
+      step: strategicStep(1),
+      succeeded: () => true,
+      work: () =>
+        resetGameForNewMatch({
+          fogOfWarEnabled,
+          gameSize,
+          originBonusLevel,
+          terrainBonusLevel,
+          weatherBonusLevel,
+          techBonusLevel,
+          startMonth,
+          gameMapId: payload?.gameMapId,
+          seats: payload?.seats,
+          turnLimit: payload?.turnLimit,
+          victoryRule: payload?.victoryRule,
+          aiOnlyBattles: payload?.aiOnlyBattles,
+          sideAgreementOptions: payload?.sideAgreementOptions,
+          aiOnlyBeatLimit,
+          sightCues: payload?.sightCues,
+          aiMessages: payload?.aiMessages,
+          humanNickname,
+        }),
     });
     forgetAutoSaveTurnKey();
     storeNewMatchCommanderKeys(

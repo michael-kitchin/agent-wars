@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strategicStep } from '../../shared/matchRecording';
-import { getGameState, setAiPendingOrders } from '../gameDb';
+import { getGameState, resetGameForNewMatch, setAiPendingOrders } from '../gameDb';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { MACHINE_LOCAL_CONFIG_KEYS } from '../gameDb/machineLocalConfigKeys';
@@ -204,4 +204,53 @@ test('Ready records the gathering input and the turn input before the committed 
       assert.equal(pendingRows(byKind.get('strategicTurn')!), 0);
     })
   );
+});
+
+test('a new match writes draws and no input, and the draws survive the reset', () => {
+  forgetTurnOwnershipForTests();
+  withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', () => {
+    withSeatedTempGameDb('aw-detail-newgame-', matchOptions(), () => {
+      const regions = largestHomeRegions(3);
+      const random = { modelId: null, reasoningEffort: null, providerSort: 'throughput', doctrineChoice: 'random', nickname: '' } as const;
+      runWithResolutionDetail({
+        kind: 'newGame',
+        step: strategicStep(1),
+        succeeded: () => true,
+        work: () =>
+          resetGameForNewMatch({
+            gameMapId: 'global',
+            seats: [
+              { kind: 'human', homeRegion: regions[0] },
+              { kind: 'ai', homeRegion: regions[1], commander: random as never },
+              { kind: 'ai', homeRegion: regions[2] },
+            ],
+          }),
+      });
+      const events = detailEvents();
+      assert.deepEqual(events.map((e) => e.type), ['random_draws']);
+      const purposes = (events[0]!.payload.streams as { purpose: string }[]).map((stream) => stream.purpose);
+      assert.ok(purposes.includes('gameSeed'));
+      assert.ok(purposes.includes('doctrine'));
+    });
+  });
+});
+
+test('agreement limits write nothing without a draw, and one row with the seat when there is one', () => {
+  forgetTurnOwnershipForTests();
+  withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', () => {
+    withSeatedTempGameDb('aw-detail-agreements-', matchOptions(), () => {
+      const step = strategicStep(2);
+      runWithResolutionDetail({ kind: 'agreementLimits', step, seatId: 'opponent', succeeded: () => true, work: () => 1 });
+      assert.equal(detailEvents().length, 0);
+      runWithResolutionDetail({
+        kind: 'agreementLimits',
+        step,
+        seatId: 'opponent',
+        succeeded: () => true,
+        work: () => createSeededRng(4, { purpose: 'agreementLimits' })(),
+      });
+      const events = detailEvents();
+      assert.deepEqual(events.map((e) => [e.type, e.payload.seatId, e.payload.kind]), [['random_draws', 'opponent', 'agreementLimits']]);
+    });
+  });
 });
