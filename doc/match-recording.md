@@ -163,6 +163,47 @@ Combat evidence is read from both `strategic_resolution` and `tactical_resolutio
 
 The elapsed time includes any time the app sat idle, so a pilot run should be played without pauses. The consult wall-clock total adds overlapping consults, so it is not elapsed time. Talk cost and orders cost are the `costUsd` sums on the stage rows. Subtracting one run's orders row from the other's stays a human step.
 
+## What a Turn's Outcome Depends On
+
+A recorded turn should hold everything its outcome depends on. This table lists each input that the rules documents and the code show, and where a reader finds it. The check was made by reading `combat-rules-v3.md`, `hybrid-ai.md`, `ai-tools.md`, and `commander-messages.md` against `src/main/`, so a new input of this kind belongs here.
+
+| Input | Where It Is Recorded | Notes |
+|---|---|---|
+| Units, control, production, treasury, infrastructure, weather settings, match options | `resolution_input` `tables` | The classified tables of a frame, plus `turn_notes_history`, `side_messages`, and `commander_propaganda`. The machine-local `game_config` rows (keys, nickname) are left out. |
+| Terrain | The recording's `static` line, plus the generated packs of the same version | The `hexes` table is written once. Cell-level terrain, roads, rail, and weather come from the generated packs that ship with the version named by `match_started`. |
+| Weather | The weather options (`game_config`) in `tables`, plus the climate pack | `weatherMatch.ts` reads the climate pack for the hex and the turn, using the match's starting month. The month the player chose is an option, so `game_config` holds it. |
+| Human orders | `orders_committed`, and the pending tables in `resolution_input` | The pending tables are cleared by resolution, so `orders_committed` copies them first. |
+| AI orders, including standing orders and operations | `orders_committed` per owner. What they were built from is the `resolution_input` of kind `orderGathering` | Standing orders and operation state are tables, so the input holds them as they were before gathering changed them. Compare only the seats in `context.seatsWithStoredPlan`, because a commander that was still planning can store orders during the wait. |
+| The melee decision | `resolution_input` `context`, kind `meleeDecision` | `pendingMeleeIntercept` is memory only, and the first part of the turn rebuilds it. The `strategicTurn` input that comes before the pause holds everything it was built from. |
+| Battle orders from the player | `tactical_orders_committed` | |
+| Battle orders from commanders | `resolution_input` `context.storedDrafts`, or the player's payload | `tacticalDrafts` is memory only. The drafts are copied before the commit consumes them. |
+| Previous hexes, for battle entry sides | `strategicPreviousHexes` | Memory only. Written with each input. |
+| Random draws | `random_draws` | Every generator of the match goes through `createSeededRng` or `createUnseededRandom`. The only `Math.random` calls left are the retry delays of `malformedCompletionRetry.ts` and `openRouterChatTransport.ts`, which do not change a result. |
+| Choices made from a hash of the match seed, such as which AI-only battle is offered, where a unit is born, where a fortification goes, mercenary hires and desertions | Not draws. Derived from `game_seed` and the state | `game_seed` is a `game_config` row, so it is in every input. The hire shuffle and the desertion pick (`mercenaryTurnStep.ts`) hash `game_seed`, the turn, and the seat. |
+| Opening positions in a battle | `random_draws`, kind `battleStart`, and the next frame | The seed comes from the battle id, which contains `Date.now()` (`startTacticalBattleForEnclosingHex`). The id is in the saved battle snapshot, and the draws are recorded, so the positions can be checked without the clock. |
+| The active battle | `game_config` in `tables` | `writeTacticalBattleSnapshotToGameConfig` runs in `commitActiveTacticalBattle` on every change, so the saved copy is current when an input is read. |
+| Callback stash and transport baseline | `game_config` in `tables` | Written when the battle starts (`stashOpponentCallbackSubscriptionsForTacticalBattle`, `captureTacticalTransportBaselineForParentUnitIds`) and removed when it ends. Both copy the memory value, so an input read during a battle holds them. |
+| Hold-automatic-fire picks (`stagedPicks`) | Result: the saved plan picks in `game_config`. Source: the commander's reply in `consultation_exchange` | The staged map is filled while a reply is merged and saved only when the plan is stored, so it only decides which rows a later list change re-aims. |
+| What a briefing was built from | `consultation_exchange` `stateAtStart` | Taken before the consult changes any stored state. |
+| Briefing text and reply | `consultation_exchange` `requests` | The body is the one actually sent, so the model's settings, the cache mark, and the token limit are in it. |
+| Model capability and credit limits | `consultation_exchange` `settings` | `openRouterModelCapabilities.ts` (rejected schema, tool choice, and cache mark sets) and `openRouterCreditLimits.ts` (`sessionAffordableMaxTokens`) change the request body, so the sent body shows their effect. A consult skipped because credits ran out writes no exchange. |
+| The attack mix a callback trigger compares with (`lastAttackMixBySeat`) | Not recorded | It only decides whether a commander is consulted, and the consultations themselves are recorded. |
+| Statistics carry-over (`spentMissiles`, `turnDifferences`, `destroyedBattleParents`) | Not recorded | They feed the statistics events and the battle popup. No rule reads them. A missile launch is also in the `units` rows before and after, and in `losses_attributed`. |
+| Time limits | Not recorded, see below | |
+
+### Time Limits
+
+A limit that reads the clock can make a result depend on the machine's speed. Each `Date.now()` and `performance.now()` in `src/main/` was checked.
+
+- The tool loop's wall clock (`REQUEST_ORDERS_MAX_WALL_CLOCK_MS`) and the model timeouts decide whether a commander's reply arrives in time. A late reply is not an engine calculation. What the commander returned, or that it failed, is in `orders_committed` and in `consultation_exchange`, so a replay starts from that result and never from the clock.
+- The march preview's budget (`MAX_NEARBY_FALLBACK_BUDGET_MS`, 20 ms, in `humanMarchPreviewGroundRoute.ts`) can cut off the search for a nearby hex, so the preview the player sees can differ between machines. The preview changes nothing in the match. The order the player then sends is what resolves, and `orders_committed` holds it.
+- Resolution, pathfinding, and the AI engine have no time limit. `lastTouchedAtMs` in `pathfindingStateful.ts` is stored but never read, and the cache evicts by insertion order. The `Date.now()` calls that remain only time log lines and ids.
+
+### Known Gaps
+
+- The weather and terrain packs are not copied into the recording. A replay needs the pack of the version named by `match_started`.
+- A commander that finished planning during the wait can have stored a plan after `orderGathering` was read. The input lists those seats in `context.seatsWithStoredPlan`.
+
 ## What is derived, not stored
 
 A frame is the tables. These are not their own events, because a later reader gets them by comparing frames or by reading the resolution payload: captures, production, treasury, knockouts, and the start and end of a battle. A unit's disappearance is found by comparing frames. Who destroyed it is the `losses_attributed` event. Per-turn counts read from the live match at each strategic step, such as upkeep and production capacity, are the `side_statistics` event, described in [match-statistics.md](match-statistics.md). Upkeep comes from `readMercenaryFunds`. Production capacity is a SQL sum in `sideStatisticsRead.ts` that follows the top bar's rule.
