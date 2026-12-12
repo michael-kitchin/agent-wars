@@ -24,6 +24,11 @@ import { buildReadyPlaybackMoves } from './ipc/readyPlaybackMoves';
 import { gameDbOps } from './gameDb/dbConnection';
 import { readHumanOrderTables } from './recorder/matchFrameCapture';
 import { recordStepBoundary } from './recorder/matchRecorder';
+import {
+  captureResolutionInput,
+  recordResolutionInput,
+  runWithResolutionDetail,
+} from './recorder/resolutionDetailRecording';
 import { currentStepKey } from './recorder/recorderStepKey';
 import { recordStrategicOrders, recordStrategicResolution } from './recorder/matchRecordingEvents';
 import { readyResultForReplay, recordReplayViewsIfNeeded, recordResolutionView } from './replay/replayRecording';
@@ -214,6 +219,10 @@ export async function handleGameReady(
 
   // A stored row is a consultation. Standing orders leave no row. Read before gather clears the rows.
   const seatsWithStoredPlan = new Set(AI_SEAT_IDS.filter((seatId) => getAiPendingOrders(seatId) != null));
+  // Gathering empties the stored rows and updates standing orders, so read the state now and write it only if the turn succeeds.
+  const orderGatheringInput = captureResolutionInput('orderGathering', strategicStep(state.turnNumber), {
+    seatsWithStoredPlan: [...seatsWithStoredPlan],
+  });
   const ordersByOwner = await gatherCommanderOrdersForReady({
     useEventDriven: useEventDrivenConsultation,
     turnNumber: state.turnNumber,
@@ -250,10 +259,16 @@ export async function handleGameReady(
   }
   const resolvedStep = strategicStep(state.turnNumber);
   const humanOrderTables = readHumanOrderTables(gameDbOps);
-  const readyResult = deps.ready(ordersByOwner);
+  const readyResult = runWithResolutionDetail({
+    kind: 'strategicTurn',
+    step: resolvedStep,
+    succeeded: (result) => result.success,
+    work: () => deps.ready(ordersByOwner),
+  });
   if (!readyResult.success) {
     return { success: false, reason: readyResult.reason };
   }
+  recordResolutionInput(orderGatheringInput);
   recordStrategicOrders({ step: resolvedStep, humanOrderTables, ordersByOwner });
   sendStagedHumanSideMessages(resolvedStep);
   if (readyResult.awaitingMeleeDecision) {

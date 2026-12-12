@@ -50,6 +50,16 @@ const HUMAN_ORDER_TABLES = [
 ] as const;
 
 /**
+ * The growing log tables that a frame leaves out and a briefing reads.
+ *
+ * Purpose: `buildFullStatePayload` adds these to a frame.
+ * When to use: `buildFullStatePayload`.
+ * Expected outcome: The three table names, in this order.
+ * Exceptions: None.
+ */
+const GROWING_LOG_TABLES = ['turn_notes_history', 'side_messages', 'commander_propaganda'] as const;
+
+/**
  * Quotes a table or column name.
  *
  * Purpose: Names from the policy and from `PRAGMA table_info` are still quoted, and a surprising name is refused.
@@ -107,6 +117,22 @@ export function buildFramePayload(ops: BasicDbOps): FramePayload {
     rowCount += rows.length;
   }
   logTrace('matchFrameCapture buildFramePayload', { tableCount: Object.keys(tables).length, rowCount });
+  return { tables };
+}
+
+/**
+ * Builds the state a resolution reads: a frame plus the three growing tables a frame leaves out.
+ *
+ * Purpose: Briefings read `turn_notes_history`, `side_messages`, and `commander_propaganda`, so a replay needs them as they stood.
+ * When to use: Full-detail recording only, just before a resolution or a briefing.
+ * Expected outcome: `buildFramePayload` plus those three tables. API keys and other machine-local rows stay out, because it starts from the frame.
+ * Exceptions: Throws when a query fails or a name is not a plain identifier.
+ */
+export function buildFullStatePayload(ops: BasicDbOps): FramePayload {
+  const frame = buildFramePayload(ops);
+  const tables: Record<string, MatchTableSnapshot> = { ...frame.tables };
+  for (const table of GROWING_LOG_TABLES) tables[table] = readMatchTable(ops, table);
+  logTrace('matchFrameCapture buildFullStatePayload', { tableCount: Object.keys(tables).length });
   return { tables };
 }
 

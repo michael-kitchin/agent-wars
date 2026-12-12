@@ -106,6 +106,7 @@ AGENT_WARS_LOG_LEVEL=debug
 
 - `AGENT_WARS_LOG_FULL_PROMPTS` controls prompt logging. Set to `1`, `true`, `yes`, or `on` to enable, anything else to disable.
 - `AGENT_WARS_LOG_FULL_RESPONSES` controls OpenRouter response logging. Follows the same rules as `AGENT_WARS_LOG_FULL_PROMPTS`.
+- `AGENT_WARS_RECORD_FULL_DETAIL` adds the match state before each resolution, every random draw, and every commander's view to the match recording. Same on/off values as above, and off by default. Warning: recordings and saves get much larger, so turn it on only for a match you mean to keep. See [doc/match-recording.md](doc/match-recording.md).
 - `AGENT_WARS_LOG_LEVEL` turns file-based logging on, at a specific level of detail. In addition to `debug`, there's also `trace`, `info`, and `error`. Logging may impact game performance, particularly at the `trace` or `debug` levels.
 
 The game's "working directory" is:

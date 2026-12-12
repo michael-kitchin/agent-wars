@@ -25,6 +25,7 @@ import {
 import { isTurnStatistics } from '../matchStatistics/statisticsHistory';
 import { recordTurnStatistics, refreshedTurnStatistics } from '../matchStatistics/statisticsRecording';
 import { buildFramePayload } from './matchFrameCapture';
+import { isFullDetailRequested } from './fullDetailFlag';
 import { currentStepKey } from './recorderStepKey';
 import {
   insertMatchRecord,
@@ -182,6 +183,7 @@ export function recordStepBoundary(step: StepKey | null, appVersion: string): vo
           appVersion,
           matchId: ensureMatchId(gameDbOps),
           firstRecordedTurn: step.turnNumber,
+          fullDetail: isFullDetailRequested(),
         },
       });
     }

@@ -35,6 +35,19 @@ export function rememberStrategicHexBeforeMove(unitId: string, fromH3Index: stri
 }
 
 /**
+ * Lists every remembered previous strategic hex.
+ *
+ * Contract: Read-only; does not mutate the map.
+ * When to use: A recording stores this before a resolution, because the map is never saved and decides which side of a battle a unit enters from.
+ * Expected outcome: Pairs of unit id and h3 index, sorted by unit id.
+ * Exceptions: None.
+ */
+export function listStrategicPreviousHexes(): readonly (readonly [unitId: string, h3Index: string])[] {
+  logTrace('listStrategicPreviousHexes', { size: previousStrategicH3ByUnitId.size });
+  return [...previousStrategicH3ByUnitId.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
  * Returns the last remembered strategic hex for a unit, if any.
  *
  * Contract: Read-only lookup; does not mutate the map.

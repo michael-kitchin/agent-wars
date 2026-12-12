@@ -14,6 +14,7 @@ import type { ReadyDeps, ReadyResultMinimal } from '../gameIpcHandlers';
 import { logHybridPipelineBoundary } from '../hybridTurnPipeline';
 import { buildReadyPlaybackMoves } from './readyPlaybackMoves';
 import { recordStepBoundary } from '../recorder/matchRecorder';
+import { runWithResolutionDetail } from '../recorder/resolutionDetailRecording';
 import { recordStrategicResolution } from '../recorder/matchRecordingEvents';
 import { readyResultForReplay, recordReplayViewsIfNeeded, recordResolutionView } from '../replay/replayRecording';
 import { currentStepKey } from '../recorder/recorderStepKey';
@@ -92,7 +93,13 @@ export async function handleResolveMeleeIntercept(
   }
 
   const resolvedStep = strategicStep(state.turnNumber);
-  const resolveResult = deps.resolveMeleeIntercept(payload);
+  const resolveResult = runWithResolutionDetail({
+    kind: 'meleeDecision',
+    step: resolvedStep,
+    context: { decision: payload.decision, selectedH3Index: payload.selectedH3Index ?? null },
+    succeeded: (result) => result.success,
+    work: () => deps.resolveMeleeIntercept(payload),
+  });
   if (!resolveResult.success) {
     return { success: false, reason: resolveResult.reason };
   }
