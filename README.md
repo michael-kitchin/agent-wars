@@ -49,8 +49,8 @@ I currently plan to:
 
 Download a build for Windows (x64), macOS (Apple silicon), or Linux (x64) from [Releases](https://github.com/michael-kitchin/agent-wars/releases). The builds are unsigned side-load builds, so Windows and macOS warn before the first launch. Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
 
-- **Windows:** unzip, then run `Agent Wars v3.10.2.exe`. If SmartScreen stops it, choose **More info**, then **Run anyway**.
-- **macOS:** unzip, then open `Agent Wars v3.10.2.app`. If macOS blocks it, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Windows:** unzip, then run `Agent Wars v3.10.3.exe`. If SmartScreen stops it, choose **More info**, then **Run anyway**.
+- **macOS:** unzip, then open `Agent Wars v3.10.3.app`. If macOS blocks it, open **System Settings > Privacy & Security** and choose **Open Anyway**.
 - **Linux:** extract the archive, then run `./agent-wars`. That launcher handles Chromium's sandbox when the archive can't keep `chrome-sandbox` owned by root. On Ubuntu 23.10 and later, where AppArmor blocks unprivileged user namespaces, it starts without the sandbox and says so.
 
 ### Getting Started
@@ -295,7 +295,7 @@ The match basemap is the generated hillshade under `data/generated/basemap/`, no
 
 ## Status
 
-- **Version:** 3.10.2, distributed as side-load builds only (no store, signing, or notarization).
+- **Version:** 3.10.3, distributed as side-load builds only (no store, signing, or notarization).
 - **Progress:** Phase 0 (hybrid AI validation) and Phase 1 (global strategic game) are complete. Phase 2 is complete through milestone 2.5 (regional game and rules enhancements), including tactical battles (2.1 to 2.4) and playtester UI fixes (2.45). Milestones 0.2 to 0.5 were a throwaway prototype that validated combat, tools, and the AI loop before the production baseline. The written plan is the [development plan (v3.4)](doc/devleopment-plan-v3.4.md).
 - **CI:** lint and tests run on every push that changes code, and on demand (Linux). The three-platform packaging build runs on demand and drafts each release.
 - **Contributions:** this is mostly a personal R&D project, but feel free to report issues (responses will be best-effort) or create a PR (acceptance is up to me).
@@ -305,6 +305,7 @@ The match basemap is the generated hillshade under `data/generated/basemap/`, no
 
 Release summaries, newest first. Only the newest build of each major version stays on the Releases page. Every other version is kept here and in `doc/release-notes/`. 2.8.0 through 2.8.4 shipped in 2.8.5. The version numbers jump at 2.7 and 2.11.
 
+- **3.10.3** adds an opt-in full-detail match recording (`AGENT_WARS_RECORD_FULL_DETAIL`) that keeps the state before each resolution, every random draw, each commander's view, and every model request and reply, writes recordings in parts, and adds the `recording:coverage` and `golden:h3` commands for checking the Godot port. Rules and prompts are unchanged.
 - **3.10.2** refuses an AI defend order whose unit has no route to its post, such as a post on another land mass, as a march with no route is refused, and moves a post that can no longer be reached to the unit's own hex, so a stuck defender holds and fires where it stands instead of retrying the route every turn.
 - **3.10.1** lets an AI campaign march on a city only when half its ground units can walk there, so a side whose army is across the sea campaigns by sea, and counts only enemy units within 3 turns of the target when deciding whether a campaign lift can sail. AI sea invasions that stall now pick another landing or come home, a campaign against the last enemy advances on its home, and Most city hexes matches can last up to 100 turns, 50 by default.
 - **3.10.0** makes the map faster to pan and zoom by reading each map pack once, unpacking tiles on a background thread, and unpacking the world map at launch, and lets the player always message the AI commanders, renaming the option to AI-to-AI messages, which now turns off only messages between AI commanders and agreements.
