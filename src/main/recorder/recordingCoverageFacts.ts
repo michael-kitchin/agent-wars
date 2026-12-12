@@ -216,11 +216,11 @@ export interface RecordingFacts {
  */
 interface ScanMemory {
   /**
-   * Land units seen assigned to a carrier, with the hex they were on.
+   * Land units seen aboard a naval unit, with the hex they were on.
    *
    * Contract: Keyed by land unit id.
    * When to use: Sealift evidence.
-   * Expected outcome: Entries removed once the unit is seen unassigned or gone.
+   * Expected outcome: Entries removed once the unit is seen ashore, aboard an air unit, or gone.
    * Exceptions: None.
    */
   readonly embarkedAt: Map<string, string>;
@@ -337,9 +337,9 @@ function absorbFrame(facts: RecordingFacts, memory: ScanMemory, record: MatchRec
 }
 
 /**
- * Finds a land unit that was carried and later stands somewhere else, unassigned.
+ * Finds a land unit that a ship carried and that later stands somewhere else, unassigned.
  *
- * Purpose: That is a sealift that reached a destination. Only the hexes of units still carried are kept.
+ * Purpose: That is a sealift that reached a destination. `unit_transport_assignments` also holds the cargo of air units, which must not count, so the carrier's type is checked. Only the hexes of units still aboard a ship are kept.
  * When to use: For each frame.
  * Expected outcome: `sealift` is added when a tracked unit is alive, unassigned, and on a different hex.
  * Exceptions: None.
@@ -351,14 +351,18 @@ function noteSealift(
   assignments: readonly Record<string, unknown>[]
 ): void {
   const hexById = new Map(units.map((unit) => [String(unit.id), String(unit.h3_index)]));
+  const navalIds = new Set(units.filter((unit) => unit.unit_type === 'naval').map((unit) => String(unit.id)));
   const assigned = new Set(assignments.map((row) => String(row.land_unit_id)));
+  const aboardShip = new Set(
+    assignments.filter((row) => navalIds.has(String(row.naval_unit_id))).map((row) => String(row.land_unit_id))
+  );
   for (const [unitId, hex] of [...memory.embarkedAt]) {
-    if (assigned.has(unitId)) continue;
+    if (aboardShip.has(unitId)) continue;
     const now = hexById.get(unitId);
-    if (now !== undefined && now !== hex) facts.mechanics.add('sealift');
+    if (!assigned.has(unitId) && now !== undefined && now !== hex) facts.mechanics.add('sealift');
     memory.embarkedAt.delete(unitId);
   }
-  for (const unitId of assigned) {
+  for (const unitId of aboardShip) {
     const hex = hexById.get(unitId);
     if (hex !== undefined && !memory.embarkedAt.has(unitId)) memory.embarkedAt.set(unitId, hex);
   }

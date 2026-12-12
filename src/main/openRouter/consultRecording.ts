@@ -7,6 +7,7 @@
  * Exceptions: None. Recording failures are logged and swallowed by the recorder.
  */
 
+import { logDebug } from '../logger';
 import { recordConsultation, recordConsultationExchange } from '../recorder/matchRecordingEvents';
 import type { StepKey } from '../../shared/matchRecording';
 import type { ConsultExchangeLog } from './consultExchangeLog';
@@ -88,6 +89,7 @@ export interface FinishedConsultation {
  */
 export function recordFinishedConsultation(args: FinishedConsultation): void {
   const summary = args.telemetry.summary();
+  logDebug('consultRecording recordFinishedConsultation', { stage: args.stage, seatId: summary.seatId, hasExchangeLog: args.exchangeLog !== null });
   logConsultTelemetrySummary(summary);
   if (!consultStillOnOpenMatch(args.matchIdAtStart, args.generationAtStart)) return;
   recordConsultation({ step: args.step, stage: args.stage, summary });

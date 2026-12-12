@@ -81,17 +81,21 @@ export function recordReplayViewsIfNeeded(): void {
  * Purpose: Only the player's view and the all-sides view are stored otherwise, and the port needs each commander's own view to compare briefings.
  * When to use: From `recordReplayViewsIfNeeded`, before its early return for a match with no human seat, because AI-only matches need these views most.
  * Expected outcome: One `seat_view` per active AI seat, visible to that seat only, built like a consultation reads it (no terrain mask). Nothing when full detail is off. Not a `view_snapshot`, which replay treats as the player's view when its visibility names a seat.
- * Exceptions: Propagates a snapshot error to the caller, which logs it.
+ * Exceptions: Propagates a roster read error to the caller, which logs it. A commander whose view can't be read is logged and skipped, so the other commanders' views and the player's own view are still stored.
  */
 function recordSeatViews(step: StepKey): void {
   if (!isFullDetailRequested()) return;
   for (const seatId of activeAiSeatIds(readSeatRoster(gameDbOps))) {
-    recordMatchEvent({
-      type: 'seat_view',
-      step,
-      visibility: { seats: [seatId] },
-      payload: { seatId, snapshot: storedSnapshot(playerViewSnapshot(seatId), false) },
-    });
+    try {
+      recordMatchEvent({
+        type: 'seat_view',
+        step,
+        visibility: { seats: [seatId] },
+        payload: { seatId, snapshot: storedSnapshot(playerViewSnapshot(seatId), false) },
+      });
+    } catch (err) {
+      logError('replayRecording recordSeatViews failed', { step: stepKeyText(step), seatId, err });
+    }
   }
 }
 

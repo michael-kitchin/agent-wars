@@ -8,7 +8,15 @@ The engine is the authority. The symbols named below are the ones to check when 
 
 History lives in `match_records`, in the open match database. `ensureMatchRecordsTable` creates the table on open, the same way `ensurePendingAirDropOrdersTable` does. `EXPECTED_USER_VERSION` stays 26, and the table is not in `GAME_DB_REQUIRED_TABLES`. An older file at version 26 gains the table when it is opened. A save copies the table with the rest of the match. See [save-files.md](save-files.md).
 
-A frame is a snapshot of the match tables at one step. An event is one thing that happened at that step and cannot be recovered by comparing frames. Each row stores `record_id`, `kind` (`frame` or `event`), `record_type`, `format_version`, `step_key`, `scope` (`strategic` or `tactical`), `turn_number`, `battle_id` (empty outside a battle), `beat_number` (0 outside a battle), `visibility`, `display_text`, `recorded_at`, and a `payload`. The payload is zlib-compressed JSON. A frame's `record_type` is `state` (`MATCH_FRAME_RECORD_TYPE`) at format version `MATCH_FRAME_FORMAT_VERSION` (1). This build writes twenty-two event types, each at format version 1 except `stance_declared`, which is at 2 (`MATCH_EVENT_FORMAT_VERSIONS`):
+### Rows
+
+A frame is a snapshot of the match tables at one step. An event is one thing that happened at that step and cannot be recovered by comparing frames.
+
+Each row stores `record_id`, `kind` (`frame` or `event`), `record_type`, `format_version`, `step_key`, `scope` (`strategic` or `tactical`), `turn_number`, `battle_id` (empty outside a battle), `beat_number` (0 outside a battle), `visibility`, `display_text`, `recorded_at`, and a `payload`. The payload is zlib-compressed JSON. A frame's `record_type` is `state` (`MATCH_FRAME_RECORD_TYPE`) at format version `MATCH_FRAME_FORMAT_VERSION` (1).
+
+### Event types
+
+This build writes twenty-two event types, each at format version 1 except `stance_declared`, which is at 2 (`MATCH_EVENT_FORMAT_VERSIONS`):
 
 | `record_type` | When it is written |
 | --- | --- |
@@ -30,10 +38,12 @@ A frame is a snapshot of the match tables at one step. An event is one thing tha
 | `agreement_recorded` | A commander recorded a private agreement, or changed a stored field of one (`recordSideAgreementRecorded`, `src/main/recorder/sideAgreementRecordingEvents.ts`). The payload has `agreementId`, `seatId`, `counterpartSeatId`, `kind`, `terms`, `zoneH3`, `againstSeatId`, `startTurn`, `endTurn`, `status`, `intent`, `reason`, and `previousStatus` (null for a new agreement). An identical resend writes nothing. The game also writes it when it ends an agreement the match no longer allows, or one a newer agreement replaces, with `status` `ended` and a `reason` from `SIDE_AGREEMENT_GAME_CLOSE_REASONS` (`endSideAgreementByGame`). Visibility is that commander. It has no display text. |
 | `agreement_decision` | A commander decided to keep or break an active agreement in its strategic orders reply (`recordSideAgreementDecision`). The payload has `agreementId`, `seatId`, `counterpartSeatId`, `decision`, and `reason`. Visibility is that commander. It has no display text. |
 | `hold_automatic_fire_against_changed` | A commander's orders reply changed its `holdAutomaticFireAgainst` list (`recordHoldAutomaticFireAgainstChanged`, `src/main/recorder/holdAutomaticFireAgainstRecordingEvents.ts`). The payload has `seatId`, `sparedSeatIds`, and `previousSeatIds`. A reply that leaves the list as it was writes nothing. Visibility is that commander. It has no display text. |
-| `resolution_input` | Full detail only. The match state just before one piece of work resolves (`captureResolutionInput`, `src/main/recorder/resolutionDetailRecording.ts`). The payload is `{ kind, context, tables, strategicPreviousHexes }`. `kind` is `orderGathering`, `strategicTurn`, or `meleeDecision` at a strategic step, or `battleStart`, `tacticalBeat`, or `battleExit`. Visibility is `engine`. See Full Detail below. |
-| `random_draws` | Full detail only. Every random draw the same work made, in call order (`runWithResolutionDetail`). The payload is `{ kind, seatId, streams, draws }`. `kind` also has `newGame` and `agreementLimits`, and `seatId` is null except for `agreementLimits`. Written even when empty, except for `agreementLimits`. Visibility is `engine`. See Full Detail below. |
+| `resolution_input` | Full detail only. The match state just before one piece of work resolves (`captureResolutionInput`, `src/main/recorder/resolutionDetailRecording.ts`). The payload is `{ kind, context, tables, strategicPreviousHexes }`. `kind` is `orderGathering`, `strategicTurn`, `meleeDecision`, or `battleStart` at a strategic step, or `tacticalBeat` or `battleExit` at a battle step. Visibility is `engine`. See [Full detail](#full-detail). |
+| `random_draws` | Full detail only. Every random draw the same work made, in call order (`runWithResolutionDetail`). The payload is `{ kind, seatId, streams, draws }`. `kind` also has `newGame` and `agreementLimits`, and `seatId` is null except for `agreementLimits`. Written even when empty, except for `agreementLimits`. Visibility is `engine`. See [Full detail](#full-detail). |
 | `seat_view` | Full detail only. What one AI commander can see, written directly after each frame's all-sides `view_snapshot`, for every active AI seat, including in a match with no human seat (`recordSeatViews`, `src/main/replay/replayRecording.ts`). The payload is `{ seatId, snapshot }`, stored like the player's snapshot: no `hexes` list, a `hexWeather` list, and the fog lists kept. It is read without the terrain mask, as a consultation reads it. Visibility is `seats:` plus that seat's id. It is not a `view_snapshot`, because replay treats a `view_snapshot` whose visibility names a seat as the player's view (`headerIsInView`, `src/main/replay/replayReading.ts`). |
-| `consultation_exchange` | Full detail only. Every request one consult sent and the reply to each, written directly after that consult's `consultation` event and only when at least one request was sent (`recordConsultationExchange`, `src/main/recorder/matchRecordingEvents.ts`, called from `recordFinishedConsultation`). The payload is `{ stage, seatId, modelId, stateAtStart, requests }`. Visibility matches the `consultation` event. See Full Detail above. |
+| `consultation_exchange` | Full detail only. Every request one consult sent and the reply to each, written directly after that consult's `consultation` event and only when at least one request was sent (`recordConsultationExchange`, `src/main/recorder/matchRecordingEvents.ts`, called from `recordFinishedConsultation`). The payload is `{ stage, seatId, modelId, stateAtStart, requests }`. Visibility matches the `consultation` event. See [Full detail](#full-detail). |
+
+### Stored views, human orders, and the match id
 
 `view_snapshot` and `resolution_view` exist so a past turn can be shown again exactly as it was. Replay hands back the stored pictures and recomputes nothing, so it cannot drift from what the player saw. A match that began in an earlier build can be replayed from the first turn recorded by this build.
 
@@ -53,13 +63,23 @@ When `game_over` is `1` and `match_ended` is missing, the boundary writes one fr
 
 `AGENT_WARS_DISABLE_RECORDER` turns the recorder off when the flag is `1`, `true`, `yes`, or `on`. Nothing is written while it is on.
 
-## Full Detail
+## Full detail
 
-`AGENT_WARS_RECORD_FULL_DETAIL` (`isFullDetailRequested`, `src/main/recorder/fullDetailFlag.ts`) adds the events a replay needs to compare a resolution exactly. The flag is off by default and is read on every call, so a match can be resumed with it on or off. It is stored on `match_started` as `fullDetail` when that row is written, which can be later than the first turn when the flag was switched on after play began. A recorder turned off with `AGENT_WARS_DISABLE_RECORDER` writes none of it. With the flag on, recordings are much larger and, once the consult events are added, hold prompts and replies, so treat them as private.
+`AGENT_WARS_RECORD_FULL_DETAIL` (`isFullDetailRequested`, `src/main/recorder/fullDetailFlag.ts`) adds the events a replay needs to compare a resolution exactly: `resolution_input`, `random_draws`, `seat_view`, and `consultation_exchange`. With the flag on, recordings are much larger and hold prompts and replies, so treat them as private. [reference-matches.md](reference-matches.md) is the guide for playing matches with it on.
 
-A frame is the state at the start of a step. Orders, standing orders, and queued edits change the state afterward, and neither the frame nor `orders_committed` shows that. `resolution_input` is the state read just before the work runs. `tables` is a frame (`buildFramePayload`) plus `turn_notes_history`, `side_messages`, and `commander_propaganda` (`buildFullStatePayload`), which briefings read. `strategicPreviousHexes` is the in-memory map from unit id to the hex it came from (`listStrategicPreviousHexes`). The map is never saved, and it decides which side of a battle a unit enters from. `context` holds what the tables do not: the melee decision and the chosen hex for `meleeDecision`, and the seats that already had a stored plan for `orderGathering`.
+The flag is off by default and is read on every call, so a match can be resumed with it on or off. It is stored on `match_started` as `fullDetail` when that row is written, which can be later than the first turn when the flag was switched on after play began. A recorder turned off with `AGENT_WARS_DISABLE_RECORDER` writes none of it.
 
-`runWithResolutionDetail` wraps one synchronous call, reads the input first, runs the work through `captureRandomDraws` (`src/main/randomDrawCapture.ts`), and writes `resolution_input` then `random_draws` only when the call succeeded. A failed turn writes nothing, and an error thrown by the work reaches its caller unchanged. A wrapped call made from inside another wrapped call writes nothing, so the outer event keeps the draws.
+### The state before a resolution
+
+A frame is the state at the start of a step. Orders, standing orders, and queued edits change the state afterward, and neither the frame nor `orders_committed` shows that. `resolution_input` is the state read just before the work runs. Its payload has three parts besides `kind`:
+
+- `tables` is a frame (`buildFramePayload`) plus `turn_notes_history`, `side_messages`, and `commander_propaganda` (`buildFullStatePayload`), which briefings read.
+- `strategicPreviousHexes` is the in-memory map from unit id to the hex it came from (`listStrategicPreviousHexes`). The map is never saved, and it decides which side of a battle a unit enters from.
+- `context` holds what the tables do not, such as the melee decision and the chosen hex for `meleeDecision`. It is null for a kind that has nothing to add.
+
+### Kinds of work
+
+`runWithResolutionDetail` wraps one synchronous call, reads the input first, runs the work through `captureRandomDraws` (`src/main/randomDrawCapture.ts`), and writes `resolution_input` then `random_draws` only when the call succeeded. A failed turn writes nothing, and an error thrown by the work reaches its caller unchanged. A wrapped call made from inside another wrapped call writes nothing, so the outer event keeps the draws. Every kind but `orderGathering` goes through this wrapper. `KIND_RULES` says which events each kind writes.
 
 - `strategicTurn` wraps the strategic part of Ready (`handleGameReady`). A turn that pauses for a melee decision has succeeded, so its first part is recorded here. If the app restarts during the pause, the turn is planned and resolved again at the same step (`repairStrandedStrategicResolutionPhaseOnDbBootstrap`), so the last `strategicTurn` pair before the `strategic_resolution` is the one that counts.
 - `orderGathering` is read before the commanders' orders are gathered, because gathering empties the stored AI orders and updates standing orders. It is written only after the turn succeeds and has no `random_draws`, because gathering draws nothing. A commander that is still planning can store its orders during the wait, so compare `orderGathering` with `orders_committed` only for the seats listed in `context.seatsWithStoredPlan`.
@@ -69,10 +89,45 @@ A frame is the state at the start of a step. Orders, standing orders, and queued
 - `battleExit` wraps leaving a battle, at the battle's step. It always counts as succeeded.
 - `newGame` writes only `random_draws`, at step `s1`, after the reset (`resetGameForNewMatch`, called from `newGameIpcHandler.ts`). It holds the `gameSeed` draw and each random commander's `doctrine` draw. The state before a new match belongs to the previous match, and the reset clears `match_records`, so no input is written. `match_started` follows at the next step boundary and keeps the earlier row.
 - `agreementLimits` wraps the choice of which agreements to store when a commander's reply goes past a cap (`persistTalkRound`). It writes only `random_draws`, only when a draw was made, with the commander's `seatId`. The call runs inside a transaction, so a rollback removes the row too.
-A consult's requests and replies are kept by a `ConsultExchangeLog` (`src/main/openRouter/consultExchangeLog.ts`), created before the consult changes any stored state (before `expireAndUpdateStatus` in the orders flow, and before `readTalkPromptInput` in the talk call). `stateAtStart` is the full state at that moment, because state can change between the start of the turn and a later consult, and the port compares briefing text exactly. Each request is noted in `postOrdersChatRequest` as `{ requestLabel, settings, sharedMessageCount, messages, reply }`. `settings` is the body without its messages, or null when it equals the previous request's. A consult resends its whole conversation each round, so only the messages after the first `sharedMessageCount` are stored. To rebuild request N, take request N-1's full messages, keep the first `sharedMessageCount`, and append `messages`. The body is copied when the request is sent, because the tool loop keeps adding to the same array. A successful reply keeps its raw `bodyText`. A failed reply keeps only its HTTP status (null when no response arrived), because provider error text can contain account details, and telemetry already holds the error.
+
+### Model requests and replies
+
+A consult's requests and replies are kept by a `ConsultExchangeLog` (`src/main/openRouter/consultExchangeLog.ts`), created before the consult changes any stored state (before `expireAndUpdateStatus` in the orders flow, and before `readTalkPromptInput` in the talk call). `stateAtStart` is the full state at that moment, because state can change between the start of the turn and a later consult, and the port compares briefing text exactly.
+
+Each request is noted in `postOrdersChatRequest` as `{ requestLabel, settings, sharedMessageCount, messages, reply }`:
+
+- `settings` is the body without its messages, or null when it equals the previous request's.
+- `messages` holds only the messages after the first `sharedMessageCount`, because a consult resends its whole conversation each round.
+- `reply` is `{ ok, status, bodyText }` with the raw text when the request succeeded. A failed reply keeps only its HTTP status (null when no response arrived), and `reply` itself is null when the consult ended before the send returned. The error is left out because provider error text can contain account details, and telemetry already holds the error.
+
+To rebuild request N, take request N-1's full messages, keep the first `sharedMessageCount`, and append `messages`. The body is copied when the request is sent, because the tool loop keeps adding to the same array.
 
 The low-level transport can resend a request after a network error or with a lower token limit. Those resends appear in the telemetry `attempts` of the `consultation` event, not as separate requests here. The requests here are the ones `postOrdersChatRequest` sent, including its own retries without the cache mark, the schema, or the required tool choice.
-`random_draws` holds `streams`, one per generator, each with a `purpose`, a `seed` (null for an unseeded source), and `skippedDraws`, the draws burned before the first recorded one. `draws` is one flat list of `[streamIndex, value]` in call order across all streams, so the order between streams can be checked too. A melee resume replays the first part's draws by skipping them, so only its new draws appear. Choices computed directly from a hash of the match seed use no generator. They are derived from `game_seed` and the state, and are not recorded as draws.
+
+### Random draws
+
+`random_draws` holds two lists:
+
+- `streams` has one entry per generator, each with a `purpose`, a `seed` (null for an unseeded source), and `skippedDraws`, the draws burned before the first recorded one.
+- `draws` is one flat list of `[streamIndex, value]` in call order across all streams, so the order between streams can be checked too. `value` is the generator's number from 0 up to, not including, 1.
+
+Recording a draw does not change its value or the order of the draws. A melee resume replays the first part's draws by skipping them, so only its new draws appear.
+
+`purpose` is a `RandomDrawPurpose`:
+
+| `purpose` | What it decides | Seeded |
+| --- | --- | --- |
+| `combat` | Combat rolls (`createCombatRng`) | Yes |
+| `headOnContact` | Which hex two units that trade places fight in (`headOnInitiative.ts`) | Yes |
+| `fortificationPlacement` | Which cells a finished fortification covers (`pickCellsToFortify`) | Yes |
+| `mercenaryOrder` | The order of mercenary hires and desertions (`shuffleWithSeed`) | Yes |
+| `doctrine` | The doctrine of each random commander in a new match (`resetGameForNewMatch`) | Yes |
+| `battlePlacement` | Opening positions in a battle (`computeTacticalBattleSnapshot.ts`) | Yes, from the battle id |
+| `gameSeed` | The match seed itself (`gameConfigKv.ts`) | No |
+| `agreementLimits` | Which agreements to store when a reply goes past a cap (`sideAgreementTalkPersistence.ts`) | No |
+
+Choices computed directly from a hash of the match seed use no generator. They are derived from `game_seed` and the state, and are not recorded as draws.
+
 ## Which tables a frame includes
 
 `MATCH_TABLE_RECORDING_POLICY` in `src/main/recorder/matchFramePolicy.ts` classifies every match table. A frame copies each table whose mode is `frame`. Five tables are excluded:
@@ -93,13 +148,22 @@ When the player changes match options during a turn in the Game Options dialog (
 
 ## Who may be shown a row
 
-The `visibility` column is `everyone`, `engine`, or `seats:` plus seat ids. `match_started`, `match_ended`, and `commander_propaganda` are `everyone`. Frames, statistics, attributed losses, resolutions, both tactical events, `resolution_input`, `random_draws`, the all-sides `view_snapshot`, `resolution_view`, and a consult with no seat are `engine`. The player's `view_snapshot` is `seats:` plus the human seat id, a `seat_view` is `seats:` plus its own seat id, and a `consultation_exchange` follows its `consultation` (`seats:` plus the seat, or `engine` with no seat). A strategic orders event, a strategy, and a consult that names a seat are `seats:` plus that owner's id. Text that is not one of those forms, including an empty seat list, reads back as `engine` (`parseVisibilityText`).
+The `visibility` column is `everyone`, `engine`, or `seats:` plus seat ids:
+
+- **`everyone`:** `match_started`, `match_ended`, and `commander_propaganda`.
+- **`engine`:** frames, statistics, attributed losses, resolutions, both tactical events, `resolution_input`, `random_draws`, the all-sides `view_snapshot`, `resolution_view`, and a consult with no seat.
+- **`seats:` plus the human seat id:** the player's `view_snapshot`.
+- **`seats:` plus the owner's id:** a strategic orders event, a strategy, a `seat_view`, and a consult that names a seat.
+
+A `consultation_exchange` has the visibility of its `consultation`. The rows with other rules, such as messages and agreements, give theirs in the event table above. Text that is not one of those forms, including an empty seat list, reads back as `engine` (`parseVisibilityText`).
 
 ## The recording file
 
 A finished match can be saved as a match file, which carries its whole history ([save-files.md](save-files.md)). The recording file is the history alone: a portable copy, a gzip file under `userData/recordings`, named `recording-{matchId}-{playthroughId}.agentwars-recording` (`recordingFileName`, `RECORDING_FILE_EXTENSION`). Characters in the id outside letters, digits, and hyphen become hyphens.
 
 `playthrough_id` in `game_config` (`PLAYTHROUGH_ID_CONFIG_KEY`) names one run of the match. A new match stores a new id (`resetGameForNewMatch`), and so does loading a save of a match that is still being played (`storeNewPlaythroughId`). Loading a finished match keeps its id. Relaunching the app keeps the id. A match played to an ending twice from one save therefore leaves two files, and each holds the whole history from the match start.
+
+### When the file is written
 
 `exportFinishedMatchRecordingIfNeeded` writes the file when the recorder is on, the database is open, `game_over` is `1`, and a `match_ended` row exists. It does nothing while `deferredConsultPending` is true. `withAutoSaveAfter` passes that flag from the deferred-consult slot, after the automatic save, so a playback consult that can still add rows holds the file. Ending the match passes the pending flag too (`hasDeferredPlaybackConsultPending`), so a consult that is still running holds the file. The export after the slot clears writes it.
 
@@ -111,6 +175,8 @@ The new file is written to a temporary name and renamed over the old one. A fail
 
 Starting a new match, when the open match is already over, exports first with that flag false, including one whose consult has not been pushed yet, because the reset deletes `match_records`. Loading a save does the same before the open database is replaced. A match that is still running is not exported, and New Game deletes its history. A deferred consult that is skipped or abandoned clears its slot and then tries the same export, so a finished match still gets a file when that consult will not add rows.
 
+### Layout
+
 The file is JSON lines, gzip-compressed. The format name is `agent-wars-recording` (`RECORDING_FILE_FORMAT`) and the layout version is `RECORDING_FILE_FORMAT_VERSION` (1). Three line kinds:
 
 | `line` | What it holds |
@@ -119,15 +185,47 @@ The file is JSON lines, gzip-compressed. The format name is `agent-wars-recordin
 | `static` | The `hexes` table, once. |
 | `record` | One `match_records` row, in `record_id` order, with the payload decoded. |
 
-The file is written one record at a time (`writeMatchRecordingFile`). It lists only the record ids first, then reads, encodes, and releases each record, and compresses the lines in gzip parts of about 4 MiB (`RECORDING_PART_BYTES`) that follow each other in the one file. A gzip file may hold several parts in a row, and `gunzipSync`, `readRecordingFile`, and the header check in `readRecordingFileSummary` all read them. The lines are the same as before and `RECORDING_FILE_FORMAT_VERSION` is still 1, so an earlier build can read the file. A failed write closes and deletes the temporary file. A full-detail match stores several full states per turn and per battle beat and can decode to hundreds of megabytes, so no step holds the whole history. `readRecordingFile` and `recording:summary` still load the whole decoded file. `visitRecordingFile` (`src/main/recorder/matchRecordingFile.ts`) does not. It reports the header, then each record in turn, built on `pipeline` with `createGunzip`, and rejects on a file that is cut off or invalid.
+### Large recordings
 
-A file whose `formatVersion` is newer than this build is refused: "This recording was written by a newer Agent Wars." Each payload has its own format version (`MATCH_FRAME_FORMAT_VERSION` for a frame, `MATCH_EVENT_FORMAT_VERSIONS` for an event). Raising a payload version does not raise the file layout version. Raise a payload's version when a field is renamed, removed, or changes meaning. Adding a field does not need one. When you raise it, keep a recording file written at the old version in `src/main/fixtures`, and keep a test that parses it. An old fixture stays in `src/main/fixtures` and keeps parsing. `recording-stance-format-1.jsonl` holds a `stance_declared` event at version 1, before `trust` and `threat`, and `recording-stance-scores.jsonl` one at version 2 (`matchRecordingFile.test.ts`).
+A full-detail match stores several full states per turn and per battle beat and can decode to hundreds of megabytes, so neither the export nor the coverage command holds the whole history.
 
-`npm run recording:summary -- <path>` prints the totals of one file (`recordingSummaryCli.ts`). It does not open the match database. Build the main process first. With no path, or a file that cannot be read, it prints one sentence on stderr and exits with code 1.
+`writeMatchRecordingFile` writes one record at a time. It lists only the record ids first, then reads, encodes, and releases each record, and compresses the lines in gzip parts of about 4 MiB (`RECORDING_PART_BYTES`) that follow each other in the one file. A failed write closes and deletes the temporary file. The lines are the same as before and `RECORDING_FILE_FORMAT_VERSION` is still 1, so an earlier build can read the file.
+
+Every reader (`src/main/recorder/matchRecordingFile.ts`) accepts several gzip parts in a row:
+
+- `readRecordingFileSummary` inflates only the start of the file, for the header check.
+- `visitRecordingFile` reports the header, then each record in turn, and never holds the file. `recording:coverage` uses it.
+- `readRecordingFile` loads the whole decoded file. `recording:summary` uses it.
+
+`readRecordingFile` and `visitRecordingFile` refuse a file that is cut off or invalid. A file cut exactly between two parts still decompresses, so both also compare the number of records read with the header's `recordCount` and refuse a file that differs. A file whose header has no `recordCount` skips that comparison.
+
+### Format versions
+
+A file whose `formatVersion` is newer than this build is refused: "This recording was written by a newer Agent Wars." Each payload has its own format version (`MATCH_FRAME_FORMAT_VERSION` for a frame, `MATCH_EVENT_FORMAT_VERSIONS` for an event).
+
+Raising a payload version does not raise the file layout version. Raise a payload's version when a field is renamed, removed, or changes meaning. Adding a field does not need one.
+
+When you raise it, keep a recording file written at the old version in `src/main/fixtures`, and keep a test that parses it. An old fixture stays in `src/main/fixtures` and keeps parsing. `recording-stance-format-1.jsonl` holds a `stance_declared` event at version 1, before `trust` and `threat`, and `recording-stance-scores.jsonl` one at version 2 (`matchRecordingFile.test.ts`).
+
+## Recording commands
+
+Both commands read recording files and never open the match database. Build the main process first (`npm run build:main`).
+
+### Totals of one file
+
+`npm run recording:summary -- <path>` prints the totals of one file (`recordingSummaryCli.ts`). With no path, or a file that cannot be read, it prints one sentence on stderr and exits with code 1.
 
 The totals are the frame count, the event count, the last turn, the elapsed time from the first record to the last, that time divided by the last turn, the summed consult wall-clock time divided by the last turn, the recording file's size in bytes, the JSON length of the frame payloads, in characters, one consult row per seat and stage, one subtotal row per stage, and a Total row. A missing or non-numeric consult field counts as zero. Costs print with four decimals.
 
-`npm run recording:coverage -- <file> [<file> ...]` checks recordings against the coverage the Godot port needs (`src/main/recorder/recordingCoverageCli.ts`). Build the main process first. It reads each file with `visitRecordingFile`, one at a time, and keeps only facts (`collectRecordingFacts`), never a list of records. It prints a report and exits with code 0 only when every file is complete and the set covers every requirement. A file that cannot be read is listed as rejected, and the other files are still checked.
+The elapsed time includes any time the app sat idle, so a pilot run should be played without pauses. The consult wall-clock total adds overlapping consults, so it is not elapsed time. Talk cost and orders cost are the `costUsd` sums on the stage rows. Subtracting one run's orders row from the other's stays a human step.
+
+### Coverage for the Godot port
+
+`npm run recording:coverage -- <file> [<file> ...]` checks recordings against the coverage the Godot port needs (`src/main/recorder/recordingCoverageCli.ts`). It reads each file with `visitRecordingFile`, one at a time, and keeps only facts (`collectRecordingFacts`), never a list of records.
+
+It prints a report and exits with code 0 only when every file is complete and the set covers every requirement. With no path, it prints one sentence on stderr and exits with code 1. A file that cannot be read is listed as rejected with the reader's reason, and the other files are still checked.
+
+#### Checks on each file
 
 A file that fails any check is rejected with its reasons, and its mechanics do not count (`completenessReasons`, `src/main/recorder/recordingCoverage.ts`):
 
@@ -143,13 +241,17 @@ A file that fails any check is rejected with its reasons, and its mechanics do n
 | Views | Every frame's step has a `seat_view` for each seat in that frame whose `kind` is `ai` and whose `out_turn` is null. |
 | Consultations | For each step, seat, and stage, there are at least as many `consultation_exchange` events as `consultation` events with `modelCalls` above 0. |
 
-The per-step checks also catch a match that was resumed with the flag off. The set must then show each requirement in at least one accepted file (`MECHANIC_REQUIREMENTS`). One match passed twice counts once.
+The per-step checks also catch a match that was resumed with the flag off.
+
+#### Requirements of the set
+
+The set must then show each requirement in at least one accepted file (`mapRequirements` and `MECHANIC_REQUIREMENTS`). One match passed twice counts once.
 
 | Requirement | Evidence |
 | --- | --- |
 | One global match, three or more sides | The first frame's `game_config` has no `game_map_id`, or `global`, and its `seats` table has three or more rows. |
 | Two regional matches on different maps, three or more sides | Two other distinct `game_map_id` values, each with three or more seats. |
-| Sealift | A land unit in `unit_transport_assignments` of one frame, and in a later frame alive, unassigned, and on a different hex. |
+| Sealift | A land unit assigned to a naval unit in `unit_transport_assignments` of one frame, and in a later frame alive, unassigned, and on a different hex. |
 | Airlift | An `airDropMoves` entry with `infantryUnitIds`, or a `resolvedFerryMoves` unit that carries a land unit in the same step's `strategicTurn` input. |
 | Missiles | A non-empty `missileLaunches`. |
 | Air strikes on urban, airport, and seaport | One requirement each: an `airStrikeDiceRolls` entry with that `infrastructureType`. Every strike on infrastructure records one, hit or miss, because the target always fires back. |
@@ -161,15 +263,13 @@ The per-step checks also catch a match that was resumed with the flag off. The s
 
 Combat evidence is read from both `strategic_resolution` and `tactical_resolution`, and table columns by name.
 
-The elapsed time includes any time the app sat idle, so a pilot run should be played without pauses. The consult wall-clock total adds overlapping consults, so it is not elapsed time. Talk cost and orders cost are the `costUsd` sums on the stage rows. Subtracting one run's orders row from the other's stays a human step.
-
-## What a Turn's Outcome Depends On
+## What a turn's outcome depends on
 
 A recorded turn should hold everything its outcome depends on. This table lists each input that the rules documents and the code show, and where a reader finds it. The check was made by reading `combat-rules-v3.md`, `hybrid-ai.md`, `ai-tools.md`, and `commander-messages.md` against `src/main/`, so a new input of this kind belongs here.
 
-| Input | Where It Is Recorded | Notes |
-|---|---|---|
-| Units, control, production, treasury, infrastructure, weather settings, match options | `resolution_input` `tables` | The classified tables of a frame, plus `turn_notes_history`, `side_messages`, and `commander_propaganda`. The machine-local `game_config` rows (keys, nickname) are left out. |
+| Input | Where it is recorded | Notes |
+| --- | --- | --- |
+| Units, control, production, treasury, infrastructure, weather settings, match options | `resolution_input` `tables` | The classified tables of a frame, plus `turn_notes_history`, `side_messages`, and `commander_propaganda`. The machine-local `game_config` rows (API keys, the Nickname setting) are left out. The names used in the match are in `seats`, the player's included. |
 | Terrain | The recording's `static` line, plus the generated packs of the same version | The `hexes` table is written once. Cell-level terrain, roads, rail, and weather come from the generated packs that ship with the version named by `match_started`. |
 | Weather | The weather options (`game_config`) in `tables`, plus the climate pack | `weatherMatch.ts` reads the climate pack for the hex and the turn, using the match's starting month. The month the player chose is an option, so `game_config` holds it. |
 | Human orders | `orders_committed`, and the pending tables in `resolution_input` | The pending tables are cleared by resolution, so `orders_committed` copies them first. |
@@ -179,7 +279,7 @@ A recorded turn should hold everything its outcome depends on. This table lists 
 | Battle orders from commanders | `resolution_input` `context.storedDrafts`, or the player's payload | `tacticalDrafts` is memory only. The drafts are copied before the commit consumes them. |
 | Previous hexes, for battle entry sides | `strategicPreviousHexes` | Memory only. Written with each input. |
 | Random draws | `random_draws` | Every generator of the match goes through `createSeededRng` or `createUnseededRandom`. The only `Math.random` calls left are the retry delays of `malformedCompletionRetry.ts` and `openRouterChatTransport.ts`, which do not change a result. |
-| Choices made from a hash of the match seed, such as which AI-only battle is offered, where a unit is born, where a fortification goes, mercenary hires and desertions | Not draws. Derived from `game_seed` and the state | `game_seed` is a `game_config` row, so it is in every input. The hire shuffle and the desertion pick (`mercenaryTurnStep.ts`) hash `game_seed`, the turn, and the seat. |
+| Choices made from a hash of the match seed, such as which AI-only battle is offered and where a unit is born | Not draws. Derived from `game_seed` and the state | `game_seed` is a `game_config` row, so it is in every input. Where a fortification goes and the order of mercenary hires and desertions are different: they seed a generator from such a hash, so their draws are in `random_draws` (`fortificationPlacement`, `mercenaryOrder`). |
 | Opening positions in a battle | `random_draws`, kind `battleStart`, and the next frame | The seed comes from the battle id, which contains `Date.now()` (`startTacticalBattleForEnclosingHex`). The id is in the saved battle snapshot, and the draws are recorded, so the positions can be checked without the clock. |
 | The active battle | `game_config` in `tables` | `writeTacticalBattleSnapshotToGameConfig` runs in `commitActiveTacticalBattle` on every change, so the saved copy is current when an input is read. |
 | Callback stash and transport baseline | `game_config` in `tables` | Written when the battle starts (`stashOpponentCallbackSubscriptionsForTacticalBattle`, `captureTacticalTransportBaselineForParentUnitIds`) and removed when it ends. Both copy the memory value, so an input read during a battle holds them. |
@@ -189,9 +289,9 @@ A recorded turn should hold everything its outcome depends on. This table lists 
 | Model capability and credit limits | `consultation_exchange` `settings` | `openRouterModelCapabilities.ts` (rejected schema, tool choice, and cache mark sets) and `openRouterCreditLimits.ts` (`sessionAffordableMaxTokens`) change the request body, so the sent body shows their effect. A consult skipped because credits ran out writes no exchange. |
 | The attack mix a callback trigger compares with (`lastAttackMixBySeat`) | Not recorded | It only decides whether a commander is consulted, and the consultations themselves are recorded. |
 | Statistics carry-over (`spentMissiles`, `turnDifferences`, `destroyedBattleParents`) | Not recorded | They feed the statistics events and the battle popup. No rule reads them. A missile launch is also in the `units` rows before and after, and in `losses_attributed`. |
-| Time limits | Not recorded, see below | |
+| Time limits | Not recorded | See [Time limits](#time-limits). |
 
-### Time Limits
+### Time limits
 
 A limit that reads the clock can make a result depend on the machine's speed. Each `Date.now()` and `performance.now()` in `src/main/` was checked.
 
@@ -199,10 +299,10 @@ A limit that reads the clock can make a result depend on the machine's speed. Ea
 - The march preview's budget (`MAX_NEARBY_FALLBACK_BUDGET_MS`, 20 ms, in `humanMarchPreviewGroundRoute.ts`) can cut off the search for a nearby hex, so the preview the player sees can differ between machines. The preview changes nothing in the match. The order the player then sends is what resolves, and `orders_committed` holds it.
 - Resolution, pathfinding, and the AI engine have no time limit. `lastTouchedAtMs` in `pathfindingStateful.ts` is stored but never read, and the cache evicts by insertion order. The `Date.now()` calls that remain only time log lines and ids.
 
-### Known Gaps
+### Known gaps
 
 - The weather and terrain packs are not copied into the recording. A replay needs the pack of the version named by `match_started`.
-- A commander that finished planning during the wait can have stored a plan after `orderGathering` was read. The input lists those seats in `context.seatsWithStoredPlan`.
+- A commander that finished planning during the wait can have stored a plan after `orderGathering` was read. `context.seatsWithStoredPlan` lists the seats that had finished by then. For any other seat, `orders_committed` and `consultation_exchange` hold what it planned.
 
 ## What is derived, not stored
 

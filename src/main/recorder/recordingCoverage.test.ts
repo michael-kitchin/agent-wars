@@ -31,9 +31,9 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 /**
  * A table snapshot from rows of objects with the same keys.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: Recordings store tables as column names and row arrays, and the checks read columns by name.
+ * When to use: `state`.
+ * Expected outcome: One row array per object, in `columns` order. A key an object lacks is undefined.
  * Exceptions: None.
  */
 function table(rows: readonly Record<string, unknown>[], columns: readonly string[]): { columns: string[]; rows: unknown[][] } {
@@ -43,9 +43,9 @@ function table(rows: readonly Record<string, unknown>[], columns: readonly strin
 /**
  * The state payload of a frame or an input.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: Frames and inputs share the tables the checks read, so one builder serves both.
+ * When to use: Any case that needs a frame or a `resolution_input`.
+ * Expected outcome: Three seats unless `seatCount` says otherwise, the first human and the rest AI, all still in the match, with the given units and cargo.
  * Exceptions: None.
  */
 function state(options: {
@@ -63,20 +63,28 @@ function state(options: {
     tables: {
       game_config: table([{ key: 'game_map_id', value: options.mapId }], ['key', 'value']),
       seats: table(seats, ['seat_id', 'kind', 'out_turn']),
-      units: table(options.units ?? [], ['id', 'h3_index', 'is_mercenary']),
+      units: table(options.units ?? [], ['id', 'unit_type', 'h3_index', 'is_mercenary']),
       unit_transport_assignments: table(options.assignments ?? [], ['land_unit_id', 'naval_unit_id']),
     },
   };
 }
 
+/**
+ * The id of the next synthetic record.
+ *
+ * Purpose: Records in one file need rising ids.
+ * When to use: `record` takes and raises it, and `completeLines` starts it over.
+ * Expected outcome: Starts at 1 for each recording.
+ * Exceptions: None.
+ */
 let nextId = 1;
 
 /**
  * One record line.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: Fills the columns every record needs, so a case names only what it is about.
+ * When to use: Each synthetic event or frame.
+ * Expected outcome: A record whose turn and scope follow `stepKey`. `extra` replaces any field.
  * Exceptions: None.
  */
 function record(recordType: string, stepKey: string, payload: unknown, kind: 'event' | 'frame' = 'event', extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -91,9 +99,9 @@ function record(recordType: string, stepKey: string, payload: unknown, kind: 'ev
 /**
  * The lines of one complete one-turn recording, plus any extra lines before its end.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: The smallest recording that passes every per-file check, which a case then adds to or breaks.
+ * When to use: The start of each case.
+ * Expected outcome: Header, hex grid, and one finished turn on `mapId`, with `extraLines` before `match_ended`.
  * Exceptions: None.
  */
 function completeLines(mapId: string, matchId: string, extraLines: readonly Record<string, unknown>[] = [], fullDetail = true): Record<string, unknown>[] {
@@ -119,9 +127,9 @@ function completeLines(mapId: string, matchId: string, extraLines: readonly Reco
 /**
  * Writes lines as a gzip recording and returns its path.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: The checks read real files, so each case goes through the same reader as the command.
+ * When to use: `factsOf`.
+ * Expected outcome: One gzip file in the temporary directory.
  * Exceptions: None.
  */
 function write(name: string, lines: readonly Record<string, unknown>[]): string {
@@ -133,9 +141,9 @@ function write(name: string, lines: readonly Record<string, unknown>[]): string 
 /**
  * Reads a file's facts.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: Joins the write and the read, which every case does together.
+ * When to use: Each case that judges or inspects one recording.
+ * Expected outcome: The facts of the written file.
  * Exceptions: None.
  */
 async function factsOf(name: string, lines: readonly Record<string, unknown>[]): Promise<RecordingFacts> {
@@ -161,9 +169,9 @@ test('a complete recording has no reasons, and a missing draws event names the s
 /**
  * A frame at a step with the two AI seat views it needs.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: A frame without its commander views is rejected, so later turns need both.
+ * When to use: The full-set case.
+ * Expected outcome: The frame, then a view for each of the two AI seats.
  * Exceptions: None.
  */
 function framedStep(step: string, payload: ReturnType<typeof state>): Record<string, unknown>[] {
@@ -173,9 +181,9 @@ function framedStep(step: string, payload: ReturnType<typeof state>): Record<str
 /**
  * A battle beat at one step with its input, draws, and playback.
  *
- * Purpose: Builds or reads the synthetic recordings of these cases.
- * When to use: Inside the cases of this file.
- * Expected outcome: As described in the first line.
+ * Purpose: A beat counts only when it has all three events.
+ * When to use: The full-set case. Pass a seat as `leadPartyId` for an AI-only battle, or null for the player's battle.
+ * Expected outcome: The three events, in write order.
  * Exceptions: None.
  */
 function beat(step: string, leadPartyId: string | null): Record<string, unknown>[] {
@@ -195,7 +203,7 @@ test('a full set passes, and two matches on the same region count once', async (
     record('random_draws', 's1', { kind: 'battleStart', streams: [], draws: [] }),
     ...beat('s1-bB-t1', null),
     ...beat('s1-bB-t2', 'opponent1'),
-    ...framedStep('s2', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'a', is_mercenary: 1 }], assignments: [{ land_unit_id: 'land', naval_unit_id: 'ship' }] })),
+    ...framedStep('s2', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'a', is_mercenary: 1 }, { id: 'ship', unit_type: 'naval', h3_index: 'a' }], assignments: [{ land_unit_id: 'land', naval_unit_id: 'ship' }] })),
     ...framedStep('s3', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'b', is_mercenary: 1 }] })),
   ];
   const full = await factsOf('full-global', completeLines('global', 'g1', evidence));
@@ -211,6 +219,14 @@ test('a full set passes, and two matches on the same region count once', async (
   assert.equal(all.passed, true);
 });
 
+/**
+ * Each mechanic with records that prove it.
+ *
+ * Purpose: One table drives a test per evidence rule.
+ * When to use: The loop below.
+ * Expected outcome: Every `MechanicKey` appears at least once. Airlift has two rules, so it appears twice.
+ * Exceptions: None.
+ */
 const MECHANIC_CASES: readonly (readonly [MechanicKey, () => Record<string, unknown>[]])[] = [
   ['missiles', () => [record('strategic_resolution', 's1', { missileLaunches: [{}] })]],
   ['fortifications', () => [record('tactical_resolution', 's1', { fortificationReports: [{}] }, 'event')]],
@@ -224,7 +240,7 @@ const MECHANIC_CASES: readonly (readonly [MechanicKey, () => Record<string, unkn
   ['aiOnlyBattle', () => [record('resolution_input', 's1-bB-t1', { kind: 'tacticalBeat', context: { leadPartyId: 'opponent1' } })]],
   ['mercenaries', () => [record('state', 's2', state({ mapId: 'global', units: [{ id: 'u', h3_index: 'h', is_mercenary: 1 }] }), 'frame')]],
   ['sealift', () => [
-    record('state', 's2', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'a', is_mercenary: 0 }], assignments: [{ land_unit_id: 'land', naval_unit_id: 'ship' }] }), 'frame'),
+    record('state', 's2', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'a', is_mercenary: 0 }, { id: 'ship', unit_type: 'naval', h3_index: 'a' }], assignments: [{ land_unit_id: 'land', naval_unit_id: 'ship' }] }), 'frame'),
     record('state', 's3', state({ mapId: 'global', units: [{ id: 'land', h3_index: 'b', is_mercenary: 0 }] }), 'frame'),
   ]],
   ['airlift', () => [
@@ -240,6 +256,18 @@ for (const [key, build] of MECHANIC_CASES) {
     assert.equal(facts.mechanics.has(key), true);
   });
 }
+
+test('cargo an air unit carried to another hex is not a sealift', async () => {
+  const facts = await factsOf('air-cargo', completeLines('global', 'm4', [
+    record('state', 's2', state({
+      mapId: 'global',
+      units: [{ id: 'land', unit_type: 'infantry', h3_index: 'a' }, { id: 'plane', unit_type: 'air', h3_index: 'a' }],
+      assignments: [{ land_unit_id: 'land', naval_unit_id: 'plane' }],
+    }), 'frame'),
+    record('state', 's3', state({ mapId: 'global', units: [{ id: 'land', unit_type: 'infantry', h3_index: 'b' }] }), 'frame'),
+  ]));
+  assert.equal(facts.mechanics.has('sealift'), false);
+});
 
 test('the command exits 1 and says so for an unreadable file, and checks the others', () => {
   const bad = path.join(dir, 'bad.agentwars-recording');

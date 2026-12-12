@@ -56,7 +56,7 @@ A silence reason is `abstained`, `failed`, `timed_out`, `unparsed`, `cancelled`,
 
 `ensureSideMessageTables` creates `side_messages` and `side_stances` on open. They are not in `GAME_DB_REQUIRED_TABLES`. `EXPECTED_USER_VERSION` is unchanged. `resetGameForNewMatch` deletes both.
 
-`side_stances` is copied into a history frame. `side_messages` is not. Each sent message is a `message_sent` event (`recordSideMessageSent`). Each stance change is a `stance_declared` event (`recordSideStanceDeclared`). A talk call is a `consultation` event with `stage` `talk`. The details are in [match-recording.md](match-recording.md).
+`side_stances` is copied into a history frame. `side_messages` is not. Each sent message is a `message_sent` event (`recordSideMessageSent`). Each stance change is a `stance_declared` event (`recordSideStanceDeclared`). A talk call is a `consultation` event with `stage` `talk`. Full-detail recording also stores the talk call's requests and replies (`consultation_exchange`) and any random draw that picked which agreements to store (`random_draws` of kind `agreementLimits`). The details are in [match-recording.md](match-recording.md).
 
 ## The human player's messages
 

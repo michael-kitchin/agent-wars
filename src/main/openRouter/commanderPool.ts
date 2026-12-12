@@ -44,9 +44,9 @@ import {
 } from './commanderPoolSupport';
 import { openCommanderTalkRoundAt } from './commanderPoolRounds';
 import { tacticalDrafts } from './tacticalDraftStore';
+import type { TalkRound } from './talk/talkRound';
 
 export { takeTacticalDraft } from './tacticalDraftStore';
-import type { TalkRound } from './talk/talkRound';
 
 /**
  * Runs one seat's consult.

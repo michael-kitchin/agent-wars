@@ -8,7 +8,7 @@
  */
 
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
-import { logError, logTrace } from '../logger';
+import { logDebug, logError, logTrace } from '../logger';
 import { isFullDetailRequested } from '../recorder/fullDetailFlag';
 import { buildFullStatePayload, type FramePayload } from '../recorder/matchFrameCapture';
 import { isRecorderEnabled } from '../recorder/matchRecorder';
@@ -179,6 +179,7 @@ interface StoredRequest {
  * Exceptions: None. A failed read is logged and returns null.
  */
 export function createConsultExchangeLog(): ConsultExchangeLog | null {
+  logDebug('consultExchangeLog createConsultExchangeLog', { fullDetail: isFullDetailRequested() });
   if (!isFullDetailRequested() || !isRecorderEnabled() || !hasDbHandle()) return null;
   let stateAtStart: FramePayload;
   try {

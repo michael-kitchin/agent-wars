@@ -270,17 +270,23 @@ test('a recording written in several gzip parts reads back the same three ways',
   }
 });
 
-test('visiting a cut-off recording rejects', async () => {
+test('a recording cut off inside a gzip part or between two parts is refused', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-recording-cut-'));
   try {
     const target = path.join(dir, 'cut.agentwars-recording');
     withTempGameDb('aw-match-export-cut-', () => {
       recordStepBoundary(strategicStep(1), '1.0.0');
-      writeMatchRecordingFile({ ops: gameDbOps, targetPath: target, appVersion: '1.0.0', exportedAt: '2026-01-01T00:00:00.000Z' });
+      writeMatchRecordingFile({ ops: gameDbOps, targetPath: target, appVersion: '1.0.0', exportedAt: '2026-01-01T00:00:00.000Z', partBytes: 1 });
     });
+    const visit = { header: () => undefined, record: () => undefined };
     const bytes = fs.readFileSync(target);
     fs.writeFileSync(target, bytes.subarray(0, bytes.length - 12));
-    await assert.rejects(visitRecordingFile(target, { header: () => undefined, record: () => undefined }));
+    await assert.rejects(visitRecordingFile(target, visit));
+    // One line per part, so dropping the last part leaves a file that still decompresses cleanly.
+    const lastPart = bytes.lastIndexOf(Buffer.from([0x1f, 0x8b, 0x08, 0x00]));
+    fs.writeFileSync(target, bytes.subarray(0, lastPart));
+    await assert.rejects(visitRecordingFile(target, visit), /The recording is incomplete/);
+    assert.throws(() => readRecordingFile(target), /The recording is incomplete/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

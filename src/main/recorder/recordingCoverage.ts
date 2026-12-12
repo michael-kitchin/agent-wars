@@ -7,7 +7,7 @@
  * Exceptions: None.
  */
 
-import { logDebug } from '../logger';
+import { logDebug, logError } from '../logger';
 import { collectRecordingFacts, type MechanicKey, type RecordingFacts } from './recordingCoverageFacts';
 
 /**
@@ -37,6 +37,35 @@ export interface FileVerdict {
    * Exceptions: None.
    */
   readonly reasons: readonly string[];
+}
+
+/**
+ * A file that could not be read.
+ *
+ * Purpose: The report says why, so a cut-off file and one from a newer build can be told apart.
+ * When to use: `checkRecordingCoverage` collects these for `buildCoverageReport`.
+ * Expected outcome: The file is listed as rejected.
+ * Exceptions: None.
+ */
+export interface UnreadableFile {
+  /**
+   * The path that was tried.
+   *
+   * Contract: As passed on the command line.
+   * When to use: The report line.
+   * Expected outcome: The label.
+   * Exceptions: None.
+   */
+  readonly filePath: string;
+  /**
+   * What the reader reported.
+   *
+   * Contract: The error's message.
+   * When to use: The reason printed under the file.
+   * Expected outcome: One short text.
+   * Exceptions: None.
+   */
+  readonly cause: string;
 }
 
 /**
@@ -228,10 +257,10 @@ function mapRequirements(accepted: readonly RecordingFacts[]): RequirementVerdic
  *
  * Purpose: See the module comment.
  * When to use: After every file has been read.
- * Expected outcome: Verdicts for every file and requirement, and the overall result. A file that could not be read arrives as a reason string in `unreadable` and counts as rejected.
+ * Expected outcome: Verdicts for every file and requirement, and the overall result. A file that could not be read arrives in `unreadable` and counts as rejected.
  * Exceptions: None.
  */
-export function buildCoverageReport(files: readonly RecordingFacts[], unreadable: readonly string[] = []): CoverageReport {
+export function buildCoverageReport(files: readonly RecordingFacts[], unreadable: readonly UnreadableFile[] = []): CoverageReport {
   logDebug('recordingCoverage buildCoverageReport', { fileCount: files.length, unreadableCount: unreadable.length });
   const verdicts: FileVerdict[] = files.map((facts) => ({ filePath: facts.filePath, reasons: completenessReasons(facts) }));
   const accepted = files.filter((_, index) => verdicts[index]!.reasons.length === 0);
@@ -239,7 +268,7 @@ export function buildCoverageReport(files: readonly RecordingFacts[], unreadable
     ...mapRequirements(accepted),
     ...MECHANIC_REQUIREMENTS.map(({ key, label }) => ({ label, met: accepted.some((facts) => facts.mechanics.has(key)) })),
   ];
-  const rejectedUnreadable: FileVerdict[] = unreadable.map((filePath) => ({ filePath, reasons: ['The file could not be read.'] }));
+  const rejectedUnreadable: FileVerdict[] = unreadable.map(({ filePath, cause }) => ({ filePath, reasons: [`The file could not be read. ${cause}`] }));
   const all = [...verdicts, ...rejectedUnreadable];
   return {
     files: all,
@@ -259,12 +288,13 @@ export function buildCoverageReport(files: readonly RecordingFacts[], unreadable
 export async function checkRecordingCoverage(filePaths: readonly string[]): Promise<CoverageReport> {
   logDebug('recordingCoverage checkRecordingCoverage', { fileCount: filePaths.length });
   const read: RecordingFacts[] = [];
-  const unreadable: string[] = [];
+  const unreadable: UnreadableFile[] = [];
   for (const filePath of filePaths) {
     try {
       read.push(await collectRecordingFacts(filePath));
-    } catch {
-      unreadable.push(filePath);
+    } catch (err) {
+      logError('recordingCoverage could not read a recording', { filePath, err });
+      unreadable.push({ filePath, cause: err instanceof Error ? err.message : String(err) });
     }
   }
   return buildCoverageReport(read, unreadable);

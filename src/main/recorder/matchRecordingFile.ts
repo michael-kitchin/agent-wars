@@ -39,7 +39,7 @@ export function parseRecordingLines(text: string): ParsedRecording {
  * Purpose: Recordings on disk are compressed. The fixture is not, and is parsed with `parseRecordingLines`. The bytes are split on newlines and each line is decoded alone, so a long match never becomes one string.
  * When to use: A path from the export or from the summary command.
  * Expected outcome: The parsed recording.
- * Exceptions: Throws when the file cannot be read, is not gzip, or is not a recording this build can read.
+ * Exceptions: Throws when the file cannot be read, is cut off, is not gzip, or is not a recording this build can read.
  */
 export function readRecordingFile(filePath: string): ParsedRecording {
   logTrace('matchRecordingFile readRecordingFile', { filePath });
@@ -52,7 +52,22 @@ export function readRecordingFile(filePath: string): ParsedRecording {
     if (end > start) lines.push(bytes.toString('utf8', start, end));
     start = end + 1;
   }
-  return parseLineList(lines);
+  const recording = parseLineList(lines);
+  requireAllRecords(recording.header, recording.records.length);
+  return recording;
+}
+
+/**
+ * Refuses a file that holds a different number of records than its header says.
+ *
+ * Purpose: A recording is several gzip parts in a row. A file cut exactly between two parts still decompresses without an error, so only the header's count shows that records are missing.
+ * When to use: After the last line of a compressed file was read.
+ * Expected outcome: Returns when the counts agree, or when the header was written before it carried a count.
+ * Exceptions: Throws a plain sentence with both counts when they differ.
+ */
+function requireAllRecords(header: RecordingHeader, recordsRead: number): void {
+  if (header.recordCount === undefined || header.recordCount === recordsRead) return;
+  throw new Error(`The recording is incomplete: its header lists ${header.recordCount} records and it holds ${recordsRead}.`);
 }
 
 /**
@@ -72,12 +87,15 @@ export async function visitRecordingFile(
 ): Promise<void> {
   logTrace('matchRecordingFile visitRecordingFile', { filePath });
   let lineNumber = 0;
+  let header: RecordingHeader | null = null;
   const handleLine = (bytes: Buffer): void => {
     if (bytes.length === 0) return;
     const line = bytes.toString('utf8');
     lineNumber += 1;
-    if (lineNumber === 1) visit.header(parseHeader(line, 1));
-    else if (lineNumber === 2) parseStatic(line, 2);
+    if (lineNumber === 1) {
+      header = parseHeader(line, 1);
+      visit.header(header);
+    } else if (lineNumber === 2) parseStatic(line, 2);
     else visit.record(parseRecord(line, lineNumber));
   };
   await pipeline(fs.createReadStream(filePath), createGunzip(), async (source: AsyncIterable<Buffer>) => {
@@ -94,7 +112,8 @@ export async function visitRecordingFile(
     }
     handleLine(carry);
   });
-  if (lineNumber === 0) throw new Error('The recording is empty.');
+  if (header === null) throw new Error('The recording is empty.');
+  requireAllRecords(header, Math.max(0, lineNumber - 2));
 }
 
 /**
