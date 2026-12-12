@@ -18,7 +18,7 @@ import { MACHINE_LOCAL_CONFIG_KEYS } from '../gameDb/machineLocalConfigKeys';
 import { upsertGameConfigValue } from '../gameDb/gameConfigRows';
 import { readMatchId, readPlaythroughId, setGameOutcomeWithOps, storeNewPlaythroughId } from '../gameDb/gameConfigKv';
 import { strategicStep } from '../../shared/matchRecording';
-import { readRecordingFile } from './matchRecordingFile';
+import { readRecordingFile, readRecordingFileSummary, visitRecordingFile } from './matchRecordingFile';
 import { exportFinishedMatchRecordingIfNeeded, recordingFileName, writeMatchRecordingFile } from './matchRecordingExport';
 import { listMatchRecords } from './matchRecordStore';
 import { recordMatchEvent, recordStepBoundary } from './matchRecorder';
@@ -233,4 +233,55 @@ test('multi-byte text in records survives the line-by-line write and read', () =
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test('a recording written in several gzip parts reads back the same three ways', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-recording-parts-'));
+  try {
+    const target = path.join(dir, 'parts.agentwars-recording');
+    let written: ReturnType<typeof listMatchRecords> = [];
+    withTempGameDb('aw-match-export-parts-', () => {
+      recordStepBoundary(strategicStep(1), '1.0.0');
+      for (let i = 0; i < 12; i += 1) {
+        recordMatchEvent({ type: 'commander_strategy', step: strategicStep(1), visibility: 'engine', payload: { text: `line ${i} ${'x'.repeat(400)}` } });
+      }
+      // A tiny part size forces many parts, and the first part holds only the header and the hex grid.
+      writeMatchRecordingFile({ ops: gameDbOps, targetPath: target, appVersion: '1.0.0', exportedAt: '2026-01-01T00:00:00.000Z', partBytes: 1500 });
+      written = listMatchRecords(gameDbOps);
+    });
+    const bytes = fs.readFileSync(target);
+    let members = 0;
+    for (let i = 0; i + 2 < bytes.length; i += 1) if (bytes[i] === 0x1f && bytes[i + 1] === 0x8b && bytes[i + 2] === 0x08) members += 1;
+    assert.ok(members > 3, `expected several gzip parts, found ${members}`);
+    const sync = readRecordingFile(target);
+    assert.deepEqual(sync.records.map((row) => row.recordId), written.map((row) => row.recordId));
+    const visitedIds: number[] = [];
+    let headerCount = 0;
+    await visitRecordingFile(target, {
+      header: (header) => { headerCount += 1; assert.equal(header.recordCount, written.length); },
+      record: (record) => visitedIds.push(record.recordId),
+    });
+    assert.equal(headerCount, 1);
+    assert.deepEqual(visitedIds, written.map((row) => row.recordId));
+    assert.deepEqual(readRecordingFileSummary(target), { count: written.length, lastRecordId: written.at(-1)!.recordId });
+    assert.equal(fs.existsSync(`${target}.tmp`), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('visiting a cut-off recording rejects', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-recording-cut-'));
+  try {
+    const target = path.join(dir, 'cut.agentwars-recording');
+    withTempGameDb('aw-match-export-cut-', () => {
+      recordStepBoundary(strategicStep(1), '1.0.0');
+      writeMatchRecordingFile({ ops: gameDbOps, targetPath: target, appVersion: '1.0.0', exportedAt: '2026-01-01T00:00:00.000Z' });
+    });
+    const bytes = fs.readFileSync(target);
+    fs.writeFileSync(target, bytes.subarray(0, bytes.length - 12));
+    await assert.rejects(visitRecordingFile(target, { header: () => undefined, record: () => undefined }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

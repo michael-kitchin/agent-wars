@@ -119,13 +119,47 @@ The file is JSON lines, gzip-compressed. The format name is `agent-wars-recordin
 | `static` | The `hexes` table, once. |
 | `record` | One `match_records` row, in `record_id` order, with the payload decoded. |
 
-The file is written and read one line at a time (`writeMatchRecordingFile`, `readRecordingFile`). No single string holds the whole file, because a long match with view snapshots decodes to more than the longest string V8 allows.
+The file is written one record at a time (`writeMatchRecordingFile`). It lists only the record ids first, then reads, encodes, and releases each record, and compresses the lines in gzip parts of about 4 MiB (`RECORDING_PART_BYTES`) that follow each other in the one file. A gzip file may hold several parts in a row, and `gunzipSync`, `readRecordingFile`, and the header check in `readRecordingFileSummary` all read them. The lines are the same as before and `RECORDING_FILE_FORMAT_VERSION` is still 1, so an earlier build can read the file. A failed write closes and deletes the temporary file. A full-detail match stores several full states per turn and per battle beat and can decode to hundreds of megabytes, so no step holds the whole history. `readRecordingFile` and `recording:summary` still load the whole decoded file. `visitRecordingFile` (`src/main/recorder/matchRecordingFile.ts`) does not. It reports the header, then each record in turn, built on `pipeline` with `createGunzip`, and rejects on a file that is cut off or invalid.
 
 A file whose `formatVersion` is newer than this build is refused: "This recording was written by a newer Agent Wars." Each payload has its own format version (`MATCH_FRAME_FORMAT_VERSION` for a frame, `MATCH_EVENT_FORMAT_VERSIONS` for an event). Raising a payload version does not raise the file layout version. Raise a payload's version when a field is renamed, removed, or changes meaning. Adding a field does not need one. When you raise it, keep a recording file written at the old version in `src/main/fixtures`, and keep a test that parses it. An old fixture stays in `src/main/fixtures` and keeps parsing. `recording-stance-format-1.jsonl` holds a `stance_declared` event at version 1, before `trust` and `threat`, and `recording-stance-scores.jsonl` one at version 2 (`matchRecordingFile.test.ts`).
 
 `npm run recording:summary -- <path>` prints the totals of one file (`recordingSummaryCli.ts`). It does not open the match database. Build the main process first. With no path, or a file that cannot be read, it prints one sentence on stderr and exits with code 1.
 
 The totals are the frame count, the event count, the last turn, the elapsed time from the first record to the last, that time divided by the last turn, the summed consult wall-clock time divided by the last turn, the recording file's size in bytes, the JSON length of the frame payloads, in characters, one consult row per seat and stage, one subtotal row per stage, and a Total row. A missing or non-numeric consult field counts as zero. Costs print with four decimals.
+
+`npm run recording:coverage -- <file> [<file> ...]` checks recordings against the coverage the Godot port needs (`src/main/recorder/recordingCoverageCli.ts`). Build the main process first. It reads each file with `visitRecordingFile`, one at a time, and keeps only facts (`collectRecordingFacts`), never a list of records. It prints a report and exits with code 0 only when every file is complete and the set covers every requirement. A file that cannot be read is listed as rejected, and the other files are still checked.
+
+A file that fails any check is rejected with its reasons, and its mechanics do not count (`completenessReasons`, `src/main/recorder/recordingCoverage.ts`):
+
+| Check | Rule |
+| --- | --- |
+| Full detail | `match_started.fullDetail` is `true`. Otherwise the file is rejected as recorded without full detail, and no other check runs. |
+| From the start | `firstRecordedTurn` is 1, and a `random_draws` of kind `newGame` exists. |
+| Finished | A `match_ended` event exists. |
+| Turns | Every step with a `strategic_resolution` has a `resolution_input` of kind `orderGathering`, and a `resolution_input` and a `random_draws` of kind `strategicTurn`. |
+| Melee decisions | Every `resolution_input` of kind `meleeDecision` has a `random_draws` of that kind at its step. |
+| Battle starts | The battles in the `tactical_resolution` steps of one turn do not outnumber the `battleStart` inputs, or the `battleStart` draws, at that turn's strategic step. |
+| Beats | Every step with a `tactical_resolution` has an input and draws of kind `tacticalBeat`. |
+| Views | Every frame's step has a `seat_view` for each seat in that frame whose `kind` is `ai` and whose `out_turn` is null. |
+| Consultations | For each step, seat, and stage, there are at least as many `consultation_exchange` events as `consultation` events with `modelCalls` above 0. |
+
+The per-step checks also catch a match that was resumed with the flag off. The set must then show each requirement in at least one accepted file (`MECHANIC_REQUIREMENTS`). One match passed twice counts once.
+
+| Requirement | Evidence |
+| --- | --- |
+| One global match, three or more sides | The first frame's `game_config` has no `game_map_id`, or `global`, and its `seats` table has three or more rows. |
+| Two regional matches on different maps, three or more sides | Two other distinct `game_map_id` values, each with three or more seats. |
+| Sealift | A land unit in `unit_transport_assignments` of one frame, and in a later frame alive, unassigned, and on a different hex. |
+| Airlift | An `airDropMoves` entry with `infantryUnitIds`, or a `resolvedFerryMoves` unit that carries a land unit in the same step's `strategicTurn` input. |
+| Missiles | A non-empty `missileLaunches`. |
+| Air strikes on urban, airport, and seaport | One requirement each: an `airStrikeDiceRolls` entry with that `infrastructureType`. Every strike on infrastructure records one, hit or miss, because the target always fires back. |
+| Fortifications | A non-empty `fortificationReports`. |
+| Mercenaries | A unit with `is_mercenary` 1 in a frame. |
+| Agreements, and messages | One requirement each: an `agreement_recorded` event, and a `message_sent` event. |
+| Human battle | A `tacticalBeat` input whose context has a null `leadPartyId`. |
+| AI-only battle | A `tacticalBeat` input whose context has a `leadPartyId`. |
+
+Combat evidence is read from both `strategic_resolution` and `tactical_resolution`, and table columns by name.
 
 The elapsed time includes any time the app sat idle, so a pilot run should be played without pauses. The consult wall-clock total adds overlapping consults, so it is not elapsed time. Talk cost and orders cost are the `costUsd` sums on the stage rows. Subtracting one run's orders row from the other's stays a human step.
 

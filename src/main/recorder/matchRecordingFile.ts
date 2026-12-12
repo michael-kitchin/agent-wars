@@ -8,7 +8,8 @@
  */
 
 import * as fs from 'fs';
-import { constants as zlibConstants, gunzipSync } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { constants as zlibConstants, createGunzip, gunzipSync } from 'node:zlib';
 import { logTrace } from '../logger';
 import {
   RECORDING_FILE_FORMAT,
@@ -52,6 +53,48 @@ export function readRecordingFile(filePath: string): ParsedRecording {
     start = end + 1;
   }
   return parseLineList(lines);
+}
+
+/**
+ * Visits a gzip-compressed recording one line at a time, without holding the file.
+ *
+ * Purpose: A full-detail match decodes to hundreds of megabytes, so the coverage command must not load it. The reader is built on `pipeline` so an error in the file or the gzip stream rejects instead of being lost.
+ * When to use: A path from the coverage command, or any reader that only needs a pass over the records.
+ * Expected outcome: `header` is called once, then `record` for each history line in order. The hex line is checked and skipped. A file of several gzip parts reads like one.
+ * Exceptions: Rejects when the file cannot be read, is cut off, is not gzip, is not a recording this build can read, or when a visitor throws.
+ */
+export async function visitRecordingFile(
+  filePath: string,
+  visit: {
+    readonly header: (header: RecordingHeader) => void;
+    readonly record: (record: MatchRecord) => void;
+  }
+): Promise<void> {
+  logTrace('matchRecordingFile visitRecordingFile', { filePath });
+  let lineNumber = 0;
+  const handleLine = (bytes: Buffer): void => {
+    if (bytes.length === 0) return;
+    const line = bytes.toString('utf8');
+    lineNumber += 1;
+    if (lineNumber === 1) visit.header(parseHeader(line, 1));
+    else if (lineNumber === 2) parseStatic(line, 2);
+    else visit.record(parseRecord(line, lineNumber));
+  };
+  await pipeline(fs.createReadStream(filePath), createGunzip(), async (source: AsyncIterable<Buffer>) => {
+    let carry: Buffer = Buffer.alloc(0);
+    for await (const chunk of source) {
+      let bytes: Buffer = carry.length > 0 ? Buffer.concat([carry, chunk]) : chunk;
+      let start = 0;
+      for (let newline = bytes.indexOf(0x0a, start); newline >= 0; newline = bytes.indexOf(0x0a, start)) {
+        handleLine(bytes.subarray(start, newline));
+        start = newline + 1;
+      }
+      bytes = bytes.subarray(start);
+      carry = Buffer.from(bytes);
+    }
+    handleLine(carry);
+  });
+  if (lineNumber === 0) throw new Error('The recording is empty.');
 }
 
 /**

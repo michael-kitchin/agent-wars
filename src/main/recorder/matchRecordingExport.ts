@@ -19,7 +19,7 @@ import { RECORDING_FILE_EXTENSION, RECORDING_FILE_FORMAT, RECORDING_FILE_FORMAT_
 import { readMatchTable } from './matchFrameCapture';
 import { readRecordingFileSummary } from './matchRecordingFile';
 import { isRecorderEnabled, refreshCurrentFramePayload } from './matchRecorder';
-import { countMatchRecords, lastMatchRecordId, listMatchRecords, matchHasEventOfType } from './matchRecordStore';
+import { countMatchRecords, lastMatchRecordId, matchHasEventOfType, readMatchRecord } from './matchRecordStore';
 
 /**
  * What the finished-match export needs from the app.
@@ -82,23 +82,37 @@ export function recordingFileName(matchId: string, playthroughId: string): strin
 }
 
 /**
+ * How many bytes of encoded lines are gathered before they are compressed as one gzip part.
+ *
+ * Purpose: A long full-detail match decodes to hundreds of megabytes, so the file is written in parts instead of from one buffer.
+ * When to use: The default for `writeMatchRecordingFile`.
+ * Expected outcome: 4 MiB.
+ * Exceptions: None.
+ */
+const RECORDING_PART_BYTES = 4 * 1024 * 1024;
+
+/**
  * Writes one recording file.
  *
  * Purpose: Tests and the finished-match helper share the line layout and the atomic replace.
  * When to use: When the caller has already decided the file should be written.
- * Expected outcome: Gzip-compressed JSON lines at `targetPath`. The write lands in a temporary file, which is then renamed over the target. A failed rename leaves the old file in place and removes the temporary file.
- * Exceptions: Throws when the database read or the file write fails. The temporary file is removed after a failed rename.
+ * Expected outcome: Gzip-compressed JSON lines at `targetPath`, as several gzip parts in a row. Only the record ids are listed up front. Each record is read, encoded, and released in turn, so no more than one part of lines is held. The write lands in a temporary file, which is then renamed over the target. A failed write or rename closes and removes the temporary file and leaves the old file in place.
+ * Exceptions: Throws when the database read or the file write fails, or when a listed record is missing.
  */
 export function writeMatchRecordingFile(args: {
   ops: BasicDbOps;
   targetPath: string;
   appVersion: string;
   exportedAt: string;
+  /** Bytes of lines per gzip part. Defaults to `RECORDING_PART_BYTES`; a test passes a small number. */
+  partBytes?: number;
 }): void {
   logDebug('matchRecordingExport writeMatchRecordingFile', { directory: path.dirname(args.targetPath) });
   const matchId = readMatchId(args.ops) ?? '';
   const playthroughId = ensurePlaythroughId(args.ops);
-  const records = listMatchRecords(args.ops);
+  const recordIds = args.ops
+    .getAll<{ record_id: number }>('SELECT record_id FROM match_records ORDER BY record_id')
+    .map((row) => row.record_id);
   const header = {
     line: 'header',
     format: RECORDING_FILE_FORMAT,
@@ -108,16 +122,37 @@ export function writeMatchRecordingFile(args: {
     playthroughId,
     exportedAt: args.exportedAt,
     // The freshness check reads these instead of the records. See `readRecordingFileSummary`.
-    recordCount: records.length,
-    lastRecordId: records.at(-1)?.recordId ?? null,
+    recordCount: recordIds.length,
+    lastRecordId: recordIds.at(-1) ?? null,
   };
-  const hexes = readMatchTable(args.ops, 'hexes');
-  const staticLine = { line: 'static', hexes };
-  // Each line is encoded on its own so that no single string holds the whole file.
-  const parts: Buffer[] = [header, staticLine].map(encodeLine);
-  for (const record of records) {
-    parts.push(
-      encodeLine({
+  const staticLine = { line: 'static', hexes: readMatchTable(args.ops, 'hexes') };
+  const partBytes = args.partBytes ?? RECORDING_PART_BYTES;
+  const tmp = `${args.targetPath}.tmp`;
+  fs.mkdirSync(path.dirname(args.targetPath), { recursive: true });
+  const fd = fs.openSync(tmp, 'w');
+  let open = true;
+  try {
+    // Each line is encoded on its own, and the lines of one part are compressed together.
+    const pending: Buffer[] = [];
+    let pendingBytes = 0;
+    const flush = (): void => {
+      if (pendingBytes === 0) return;
+      fs.writeFileSync(fd, gzipSync(Buffer.concat(pending)));
+      pending.length = 0;
+      pendingBytes = 0;
+    };
+    const add = (line: unknown): void => {
+      const encoded = encodeLine(line);
+      pending.push(encoded);
+      pendingBytes += encoded.length;
+      if (pendingBytes >= partBytes) flush();
+    };
+    add(header);
+    add(staticLine);
+    for (const recordId of recordIds) {
+      const record = readMatchRecord(args.ops, recordId);
+      if (!record) throw new Error('A recorded row disappeared while the recording was being written.');
+      add({
         line: 'record',
         recordId: record.recordId,
         kind: record.kind,
@@ -132,15 +167,14 @@ export function writeMatchRecordingFile(args: {
         displayText: record.displayText,
         recordedAt: record.recordedAt,
         payload: record.payload,
-      })
-    );
-  }
-  const tmp = `${args.targetPath}.tmp`;
-  fs.mkdirSync(path.dirname(args.targetPath), { recursive: true });
-  fs.writeFileSync(tmp, gzipSync(Buffer.concat(parts)));
-  try {
+      });
+    }
+    flush();
+    open = false;
+    fs.closeSync(fd);
     fs.renameSync(tmp, args.targetPath);
   } catch (err) {
+    if (open) fs.closeSync(fd);
     fs.rmSync(tmp, { force: true });
     throw err;
   }
