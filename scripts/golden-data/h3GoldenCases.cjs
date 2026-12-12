@@ -6,7 +6,7 @@
  * Purpose: The port replaces h3-js with pocketken.H3 and must prove the two agree on every call this game makes.
  * When to use: From `export-h3-golden.cjs`, and from `h3GoldenCases.test.cjs`.
  * Expected outcome: One list of cases per function, identical on every run. A failing call is a golden value too: its h3-js error code is recorded and the case is never dropped.
- * Exceptions: `loadMapCells` throws a sentence naming `npm run generated:extract` when a region manifest is missing.
+ * Exceptions: `loadMapCells` throws a sentence naming `npm run regional:extract` when a region manifest is missing.
  */
 
 const fs = require('fs');
@@ -69,12 +69,38 @@ function byText(a, b) {
 }
 
 /**
+ * Returns the path of a region's extracted manifest.
+ *
+ * Purpose: The loader and the missing-manifest check look in the same place.
+ * When to use: Regional entries of `MAPS` only.
+ * Expected outcome: An absolute path. The file may not exist.
+ * Exceptions: None.
+ */
+function regionManifestPath(repoRoot, regionId) {
+  return path.join(repoRoot, 'data', 'generated', 'regions', regionId, 'region_manifest.json');
+}
+
+/**
+ * Lists the regions the golden cases need whose manifests are not extracted.
+ *
+ * Purpose: `npm run build:main` extracts only the global map, so a fresh checkout such as CI has no region manifests.
+ * When to use: Before `buildCases`, when missing manifests should skip work instead of throwing.
+ * Expected outcome: Region ids in `MAPS` order, or an empty list when every manifest is present.
+ * Exceptions: None.
+ */
+function findMissingRegionManifests(repoRoot) {
+  return MAPS.filter((map) => map.regionId !== null && !fs.existsSync(regionManifestPath(repoRoot, map.regionId))).map(
+    (map) => map.regionId,
+  );
+}
+
+/**
  * Loads the cells of every map.
  *
  * Purpose: The global map has all 842 resolution-1 cells. A region has the cells of its manifest.
  * When to use: Once per build.
  * Expected outcome: Each map with its sorted cells, and its resolutions read from the manifest for a region.
- * Exceptions: Throws when a region manifest is missing, naming `npm run generated:extract`.
+ * Exceptions: Throws when a region manifest is missing, naming `npm run regional:extract`.
  */
 function loadMapCells(repoRoot) {
   return MAPS.map((map) => {
@@ -82,9 +108,9 @@ function loadMapCells(repoRoot) {
       const cells = h3.getRes0Cells().flatMap((cell) => h3.cellToChildren(cell, map.strategicRes));
       return { ...map, cells: [...new Set(cells)].sort(byText) };
     }
-    const manifestPath = path.join(repoRoot, 'data', 'generated', 'regions', map.regionId, 'region_manifest.json');
+    const manifestPath = regionManifestPath(repoRoot, map.regionId);
     if (!fs.existsSync(manifestPath)) {
-      throw new Error(`Missing ${manifestPath}. Run npm run generated:extract first.`);
+      throw new Error(`Missing ${manifestPath}. Run npm run regional:extract first.`);
     }
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     return {
@@ -319,4 +345,4 @@ function casesToText(cases) {
   return cases.map((entry) => `${JSON.stringify(entry)}\n`).join('');
 }
 
-module.exports = { H3_FUNCTION_NAMES, buildCases, casesToText };
+module.exports = { H3_FUNCTION_NAMES, buildCases, casesToText, findMissingRegionManifests };

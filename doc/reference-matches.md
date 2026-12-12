@@ -68,7 +68,7 @@ Copy the accepted files to `agent-wars-godot/reference/recordings/`, beside the 
 
 The golden files hold the answers of the 18 h3-js functions that `src/` imports (`H3_FUNCTION_NAMES`, `scripts/golden-data/h3GoldenCases.cjs`), so the port can prove that its own hex library agrees. They don't depend on the matches. Write them again only when the pinned version or the h3-js version changes.
 
-From a copy of this repository, after `npm install` and `npm run generated:extract`:
+From a copy of this repository, after `npm install` and `npm run regional:extract`:
 
 ```bash
 npm run golden:h3 -- ../agent-wars-godot/reference/h3

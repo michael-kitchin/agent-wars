@@ -5,7 +5,7 @@
  * Writes the h3-js golden files.
  *
  * Purpose: `npm run golden:h3 -- <output folder>` writes one `<functionName>.jsonl.gz` per function the game uses, plus `manifest.json`, for the Godot port to compare against.
- * When to use: After `npm run generated:extract`. The folder is required; there is no default.
+ * When to use: After `npm run regional:extract`. The folder is required; there is no default.
  * Expected outcome: Identical output on every run: no timestamps, no random values, sorted inputs. The manifest holds the h3-js version, the app version, the case count per file, and the SHA-256 of each file's uncompressed text.
  * Exceptions: Exits 1 with one sentence when the folder is missing or a region manifest has not been extracted.
  */
