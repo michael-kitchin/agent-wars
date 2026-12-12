@@ -12,10 +12,11 @@ import { gameDbOps } from '../../gameDb/dbConnection';
 import { readMatchId } from '../../gameDb/gameConfigKv';
 import { getMatchGeneration } from '../../matchGeneration';
 import { modelCallHitDeadline } from '../modelCallControl';
-import { consultStillOnOpenMatch } from '../requestOrdersConsultationMarks';
-import { recordConsultation, stepForConsult } from '../../recorder/matchRecordingEvents';
+import { createConsultExchangeLog } from '../consultExchangeLog';
+import { recordFinishedConsultation } from '../consultRecording';
+import { stepForConsult } from '../../recorder/matchRecordingEvents';
 import { readSeatApiKey } from '../commanderKeyMemory';
-import { createConsultTelemetry, logConsultTelemetrySummary, type ConsultTelemetry } from '../consultTelemetry';
+import { createConsultTelemetry, type ConsultTelemetry } from '../consultTelemetry';
 import { addOrdersChatUsageToTotals, parseOrdersChatCompletion } from '../ordersChatCompletion';
 import { postOrdersChatRequest, type OrdersChatRequestSettings } from '../ordersChatRequestHelpers';
 import { BASELINE_ORDERS_REQUEST_PROFILE, type OrdersRequestProfile } from '../ordersRequestProfile';
@@ -145,6 +146,8 @@ export async function requestTalk(
   const generationAtStart = getMatchGeneration();
   const usage: RequestOrdersUsageTotals = { requestCost: 0, totalInputTokens: 0, totalOutputTokens: 0 };
   let telemetry: ConsultTelemetry | null = null;
+  // Before the prompt input is read, so the exchange records the state the prompt was built from.
+  const exchangeLog = createConsultExchangeLog();
   let outcome: TalkSeatResult = { kind: 'silent', reason: 'failed', costUsd: 0 };
   try {
     args.onLog?.('Talking to the other sides…');
@@ -184,6 +187,7 @@ export async function requestTalk(
         ? buildTalkReplyResponseFormat(prepared.sideCodes, { includeAgreements: agreementsOffered, agreementKinds: prepared.input.agreementKinds })
         : null,
       telemetry,
+      exchangeLog,
     };
     const systemText = buildTalkSystemText(prepared.input.ownSideLabel, args.battle ? 'tactical' : 'strategic', {
       standings: Boolean(prepared.input.standingsText),
@@ -250,11 +254,14 @@ export async function requestTalk(
     if (telemetry) {
       const telemetryOutcome = outcome.kind === 'spoke' ? 'finished' : outcome.reason === 'cancelled' ? 'cancelled' : outcome.reason === 'timed_out' ? 'wallClock' : 'failed';
       telemetry.setOutcome(telemetryOutcome);
-      const summary = telemetry.summary();
-      logConsultTelemetrySummary(summary);
-      if (consultStillOnOpenMatch(matchIdAtStart, generationAtStart)) {
-        recordConsultation({ step: stepForConsult(args.turnNumber, args.battle), stage: 'talk', summary });
-      }
+      recordFinishedConsultation({
+        telemetry,
+        exchangeLog,
+        matchIdAtStart,
+        generationAtStart,
+        step: stepForConsult(args.turnNumber, args.battle),
+        stage: 'talk',
+      });
     }
   }
 }

@@ -5,12 +5,13 @@ import { AI_SEAT_IDS, aiIndexForSeatId } from '../../shared/seatIds';
 import { readSeatApiKey } from './commanderKeyMemory';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { logDebug, logError } from '../logger';
-import { createConsultTelemetry, logConsultTelemetrySummary } from './consultTelemetry';
+import { createConsultExchangeLog } from './consultExchangeLog';
+import { recordFinishedConsultation } from './consultRecording';
+import { createConsultTelemetry } from './consultTelemetry';
 import { gameDbOps } from '../gameDb/dbConnection';
 import { readMatchId } from '../gameDb/gameConfigKv';
-import { recordConsultation, stepForConsult } from '../recorder/matchRecordingEvents';
+import { stepForConsult } from '../recorder/matchRecordingEvents';
 import {
-  consultStillOnOpenMatch,
   markSuccessfulConsultation as recordSuccessfulConsultation,
   settleConsultFailure,
 } from './requestOrdersConsultationMarks';
@@ -232,6 +233,8 @@ export async function requestOrdersFlow(
   const toolInvocationCounts: Record<string, number> = {};
   for (const g of toolGroupRegistry) toolInvocationCounts[g.id] = 0;
 
+  // Before the briefing code below changes stored state, so the exchange records what the briefing read.
+  const exchangeLog = createConsultExchangeLog();
   let briefingOverride: string | undefined;
   let productionAttention: string | null = null;
   let pausedProductionAttention: string | null = null;
@@ -433,6 +436,7 @@ export async function requestOrdersFlow(
     profile: requestProfile,
     responseFormat: requestProfile.structuredOutputs ? buildOrdersEnvelopeResponseFormat(envelopeGates) : null,
     telemetry,
+    exchangeLog,
   };
   const matchIdAtStart = readMatchId(gameDbOps);
   const generationAtStart = getMatchGeneration();
@@ -599,11 +603,7 @@ export async function requestOrdersFlow(
     if (onLog) onLog(String(err), true);
     return failSettled(String(err));
   } finally {
-    const summary = telemetry.summary();
-    logConsultTelemetrySummary(summary);
-    if (consultStillOnOpenMatch(matchIdAtStart, generationAtStart)) {
-      recordConsultation({ step: stepForConsult(state.turnNumber, tacticalBattle), stage: 'orders', summary });
-    }
+    recordFinishedConsultation({ telemetry, exchangeLog, matchIdAtStart, generationAtStart, step: stepForConsult(state.turnNumber, tacticalBattle), stage: 'orders' });
     finalizeRequestOrdersPathfindingMetrics({
       turnNumber: state.turnNumber,
       modelId,

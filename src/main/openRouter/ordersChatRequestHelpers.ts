@@ -1,4 +1,5 @@
 import { logDebug, logInfo } from '../logger';
+import type { ConsultExchangeLog } from './consultExchangeLog';
 import type { ConsultFallbackKind, ConsultTelemetry } from './consultTelemetry';
 import type { OpenRouterChatTransport, OpenRouterChatTransportResult } from './openRouterChatTransport';
 import {
@@ -59,6 +60,15 @@ export interface OrdersChatRequestSettings {
    * Exceptions: None.
    */
   readonly telemetry?: ConsultTelemetry;
+  /**
+   * Full-detail request and reply log, or omitted when detail is off.
+   *
+   * Contract: Optional. Production passes the consult's log, which is null when full detail is off.
+   * When to use: Every send, including retries made by this helper.
+   * Expected outcome: Each body sent is noted with its result. The transport's own resends are not.
+   * Exceptions: None.
+   */
+  readonly exchangeLog?: ConsultExchangeLog | null;
 }
 
 /**
@@ -239,15 +249,13 @@ export async function postOrdersChatRequest(args: {
     structuredOutputs: useStructuredOutputs,
     toolChoice: requestBody.tool_choice ?? null,
   });
-  const send = (body: Record<string, unknown>): Promise<OpenRouterChatTransportResult> =>
-    post({
-      key,
-      body: applyProviderSortToChatBody(body, settings.profile.providerSort),
-      signal,
-      onLog,
-      requestLabel,
-      telemetry: settings.telemetry,
-    });
+  const send = async (body: Record<string, unknown>): Promise<OpenRouterChatTransportResult> => {
+    const sentBody = applyProviderSortToChatBody(body, settings.profile.providerSort);
+    const noteResult = settings.exchangeLog?.noteRequest(requestLabel, sentBody);
+    const result = await post({ key, body: sentBody, signal, onLog, requestLabel, telemetry: settings.telemetry });
+    noteResult?.(result);
+    return result;
+  };
 
   /**
    * Sends one body, and when the provider refuses `tool_choice: required`, sends it again with `auto`.

@@ -25,7 +25,10 @@ import { ensureStrategicCoordinateRegistryInitialized, initTacticalCoordinateReg
 import { dbRun, getGameState } from '../gameDb';
 import { readHoldAutomaticFireAgainstSeatIds } from '../gameDb/holdAutomaticFireAgainstMemory';
 import { listGameMaps } from '../gameMap/listGameMaps';
+import { withEnvValue } from '../testSupport/withEnvValue';
 import { withSeatedTempGameDbAsync } from '../testSupport/withSeatedTempGameDb';
+import { gameDbOps } from '../gameDb/dbConnection';
+import { listMatchEventsOfType } from '../recorder/matchRecordStore';
 import { installElectronMock } from './openRouterTestHelpers';
 import type { RequestOrdersError, RequestOrdersResult } from './requestOrdersFlowTypes';
 
@@ -68,7 +71,9 @@ type OrdersModule = {
    * Exceptions: None.
    */
   setChatTransportOverrideForTests: (
-    override: (() => Promise<{ ok: true; status: number; headers: Record<string, string>; bodyText: string }>) | null
+    override:
+      | ((payload: { readonly body: Readonly<Record<string, unknown>> }) => Promise<{ ok: true; status: number; headers: Record<string, string>; bodyText: string }>)
+      | null
   ) => void;
   /**
    * Runs one orders consult.
@@ -345,5 +350,37 @@ test('a shortened battle march is held for a shot at an unlisted side and not fo
     const moved = await consult(battle);
     assert.deepEqual(moved.orders.map((order) => order.unitId), [shooter.id]);
     assert.deepEqual(moved.rangedAttacks ?? [], []);
+  });
+});
+
+test('full detail records the exact request text and no key, and with the flag off writes no exchange row', async (t) => {
+  await withMatch(t, async () => {
+    const received: string[] = [];
+    const reply = JSON.stringify({ message: 'm', strategy: 's', orders: [], airStrikes: [], ferryOrders: [], callbacks: [] });
+    openRouter.setChatTransportOverrideForTests(async (payload) => {
+      received.push(JSON.stringify(payload.body.messages));
+      return { ok: true as const, status: 200, headers: {}, bodyText: JSON.stringify({ choices: [{ message: { content: reply } }] }) };
+    });
+    await consult();
+    assert.equal(listMatchEventsOfType(gameDbOps, 'consultation_exchange').length, 0);
+    await withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', async () => {
+      received.length = 0;
+      await consult();
+      const rows = listMatchEventsOfType(gameDbOps, 'consultation_exchange');
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.visibility, `seats:${OWN}`);
+      const payload = rows[0]!.payload as {
+        stage: string;
+        seatId: string;
+        stateAtStart: { tables: Record<string, unknown> };
+        requests: { sharedMessageCount: number; messages: unknown[] }[];
+      };
+      assert.equal(payload.stage, 'orders');
+      assert.equal(payload.seatId, OWN);
+      assert.ok(payload.stateAtStart.tables.units);
+      assert.equal(payload.requests.length, received.length);
+      assert.equal(JSON.stringify(payload.requests[0]!.messages), received[0]);
+      assert.equal(JSON.stringify(payload).includes('test-key'), false);
+    });
   });
 });

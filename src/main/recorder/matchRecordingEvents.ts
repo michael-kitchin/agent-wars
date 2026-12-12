@@ -7,6 +7,7 @@
  * Exceptions: None. `recordMatchEvent` swallows its own failures.
  */
 
+import type { ConsultExchangeLog } from '../openRouter/consultExchangeLog';
 import type { ConsultTelemetrySummary } from '../openRouter/consultTelemetrySummary';
 import { logDebug, logTrace } from '../logger';
 import type { AttributedLossesRecord } from '../../shared/lossHistory';
@@ -120,6 +121,43 @@ export function recordConsultation(args: {
     step: args.step,
     visibility: args.summary.seatId === null ? 'engine' : { seats: [args.summary.seatId] },
     payload: { stage: args.stage, ...args.summary },
+  });
+}
+
+/**
+ * Records every request and reply of one consult, in full-detail recording.
+ *
+ * Purpose: The port compares briefing text exactly, and the `consultation` event holds only totals.
+ * When to use: Directly after `recordConsultation`.
+ * Expected outcome: One `consultation_exchange` event with `{ stage, seatId, modelId, stateAtStart, requests }`, and the same visibility as the consultation. Nothing when no request was sent.
+ * Exceptions: None.
+ */
+export function recordConsultationExchange(args: {
+  readonly step: StepKey;
+  readonly stage: 'orders' | 'talk';
+  readonly seatId: string | null;
+  readonly modelId: string;
+  readonly exchangeLog: ConsultExchangeLog;
+}): void {
+  const requests = args.exchangeLog.requests();
+  logDebug('matchRecordingEvents recordConsultationExchange', {
+    step: stepKeyText(args.step),
+    stage: args.stage,
+    seatId: args.seatId,
+    requestCount: requests.length,
+  });
+  if (requests.length === 0) return;
+  recordMatchEvent({
+    type: 'consultation_exchange',
+    step: args.step,
+    visibility: args.seatId === null ? 'engine' : { seats: [args.seatId] },
+    payload: {
+      stage: args.stage,
+      seatId: args.seatId,
+      modelId: args.modelId,
+      stateAtStart: args.exchangeLog.stateAtStart,
+      requests,
+    },
   });
 }
 

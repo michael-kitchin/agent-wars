@@ -23,7 +23,9 @@ import { insertSentSideMessage } from '../../gameDb/sideMessageStore';
 import { listSideAgreementsForSeat } from '../../gameDb/sideAgreementStore';
 import { advanceMatchGeneration, getMatchGeneration } from '../../matchGeneration';
 import { decodeRecordPayload } from '../../recorder/matchRecordCodec';
+import { withEnvValue } from '../../testSupport/withEnvValue';
 import { withSeatedTempGameDbAsync } from '../../testSupport/withSeatedTempGameDb';
+import { listMatchEventsOfType } from '../../recorder/matchRecordStore';
 import type { OpenRouterChatTransport, OpenRouterChatTransportPayload } from '../openRouterChatTransport';
 import { beginModelCall } from '../modelCallControl';
 import { BASELINE_ORDERS_REQUEST_PROFILE } from '../ordersRequestProfile';
@@ -374,6 +376,28 @@ test('with full prompt logging on, one talk call writes both prompt files', asyn
       else process.env.AGENT_WARS_LOG_FULL_PROMPTS = previousFlag;
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+test('full detail records the request text the model received, and with the flag off writes no exchange row', async () => {
+  await withThreeAi(async () => {
+    const received: string[] = [];
+    const post = replyingPost('{"messages":[],"stances":[]}', 0, (payload) => {
+      received.push(JSON.stringify(payload.body.messages));
+    });
+    await requestTalk({ seatId: AI_SEAT_IDS[0], modelId: 'test-model', turnNumber: 1, battle: null }, deps(post));
+    assert.equal(listMatchEventsOfType(gameDbOps, 'consultation_exchange').length, 0);
+    await withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', async () => {
+      received.length = 0;
+      await requestTalk({ seatId: AI_SEAT_IDS[0], modelId: 'test-model', turnNumber: 1, battle: null }, deps(post));
+      const rows = listMatchEventsOfType(gameDbOps, 'consultation_exchange');
+      assert.equal(rows.length, 1);
+      const payload = rows[0]!.payload as { stage: string; requests: { messages: unknown[]; reply: { ok: boolean } | null }[] };
+      assert.equal(payload.stage, 'talk');
+      assert.equal(JSON.stringify(payload.requests[0]!.messages), received[0]);
+      assert.equal(payload.requests[0]!.reply?.ok, true);
+      assert.equal(JSON.stringify(payload).includes('test-key'), false);
+    });
   });
 });
 
