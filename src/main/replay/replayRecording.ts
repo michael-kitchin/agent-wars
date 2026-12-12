@@ -8,7 +8,7 @@
  */
 
 import { gameDbOps, hasDbHandle } from '../gameDb/dbConnection';
-import { readActiveHumanSeatId } from '../gameDb/seatRosterStore';
+import { readActiveHumanSeatId, readSeatRoster } from '../gameDb/seatRosterStore';
 import { omniscientSnapshot, playerViewSnapshot } from '../ipc/matchViewSnapshot';
 import type { ReadyResolutionIpcMirrorSource } from '../ipc/readyIpcResolutionMapping';
 import { pickReadyResolutionIpcMirrorFields } from '../ipc/readyIpcResolutionMapping';
@@ -18,6 +18,8 @@ import { lastFrameHeader, lastRecordIdOfType } from '../recorder/matchRecordStor
 import { stepKeyText, type RecordVisibility, type StepKey } from '../../shared/matchRecording';
 import type { GameStateSnapshot, ReadyResult } from '../../shared/ipcTypes';
 import { HUMAN_SEAT_ID } from '../../shared/seatIds';
+import { activeAiSeatIds } from '../../shared/seatRoster';
+import { isFullDetailRequested } from '../recorder/fullDetailFlag';
 
 /**
  * Turns a snapshot into the smaller form that is stored.
@@ -44,7 +46,7 @@ function storedSnapshot(snapshot: GameStateSnapshot, dropFogLists: boolean): Rec
  *
  * Purpose: Each frame gets one all-sides snapshot and, while a human seat is in the match, one snapshot of what that player was shown.
  * When to use: Directly after each `recordStepBoundary` call.
- * Expected outcome: Two rows at the frame's step, or one without a human seat. Nothing when the frame already has them, when no frame exists, or when the recorder is off.
+ * Expected outcome: Two rows at the frame's step, or one without a human seat. In full detail, one `seat_view` per active AI seat follows the all-sides snapshot. Nothing when the frame already has them, when no frame exists, or when the recorder is off.
  * Exceptions: None. A failure is logged with the error and the frame id.
  */
 export function recordReplayViewsIfNeeded(): void {
@@ -58,6 +60,7 @@ export function recordReplayViewsIfNeeded(): void {
     const lastView = lastRecordIdOfType(gameDbOps, 'view_snapshot');
     if (lastView !== null && lastView > frame.recordId) return;
     recordViewSnapshot(frame.step, 'all', null, storedSnapshot(omniscientSnapshot(), true), 'engine');
+    recordSeatViews(frame.step);
     const seatId = readActiveHumanSeatId(gameDbOps);
     if (seatId === null) return;
     recordViewSnapshot(
@@ -69,6 +72,26 @@ export function recordReplayViewsIfNeeded(): void {
     );
   } catch (err) {
     logError('replayRecording recordReplayViewsIfNeeded failed', { frameId, err });
+  }
+}
+
+/**
+ * Writes what each AI commander can see at a step, in full-detail recording only.
+ *
+ * Purpose: Only the player's view and the all-sides view are stored otherwise, and the port needs each commander's own view to compare briefings.
+ * When to use: From `recordReplayViewsIfNeeded`, before its early return for a match with no human seat, because AI-only matches need these views most.
+ * Expected outcome: One `seat_view` per active AI seat, visible to that seat only, built like a consultation reads it (no terrain mask). Nothing when full detail is off. Not a `view_snapshot`, which replay treats as the player's view when its visibility names a seat.
+ * Exceptions: Propagates a snapshot error to the caller, which logs it.
+ */
+function recordSeatViews(step: StepKey): void {
+  if (!isFullDetailRequested()) return;
+  for (const seatId of activeAiSeatIds(readSeatRoster(gameDbOps))) {
+    recordMatchEvent({
+      type: 'seat_view',
+      step,
+      visibility: { seats: [seatId] },
+      payload: { seatId, snapshot: storedSnapshot(playerViewSnapshot(seatId), false) },
+    });
   }
 }
 

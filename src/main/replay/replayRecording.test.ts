@@ -21,6 +21,8 @@ import { forgetTurnOwnershipForTests } from '../matchStatistics/turnDifferences'
 import { recordStepBoundary } from '../recorder/matchRecorder';
 import { listMatchEventsOfType, listMatchRecords } from '../recorder/matchRecordStore';
 import { withSeatedTempGameDb, withSeatedTempGameDbAsync } from '../testSupport/withSeatedTempGameDb';
+import { withEnvValue } from '../testSupport/withEnvValue';
+import { readReplayTimeline } from './replayReading';
 import { recordReplayViewsIfNeeded, recordResolutionView } from './replayRecording';
 import { largestHomeRegions } from '../testSupport/scenarioFixtures';
 
@@ -187,3 +189,68 @@ test('a finished Ready stores its result before the closing frame', async () => 
   });
 });
 
+
+/**
+ * The `seat_view` rows written so far.
+ *
+ * Purpose: The full-detail cases compare seats, visibility, and payload shape.
+ * When to use: After a recording call.
+ * Expected outcome: One entry per row, in write order.
+ * Exceptions: None.
+ */
+function seatViewRows(): { seatId: string; visibility: string; stepKey: string; snapshot: Record<string, unknown> }[] {
+  return listMatchEventsOfType(gameDbOps, 'seat_view').map((row) => {
+    const payload = row.payload as { seatId: string; snapshot: Record<string, unknown> };
+    return { seatId: payload.seatId, visibility: row.visibility, stepKey: row.stepKey, snapshot: payload.snapshot };
+  });
+}
+
+test('full detail stores each AI commander view with its own visibility, and the timeline is unchanged', () => {
+  forgetTurnOwnershipForTests();
+  const timelineSteps = (): number[] => readReplayTimeline().steps.map((step) => step.turnNumber);
+  let withoutFlag: number[] = [];
+  withSeatedTempGameDb('aw-replay-seatview-off-', humanMatchOptions(), () => {
+    recordStepBoundary(strategicStep(1), '1.0.0');
+    recordReplayViewsIfNeeded();
+    assert.equal(seatViewRows().length, 0);
+    withoutFlag = timelineSteps();
+  });
+  forgetTurnOwnershipForTests();
+  withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', () => {
+    withSeatedTempGameDb('aw-replay-seatview-on-', humanMatchOptions(), () => {
+      recordStepBoundary(strategicStep(1), '1.0.0');
+      recordReplayViewsIfNeeded();
+      const rows = seatViewRows();
+      assert.deepEqual(rows.map((row) => [row.seatId, row.visibility, row.stepKey]), [
+        ['opponent', 'seats:opponent', 's1'],
+        ['opponent2', 'seats:opponent2', 's1'],
+      ]);
+      for (const row of rows) {
+        assert.equal('hexes' in row.snapshot, false);
+        assert.equal('visibleHexes' in row.snapshot, true);
+      }
+      recordReplayViewsIfNeeded();
+      assert.equal(seatViewRows().length, 2);
+      assert.deepEqual(timelineSteps(), withoutFlag);
+    });
+  });
+});
+
+test('full detail stores one view per AI seat when there is no human seat', () => {
+  forgetTurnOwnershipForTests();
+  const regions = largestHomeRegions(2);
+  withEnvValue('AGENT_WARS_RECORD_FULL_DETAIL', '1', () => {
+    withSeatedTempGameDb('aw-replay-seatview-ai-', {
+      gameMapId: 'global',
+      seats: [
+        { kind: 'ai', homeRegion: regions[0] },
+        { kind: 'ai', homeRegion: regions[1] },
+      ],
+    }, () => {
+      recordStepBoundary(strategicStep(1), '1.0.0');
+      recordReplayViewsIfNeeded();
+      assert.deepEqual(seatViewRows().map((row) => row.seatId), ['opponent', 'opponent2']);
+      assert.deepEqual(viewRows().map((row) => row.view), ['all']);
+    });
+  });
+});
