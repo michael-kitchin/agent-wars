@@ -43,7 +43,7 @@ export function pickCellsToFortify(args: {
 }): string[] {
   const cells = [...args.fortifiableCells];
   const steps = Math.min(Math.max(0, Math.trunc(args.count)), cells.length);
-  const next = createSeededRng(args.seed);
+  const next = createSeededRng(args.seed, { purpose: 'fortificationPlacement' });
   for (let index = 0; index < steps; index += 1) {
     const swapIndex = index + Math.floor(next() * (cells.length - index));
     const current = cells[index]!;

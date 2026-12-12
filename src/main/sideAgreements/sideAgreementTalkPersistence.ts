@@ -8,6 +8,7 @@
  */
 
 import { logDebug, logInfo } from '../logger';
+import { createUnseededRandom } from '../seededRng';
 import { gameDbOps } from '../gameDb/dbConnection';
 import {
   getSideAgreement,
@@ -99,7 +100,7 @@ export interface PersistTalkAgreementsArgs {
   /**
    * The draw that breaks a tie between equally good choices.
    *
-   * Contract: Returns a number from 0 up to, not including, 1. Defaults to `Math.random`.
+   * Contract: Returns a number from 0 up to, not including, 1. Defaults to a recorded `Math.random` source.
    * When to use: A test passes a fixed value.
    * Expected outcome: Used once per reply when limits are given.
    * Exceptions: None.
@@ -319,7 +320,7 @@ export function persistTalkAgreements(args: PersistTalkAgreementsArgs): PersistT
       const repeatsOpen = findOpenDuplicate(entry, zoneH3) !== null;
       return [{ index, kind: entry.kind, counterpartSeatId: entry.withSeatId, identity, repeatsOpen }];
     });
-    const allowed = chooseNewAgreementIndexes({ requests, heldPartnersByKind, openCountBySeatId, limits, random: args.random ?? Math.random });
+    const allowed = chooseNewAgreementIndexes({ requests, heldPartnersByKind, openCountBySeatId, limits, random: args.random ?? createUnseededRandom('agreementLimits') });
     return new Set(requests.map((request) => request.index).filter((index) => !allowed.has(index)));
   };
 

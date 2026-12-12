@@ -101,7 +101,7 @@ export function createHeadOnInitiativePicker(gameSeed: number, scope: HeadOnInit
   const scopeText = headOnScopeSeedText(scope);
   return (cellA, cellB) => {
     const [lowCell, highCell] = headOnCellPair(cellA, cellB);
-    const roll = createSeededRng(hashStringToUint32(`${gameSeed}|${scopeText}|headOn|${lowCell}|${highCell}`))();
+    const roll = createSeededRng(hashStringToUint32(`${gameSeed}|${scopeText}|headOn|${lowCell}|${highCell}`), { purpose: 'headOnContact' })();
     const heldCell = roll < 0.5 ? lowCell : highCell;
     logTrace('headOnInitiative pick', { scopeText, lowCell, highCell, heldCell });
     return heldCell;

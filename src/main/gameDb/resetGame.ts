@@ -205,7 +205,7 @@ function defaultTwoSeatInputs(): NewGameSeatInput[] {
  * Exceptions: None.
  */
 export function drawDoctrineForSeat(gameSeed: number, seatOrder: number): Doctrine {
-  const rng = createSeededRng((gameSeed + seatOrder * 104729) >>> 0);
+  const rng = createSeededRng((gameSeed + seatOrder * 104729) >>> 0, { purpose: 'doctrine' });
   const doctrine = DOCTRINES[Math.floor(rng() * DOCTRINES.length)] ?? DEFAULT_DOCTRINE;
   logDebug('gameDb drawDoctrineForSeat', { seatOrder, doctrine });
   return doctrine;

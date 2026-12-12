@@ -17,6 +17,7 @@ import {
 } from '../../shared/victoryRules';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logError, logTrace } from '../logger';
+import { createUnseededRandom } from '../seededRng';
 import { selectGameConfigValue, upsertGameConfigValue } from './gameConfigRows';
 
 /**
@@ -71,7 +72,7 @@ export function seedGameSeedIfMissingWithOps(ops: GameConfigKvDbOps): void {
   if (ops.hasDb && !ops.hasDb()) return;
   const row = ops.getOne<{ value: string }>("SELECT value FROM game_config WHERE key = 'game_seed'");
   if (row) return;
-  const seed = Math.floor(Math.random() * 2 ** 31);
+  const seed = Math.floor(createUnseededRandom('gameSeed')() * 2 ** 31);
   ops.run("INSERT INTO game_config (key, value) VALUES ('game_seed', ?)", [String(seed)]);
 }
 

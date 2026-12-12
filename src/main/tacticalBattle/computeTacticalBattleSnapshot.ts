@@ -1,4 +1,5 @@
 import { cellToLatLng } from 'h3-js';
+import { createSeededRng } from '../seededRng';
 import { tacticalSubUnitCountForStrategicUnitType as sharedTacticalSubUnitCountForStrategicUnitType } from '../../shared/tacticalSubUnitCounts';
 import { isMissileUnitType } from '../../shared/missileRules';
 import { missilePlacementCellOrder, missilePlacementPassable } from './tacticalMissilePlacement';
@@ -160,25 +161,6 @@ export function tacticalSnapshotHasPlacedUnitsForBothSides(
 }
 
 /**
- * Builds a deterministic PRNG (mulberry32) from a numeric seed for tactical placement ordering.
- *
- * Purpose: Provides repeatable pseudo-random tie breaks during tactical cell scoring.
- * When to use: After hashing `battleId` for placement ordering noise.
- * Expected outcome: Function returns floats in `[0,1)` with deterministic sequence per seed.
- * Exceptions: None.
- */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
  * Returns the geographic center of an H3 cell as lat/lng.
  *
  * Purpose: Shared geometry helper for vector scoring between strategic and tactical cells.
@@ -310,7 +292,7 @@ function orderTacticalCellsForPlacement(args: {
     const prev = latLngCenterForH3(args.previousStrategic);
     entry = normalizeVec(prev.lat - center.lat, prev.lng - center.lng);
   }
-  const rng = mulberry32(hashStringToUint32(args.battleId));
+  const rng = createSeededRng(hashStringToUint32(args.battleId), { purpose: 'battlePlacement' });
   const scored = args.children.map((h3) => {
     const c = latLngCenterForH3(h3);
     const v = normalizeVec(c.lat - center.lat, c.lng - center.lng);

@@ -5,7 +5,8 @@
 import { dbGetOne } from '../gameDb';
 import { buildLatLngCoordinateMap } from '../mapData';
 import { readTurnStateRow } from '../gameDb/turnStateReads';
-import { createCombatRng, runMeleePhase } from '../combatResolution';
+import { runMeleePhase } from '../combatResolution';
+import { createSeededRng } from '../seededRng';
 import { createStrategicFortificationHooks } from './fortificationCombatLedger';
 import { logDebug, logError } from '../logger';
 import type { ReadyResult, ResolveMeleeInterceptIpcPayload } from '../../shared/ipcTypes';
@@ -60,10 +61,10 @@ export function executeResolveMeleeIntercept(payload: ResolveMeleeInterceptIpcPa
   clearMeleeInterceptPendingSnapshot();
   const skipMeleeHexes =
     payload.decision === 'fight' && payload.selectedH3Index ? new Set<string>([payload.selectedH3Index]) : undefined;
-  const resumeNext = createCombatRng(pending.combatSeed);
-  for (let i = 0; i < pending.rngInvocationsBeforeMelee; i += 1) {
-    resumeNext();
-  }
+  const resumeNext = createSeededRng(pending.combatSeed, {
+    purpose: 'combat',
+    skippedDraws: pending.rngInvocationsBeforeMelee,
+  });
   const fortificationHooks = createStrategicFortificationHooks({
     next: resumeNext,
     tally: pending.fortificationTally,
