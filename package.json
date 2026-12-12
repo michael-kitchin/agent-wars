@@ -41,6 +41,7 @@
     "lint": "eslint src",
     "recording:summary": "node dist/main/recorder/recordingSummaryCli.js",
     "recording:coverage": "node dist/main/recorder/recordingCoverageCli.js",
+    "golden:h3": "node scripts/golden-data/export-h3-golden.cjs",
     "terrain:validate": "python -m scripts.terrain_pipeline.cli validate --verbose",
     "terrain:generate:metadata": "python -m scripts.terrain_pipeline.metadata_cli run --verbose",
     "terrain:generate:landmass": "python -m scripts.terrain_pipeline.landmass_cli run --verbose",

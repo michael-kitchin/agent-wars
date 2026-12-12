@@ -140,6 +140,7 @@ function main() {
       'doc-shots/doc-shots-capture.test.cjs',
       'doc-shots/doc-shots-edits.test.cjs',
       'check-doc-links.test.cjs',
+      'golden-data/h3GoldenCases.test.cjs',
     ]) {
       const extra = path.join(repoRoot, 'scripts', extraName);
       if (fs.existsSync(extra)) {
